@@ -5,12 +5,11 @@
 // or by input order. Reading the SRS, the `--files` file and `git ls-files` stays in the command. The
 // tool never predicts a file: the map is the decomposition's impact analysis, and only its paths are
 // checked here.
-import { normalisedPath } from "../sds/lite-sds.js";
 import { requirementDependencyIds } from "../requirement-dependency.js";
 import { requirementIdsIn, testFileMatcher } from "../testing/test-citations.js";
 import type { RequirementRecord } from "../types.js";
 import { compareStrings } from "./conflict.js";
-import { groundFiles, isGroundingRefusal } from "./grounding.js";
+import { groundFiles, groundingHint, isGroundingRefusal, readDeclaredFile, type GroundingVerdict } from "./grounding.js";
 import { findDependencyCycle } from "./lane-plan.js";
 import { WORK_GRAPH_SCHEMA_VERSION } from "./wave-declaration.js";
 
@@ -53,6 +52,8 @@ export interface WaveProposalInput {
   readonly expectedFiles: ExpectedFiles;
   /** The repository paths tracked at HEAD, which grounding compares against. */
   readonly trackedPaths: readonly string[];
+  /** Per requirement ID, the expected paths its items declared `{"path", "new": true}`. @req FR-NODE-247 AC-13 */
+  readonly newFiles?: Readonly<Record<string, readonly string[]>>;
   readonly caps?: Partial<ProposalCaps>;
 }
 
@@ -62,7 +63,13 @@ export interface DraftNode {
   readonly purpose: string;
   readonly acs: readonly string[];
   readonly done_when: readonly never[];
-  readonly files: readonly string[];
+  /** A path the wave creates keeps its marker, so `schedule waves` judges it alike. @req FR-NODE-247 AC-13 */
+  readonly files: readonly (string | DeclaredNewFile)[];
+}
+
+export interface DeclaredNewFile {
+  readonly path: string;
+  readonly new: true;
 }
 
 export interface DraftEdge {
@@ -82,9 +89,12 @@ export interface DraftWorkGraph {
 
 export interface UngroundedPath {
   readonly path: string;
-  /** The tracked path within Levenshtein distance 2. */
-  readonly nearest: string;
+  readonly verdict: GroundingVerdict;
+  /** The tracked path within Levenshtein distance 2, for a near miss. */
+  readonly nearest?: string;
   readonly requirements: readonly string[];
+  /** What to do about it. @req IR-CLI-084 AC-7 */
+  readonly hint: string;
 }
 
 export interface CycleOverCap {
@@ -137,24 +147,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The `--files` JSON object, each path in the form the work graph's `files` takes, or the message
- * naming what is wrong. @req FR-NODE-247 AC-2
+ * The `--files` JSON object, each item a path or `{"path", "new"}` in the form the work graph's `files`
+ * takes, and the paths marked new; or the message naming what is wrong. @req FR-NODE-247 AC-2 AC-13
  */
-export function readExpectedFiles(value: unknown): { ok: true; files: ExpectedFiles } | { ok: false; message: string } {
+export function readExpectedFiles(value: unknown): { ok: true; files: ExpectedFiles; newFiles: Record<string, string[]> } | { ok: false; message: string } {
   if (!isRecord(value)) return { ok: false, message: "the files map must be a JSON object of requirement ID to path list" };
   const files = new Map<string, string[]>();
+  const newFiles: Record<string, string[]> = {};
   for (const [id, raw] of Object.entries(value)) {
     if (!Array.isArray(raw)) return { ok: false, message: `the files map entry ${id} must be a list of paths` };
     const paths: string[] = [];
+    const marked: string[] = [];
     for (const item of raw) {
-      if (typeof item !== "string") return { ok: false, message: `the files map entry ${id} holds ${JSON.stringify(item)}, which is not a path` };
-      const normalised = normalisedPath(item);
-      if ("reason" in normalised) return { ok: false, message: `the files map entry ${id}: ${normalised.reason}` };
-      paths.push(normalised.path);
+      const read = readDeclaredFile(item);
+      if (!read.ok) return { ok: false, message: `the files map entry ${id}: ${read.reason}` };
+      paths.push(read.path);
+      if (read.isNew) marked.push(read.path);
     }
     files.set(id, [...new Set(paths)]);
+    if (marked.length > 0) newFiles[id] = sortedDistinct(marked);
   }
-  return { ok: true, files: files as unknown as ExpectedFiles };
+  return { ok: true, files: files as unknown as ExpectedFiles, newFiles };
 }
 
 /** The requirement text the soft citations are read from: the statement sections and the live criteria. */
@@ -239,14 +252,16 @@ function membersOf(requirements: readonly ProposalRequirement[], expectedFiles: 
 }
 
 /** @req FR-NODE-247 AC-2 — the IR-CLI-084 rule, through the detector `schedule waves` uses. */
-function ungroundedPaths(members: readonly Member[], trackedPaths: readonly string[]): UngroundedPath[] {
+function ungroundedPaths(members: readonly Member[], trackedPaths: readonly string[], newFiles: readonly string[]): UngroundedPath[] {
   const declared = sortedDistinct(members.flatMap((member) => member.files));
-  return groundFiles(declared, trackedPaths, false)
+  return groundFiles(declared, trackedPaths, false, newFiles)
     .filter((entry) => isGroundingRefusal(entry.verdict))
     .map((entry) => ({
       path: entry.path,
-      nearest: entry.nearest as string,
-      requirements: members.filter((member) => member.files.includes(entry.path)).map((member) => member.id)
+      verdict: entry.verdict,
+      ...(entry.nearest === undefined ? {} : { nearest: entry.nearest }),
+      requirements: members.filter((member) => member.files.includes(entry.path)).map((member) => member.id),
+      hint: groundingHint(entry.verdict) as string
     }));
 }
 
@@ -468,15 +483,19 @@ function bounded(text: string, limit: number): string {
 }
 
 /** @req FR-NODE-247 AC-8, AC-9 */
-function draftNode(wave: string, order: readonly string[], unit: Unit, byId: ReadonlyMap<string, Member>): DraftNode {
+function draftNode(wave: string, order: readonly string[], unit: Unit, byId: ReadonlyMap<string, Member>, newFilesOf: Readonly<Record<string, readonly string[]>>): DraftNode {
   const members = order.map((id) => byId.get(id) as Member);
+  // A path is marked only in the node of a requirement that declared it new; another node that lists it
+  // plain keeps it plain, because by its stage the file exists.
+  const newFiles = new Set(order.flatMap((id) => newFilesOf[id] ?? []));
   return {
     wave,
     title: bounded(order.join(", "), TITLE_LIMIT),
     purpose: bounded(members.map((member) => `${member.id} ${member.title}`).join("; "), PURPOSE_LIMIT),
     acs: members.flatMap((member) => member.acs.map((acId) => `${member.id} ${acId}`)),
     done_when: [],
-    files: sortedDistinct(unit.files)
+    // @req FR-NODE-247 AC-13 — a new path keeps its marker in the graph.
+    files: sortedDistinct(unit.files).map((path) => (newFiles.has(path) ? { path, new: true as const } : path))
   };
 }
 
@@ -535,7 +554,8 @@ export function proposeWaves(input: WaveProposalInput): WaveProposal {
   // @req FR-NODE-247 AC-12 — a node tracks completion by its ACs, so a requirement with none would vanish.
   const withoutAcs = members.filter((member) => member.acs.length === 0).map((member) => ({ requirement: member.id }));
   if (withoutAcs.length > 0) return { ok: false, code: "requirement-without-live-ac", violations: withoutAcs };
-  const ungrounded = ungroundedPaths(members, input.trackedPaths);
+  const newFilesOf = input.newFiles ?? {};
+  const ungrounded = ungroundedPaths(members, input.trackedPaths, sortedDistinct(Object.values(newFilesOf).flat()));
   if (ungrounded.length > 0) return { ok: false, code: "files-not-grounded", violations: ungrounded };
 
   const byId = new Map(members.map((member) => [member.id, member]));
@@ -561,7 +581,7 @@ export function proposeWaves(input: WaveProposalInput): WaveProposal {
       run_id: input.runId,
       title: graphTitle(scope),
       scope,
-      nodes: ordered.map((unit, index) => draftNode(`wave-${index + 1}`, requirementOrder(unit, components, byId), unit, byId)),
+      nodes: ordered.map((unit, index) => draftNode(`wave-${index + 1}`, requirementOrder(unit, components, byId), unit, byId, newFilesOf)),
       edges: draftEdges(ordered, waveOf, byId)
     },
     hubs: sortedDistinct(hubs),

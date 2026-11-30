@@ -9,6 +9,7 @@ import path from "node:path";
 import { z } from "zod";
 import { acceptedSectionsText } from "../core/rules/section-allowlist.js";
 import { oneOf } from "../core/closed-values.js";
+import { REQUIREMENT_ID_OPTION_NOTE } from "../core/mutation/requirement-id-availability.js";
 import { PRIORITY_LEVELS, REQUIREMENT_STATUSES, REQUIREMENT_TYPES, RISK_LEVELS, STABILITY_LEVELS, WORK_MODES } from "../core/types.js";
 import { STEP_STATE_STATUSES } from "../core/mutation/update-step-state.js";
 import { SDS_STATUS_ORDER } from "../core/mutation/set-sds-status.js";
@@ -85,8 +86,7 @@ export function createMcpServer(deps: McpDependencies): McpServerHandle {
  */
 function refusingUndeclaredArguments(name: string, handler: McpToolHandler): McpToolHandler {
   return (input, context) => {
-    const declared = toolSchemas[name] ?? {};
-    const undeclared = Object.keys(input).filter((key) => !declaresArgument(declared, key));
+    const undeclared = undeclaredArguments(name, input);
     if (undeclared.length === 0) return handler(input, context);
     const named = undeclared.map((key) => `"${key}"`).join(", ");
     return mcpFailure("USAGE", `${name} does not declare ${undeclared.length === 1 ? "the argument" : "the arguments"} ${named}; nothing was written`, {
@@ -274,6 +274,7 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
     allowAmbiguous: z.boolean().optional(),
     limit: z.number().int().positive().optional(),
     offset: z.number().int().nonnegative().optional(),
+    includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA,
     workspaceRoot: WORKSPACE_ROOT_SCHEMA
   },
   workflow_latest_artifact: {
@@ -283,6 +284,7 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
     kind: z.string().optional(),
     includeBody: z.boolean().optional(),
     allowAmbiguous: z.boolean().optional(),
+    includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA,
     workspaceRoot: WORKSPACE_ROOT_SCHEMA
   },
   workflow_resolve_artifact: {
@@ -292,14 +294,15 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
     kind: z.string().optional(),
     includeBody: z.boolean().optional(),
     allowAmbiguous: z.boolean().optional(),
+    includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA,
     workspaceRoot: WORKSPACE_ROOT_SCHEMA
   },
-  workflow_pipeline_status: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), workspaceRoot: WORKSPACE_ROOT_SCHEMA },
-  workflow_pipeline_tail: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), limit: z.number().int().positive().optional(), offset: z.number().int().nonnegative().optional(), workspaceRoot: WORKSPACE_ROOT_SCHEMA },
-  workflow_pipeline_next: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), workspaceRoot: WORKSPACE_ROOT_SCHEMA },
-  workflow_pipeline_compact: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), workspaceRoot: WORKSPACE_ROOT_SCHEMA },
-  workflow_session_status: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeBody: z.boolean().optional(), workspaceRoot: WORKSPACE_ROOT_SCHEMA },
-  workflow_worklog_tail: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), limit: z.number().int().positive().optional(), offset: z.number().int().nonnegative().optional(), workspaceRoot: WORKSPACE_ROOT_SCHEMA },
+  workflow_pipeline_status: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA, workspaceRoot: WORKSPACE_ROOT_SCHEMA },
+  workflow_pipeline_tail: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), limit: z.number().int().positive().optional(), offset: z.number().int().nonnegative().optional(), includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA, workspaceRoot: WORKSPACE_ROOT_SCHEMA },
+  workflow_pipeline_next: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA, workspaceRoot: WORKSPACE_ROOT_SCHEMA },
+  workflow_pipeline_compact: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA, workspaceRoot: WORKSPACE_ROOT_SCHEMA },
+  workflow_session_status: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeBody: z.boolean().optional(), includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA, workspaceRoot: WORKSPACE_ROOT_SCHEMA },
+  workflow_worklog_tail: { path: z.string().optional(), runId: z.string().optional(), target: z.string().optional(), includeDeleted: z.boolean().optional(), limit: z.number().int().positive().optional(), offset: z.number().int().nonnegative().optional(), includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA, workspaceRoot: WORKSPACE_ROOT_SCHEMA },
   get_next_work_order: {
     target: z.string().optional(),
     path: z.string().optional(),
@@ -310,7 +313,8 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
     pipelinePath: z.string().optional(),
     explain: z.boolean().optional(),
     profile: z.enum(["default", "compact", "explain"]).optional(),
-    contextProfile: z.enum(["default", "compact"]).optional()
+    contextProfile: z.enum(["default", "compact"]).optional(),
+    includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA
   },
   sync_index: { expectedSha256: z.string().optional(), dryRun: z.boolean().optional(), ignoreLock: z.boolean().optional() },
   // FR-MCP-056 — scope creation and registration over MCP.
@@ -425,7 +429,7 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
     scope: z.string(),
     target: z.string().optional(),
     // @req FR-NODE-312 AC-1 — a free id the caller chose; omitted, the next id of the series.
-    requirementId: z.string().describe("a free Requirement ID to use instead of the next one, such as an id parallel worktrees reserved; checked against this checkout's SRS documents only").optional(),
+    requirementId: z.string().describe(`a free Requirement ID to use instead of the next one, such as an id parallel worktrees reserved; checked against this checkout's SRS documents only. ${REQUIREMENT_ID_OPTION_NOTE}`).optional(),
     title: z.string(),
     requirement: z.string(),
     statement: z.string().optional(),
@@ -648,6 +652,22 @@ function declaresArgument(declared: Record<string, z.ZodTypeAny>, key: string): 
 }
 
 /**
+ * The arguments a call sent that the tool does not declare, in the order sent: what a mutation tool
+ * refuses and a read tool names in `undeclared`. The gate's keys are judged by the gate, never here.
+ * @req FR-NODE-281 AC-7 AC-8
+ */
+function undeclaredArguments(name: string, input: Record<string, unknown>): string[] {
+  const declared = toolSchemas[name] ?? {};
+  return Object.keys(input).filter((key) => !declaresArgument(declared, key) && !GATE_PATH_KEYS.has(key));
+}
+
+/** A read tool's answer with the arguments it ignored named; unchanged when it ignored none. @req FR-NODE-281 AC-8 */
+function namingIgnoredArguments(answer: unknown, ignored: readonly string[]): unknown {
+  if (ignored.length === 0 || answer === null || typeof answer !== "object" || Array.isArray(answer)) return answer;
+  return { ...(answer as Record<string, unknown>), undeclared: ignored };
+}
+
+/**
  * The arguments one tool is handed: what its own shape declares, plus the gate's keys when the
  * caller sent them. @req FR-MCP-063 AC-3
  *
@@ -791,9 +811,12 @@ export function createSdkServer(local: McpServerHandle): McpServer {
       description,
       inputSchema: sdkToolInputSchema(name),
       annotations: { readOnlyHint: isReadOnlyTool(name) }
-    }, async (input) => ({
-      content: [{ type: "text", text: JSON.stringify(await handler(narrowToDeclaredAndGateKeys(name, input as Record<string, unknown>))) }]
-    }));
+    }, async (input) => {
+      const args = input as Record<string, unknown>;
+      const answer = await handler(narrowToDeclaredAndGateKeys(name, args));
+      const ignored = isReadOnlyTool(name) ? undeclaredArguments(name, args) : [];
+      return { content: [{ type: "text", text: JSON.stringify(namingIgnoredArguments(answer, ignored)) }] };
+    });
   }
   registerSdkResources(sdk, local);
   return sdk;

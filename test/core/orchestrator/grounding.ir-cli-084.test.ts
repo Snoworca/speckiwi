@@ -56,7 +56,8 @@ describe("IR-CLI-084 SDS path grounding as a near-miss detector", () => {
   });
 
   it("IR-CLI-084 AC-3 declares a closed verdict vocabulary without the retired line-range verdict", () => {
-    expect([...GROUNDING_VERDICTS]).toEqual(["grounded", "new-file", "near-miss", "absent"]);
+    // IR-CLI-084 AC-7 adds declared-new-exists, the refusal of a path marked new that exists.
+    expect([...GROUNDING_VERDICTS]).toEqual(["grounded", "new-file", "near-miss", "absent", "declared-new-exists"]);
     const verdicts = groundFiles(["src/core/orchestrator/conflict.ts", "src/core/orchestrator/lane-plans.ts", "docs/new.md"], existingPaths, false);
     expect(verdicts.map((entry) => entry.verdict)).toEqual(["grounded", "near-miss", "new-file"]);
   });

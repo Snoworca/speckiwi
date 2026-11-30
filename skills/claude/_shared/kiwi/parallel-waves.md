@@ -65,7 +65,7 @@
   speckiwi orchestrate schedule waves --waves {artifact_root}waves/waves.json --run-id {run_id} --lanes N --out {artifact_root}waves/stage-{s}/lanes.lock.json --json [--strict-grounding]
   ```
 
-  두 명령(`wave status` · `schedule waves`)은 호출자 자신의 run 저널을 읽으므로, 엔진 인자는 각 호출자가 자기 스킬에 적은 대로 더한다(`kiwi-wave-master` §5). 도구는 준비 집합만 계획하고, 이미 `complete` 인 의존은 충족으로 친다. `files[]` 는 도구가 dispatch base 의 추적 경로와 스스로 대조한다. `--out` 은 언제나 넘긴다 — lock 경로는 이 한 가지 철자뿐이다. 거절은 `schedule-cycle`(의존 사이클) · `files-not-grounded`(기존 경로의 오타) · `requirement-not-ready`(노드의 요구가 없거나 `draft` · `deprecated` · `discarded`)이며, 거절하면 lock 을 쓰지 않는다. `files[]` 가 빈 wave 는 혼자 stage 에 들고 `undeclared-write-set` 충돌로 기록된다.
+  두 명령(`wave status` · `schedule waves`)은 호출자 자신의 run 저널을 읽으므로, 엔진 인자는 각 호출자가 자기 스킬에 적은 대로 더한다(`kiwi-wave-master` §5). 도구는 준비 집합만 계획하고, 이미 `complete` 인 의존은 충족으로 친다. `files[]` 는 도구가 dispatch base 의 추적 경로와 스스로 대조한다. `--out` 은 언제나 넘긴다 — lock 경로는 이 한 가지 철자뿐이다. 거절은 `schedule-cycle`(의존 사이클) · `files-not-grounded`(기존 경로의 오타, 또는 `new: true` 로 선언했지만 이미 있는 경로) · `requirement-not-ready`(노드의 요구가 없거나 `draft` · `deprecated` · `discarded`)이며, 거절하면 lock 을 쓰지 않는다. `files[]` 가 빈 wave 는 혼자 stage 에 들고 `undeclared-write-set` 충돌로 기록된다.
 - 도구는 lock 에 stage 를 여럿 낼 수 있다. **첫 stage 만 dispatch 한다.** 들지 못한 wave 는 다음 계산에 다시 들어간다. 충돌 사유는 `wave-dependency` · `write-set-overlap` · `undeclared-write-set` 셋이다.
 - 수렴 레지스트리의 `orchestrator-only` · `regenerate` 경로는 wave 항목의 `files[]` 에도, `--sds` 면 SDS 의 Files 에도 적지 않는다 — 분해가 `files[]` 에서 빼고 `kiwi-sds` 에 `--convergence-registry` 를 넘기는 이유다. 그 경로는 **호스트가 병합 뒤에** 처리한다(PW-12).
 - `--sds` 면: `kiwi-sds` 가 크기 상한 때문에 wave 의 SDS 를 `{run_id}-wave-{n}-{k}.sds.md` 로 나눠도 **wave 하나 = lane 하나 = 워커 하나** 다. 그 wave 항목의 `sds[]` 에 조각을 k 순서로 모두 적는다 — 도구가 `files[]` 와 조각 쓰기 집합의 합집합을 그 wave 의 쓰기 집합으로 쓰고 digest 는 조각마다 기록한다. 조각끼리는 의존을 적지 않는다. 그 wave 의 워커는 요구마다 `kiwi-pm` 을 한 번씩 부르고 그 요구를 `@req` 로 담은 조각을 `--sds` 로 함께 준다(PW-6) — 모든 요구를 끝낸 뒤 돌아온다. 그래서 `kiwi-sds --close {run_id}-wave-{n}`(PW-15)은 모든 조각이 착지한 뒤 한 번 돈다.
@@ -84,7 +84,7 @@
 | `child-pipeline-needs-user-or-failed` | 호스트가 부른 `/kiwi-sds`(`--sds`) · 호스트 리뷰 hop · 개선 위임의 `/kiwi-review-fix-loop` 가 `NEEDS_USER`/`FAILED`, `--sds` 면 wave SDS 들의 `@req` 합집합이 노드의 요구 집합과 다름(`kiwi-sds` 가 `draft` 등으로 범위에서 뺀 요구), 또는 워커 자기 창 리뷰의 `review_outcome` 이 중단이거나 kept finding 이 남음 | PW-2 · PW-8 · PW-12 · PW-13 |
 | `requirement-not-ready` | PW-4 의 승급 뒤에도 `schedule waves` 가 노드의 요구(없음 · `draft` · `deprecated` · `discarded`)로 거절 — 그 wave 는 dispatch 전에 멈춘다 | PW-4 |
 | `schedule-cycle` | `schedule waves` 가 의존 사이클로 거절 | PW-4 |
-| `files-not-grounded` | `schedule waves` 가 `files[]`(`--sds` 면 SDS Files 도)의 경로를 기존 경로의 오타로 판정 | PW-4 |
+| `files-not-grounded` | `schedule waves` 가 `files[]`(`--sds` 면 SDS Files 도)의 경로를 기존 경로의 오타로, 또는 `new: true` 로 선언한 경로를 이미 있는 경로로 판정 | PW-4 |
 | `lane-plan-drift` | 재개 때 lock 이 기록한 입력(선언 항목 digest, 있으면 SDS digest)으로 다시 계산한 계획이 lock 과 다름 | 재개 |
 | `worker-touched-srs` | dispatch 전후 `git status --porcelain docs/spec docs/sds` 가 다름 | PW-8 |
 | `lane-worker-possibly-live` | 워커 워크트리가 `locked` 로 보고되어 그 워커가 살아 있을 수 있음 — 다시 dispatch 하지 않는다(FR-FLOW-118). `--auto` 가 결정하지 않는다 — `NEEDS_USER` | PW-5 · §6 |

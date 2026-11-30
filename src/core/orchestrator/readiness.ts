@@ -141,7 +141,31 @@ export type NotReadyRequirement = DerivedRequirementReadiness & {
    * Not a cause: such a snapshot is valid but incomplete. @req FR-NODE-321 AC-6
    */
   readonly missingDependencies?: readonly string[];
+  /**
+   * Each dependency the snapshot holds that kept `hardDependenciesSatisfied` false, with the cause the
+   * walk judged. Not a snapshot cause and not a missing record. @req FR-NODE-328
+   */
+  readonly unsatisfiedDependencies?: readonly UnsatisfiedDependency[];
 };
+
+/** Why a dependency the snapshot holds is not ready: the causes the dependency walk judges. @req FR-NODE-328 AC-3 */
+export const UNSATISFIED_DEPENDENCY_REASONS = ["cycle", "duplicate-record", "invalid-record", "lifecycle-not-ready", "outside-set-not-complete", "evidence-drift"] as const;
+
+export type UnsatisfiedDependencyReason = (typeof UNSATISFIED_DEPENDENCY_REASONS)[number];
+
+/** The way out of an `outside-set-not-complete` dependency. @req FR-NODE-328 AC-1 AC-2 */
+export const OUTSIDE_SET_NOT_COMPLETE_HINT =
+  "This dependency is outside the checked set and is not implemented or verified yet: wait until it is implemented or verified, or, when it belongs to the checked target, check it in the same --req set (req in MCP) as the requirement that depends on it; a dependency in another target has to be finished first.";
+
+export interface UnsatisfiedDependency {
+  readonly id: string;
+  readonly status: string;
+  readonly stability: string;
+  readonly reason: UnsatisfiedDependencyReason;
+  /** The dependencies it was reached through, when it is not a direct one. */
+  readonly via?: readonly string[];
+  readonly hint?: string;
+}
 
 export class RequirementNotReadyError extends Error {
   /** §13's critical gate raised at Phase 3.c′ when derived readiness refuses the dispatch. */
@@ -722,6 +746,7 @@ function judgedReadiness(
   derived: DerivedRequirementReadiness[];
   causesOf: (id: string) => SnapshotInvalidCause[];
   missingOf: (id: string) => string[];
+  unsatisfiedOf: (id: string) => UnsatisfiedDependency[];
 } {
   if (!target.trim()) throw new Error("A target is required for canonical readiness derivation");
   if (requirementIds.length === 0 || !sameStringSet(requirementIds, [...new Set(requirementIds)])) {
@@ -739,19 +764,26 @@ function judgedReadiness(
   const recordInvalid = (id: string): boolean => causesOf(id).length > 0;
   const selectedIds = new Set(requirementIds);
 
-  const dependencyReady = (dependencyId: string, visiting: Set<string>): boolean => {
-    if (visiting.has(dependencyId)) return false;
+  // @req FR-NODE-328 AC-3 AC-4 — the walk returns why each blocking dependency blocks; the boolean is
+  // whether it returned anything, so the flag and its causes come from one judgement (FR-NODE-298 AC-4).
+  // A dependency with no record blocks too; it is named by missingDependencies, not here.
+  type Block = { readonly id: string; readonly reason: UnsatisfiedDependencyReason | "missing-record"; readonly via: readonly string[] };
+  const dependencyBlocks = (dependencyId: string, path: readonly string[]): Block[] => {
+    const block = (reason: Block["reason"]): Block[] => [{ id: dependencyId, reason, via: path.slice(1) }];
+    if (path.includes(dependencyId)) return block("cycle");
     const occurrences = byId.get(dependencyId) ?? [];
-    if (occurrences.length !== 1) return false;
+    if (occurrences.length === 0) return block("missing-record");
+    if (occurrences.length > 1) return block("duplicate-record");
     const dependency = occurrences[0]!;
-    if (recordInvalid(dependency.id)) return false;
-    if (!isLifecycleReady(dependency)) return false;
+    if (recordInvalid(dependency.id)) return block("invalid-record");
+    if (!isLifecycleReady(dependency)) return block("lifecycle-not-ready");
     if (!selectedIds.has(dependencyId) && dependency.status !== "implemented" && dependency.status !== "verified") {
-      return false;
+      return block("outside-set-not-complete");
     }
-    if (recordEvidenceDrift(dependency, recordInvalid(dependency.id))) return false;
-    return hardDependencyIds(dependency).every((id) => dependencyReady(id, new Set(visiting).add(dependencyId)));
+    if (recordEvidenceDrift(dependency, recordInvalid(dependency.id))) return block("evidence-drift");
+    return hardDependencyIds(dependency).flatMap((id) => dependencyBlocks(id, [...path, dependencyId]));
   };
+  const blocksOf = (record: SpecRequirementRecord): Block[] => hardDependencyIds(record).flatMap((dependencyId) => dependencyBlocks(dependencyId, [record.id]));
 
   const derived = requirementIds.flatMap((id) => {
     const occurrences = byId.get(id) ?? [];
@@ -765,7 +797,7 @@ function judgedReadiness(
       stability: record.stability,
       hardDependenciesSatisfied: !invalid
         && isLifecycleReady(record)
-        && hardDependencyIds(record).every((dependencyId) => dependencyReady(dependencyId, new Set([record.id]))),
+        && blocksOf(record).length === 0,
       lifecycleReady: !invalid && isLifecycleReady(record),
       evidenceDrift: recordEvidenceDrift(record, invalid),
       ownershipVerified: !invalid && occurrences.length === 1 && record.target === target
@@ -786,7 +818,33 @@ function judgedReadiness(
     if (byId.has(id)) walk(id);
     return missing;
   };
-  return { derived, causesOf, missingOf };
+  // @req FR-NODE-328 AC-1 AC-3 AC-4 — the blocks the flag was judged from, named once each in id order;
+  // none when the requirement itself was refused before its dependencies were walked.
+  const unsatisfiedOf = (id: string): UnsatisfiedDependency[] => {
+    const occurrences = byId.get(id) ?? [];
+    if (occurrences.length === 0) return [];
+    const record = deterministicOccurrence(occurrences);
+    if (recordInvalid(record.id) || !isLifecycleReady(record)) return [];
+    const named = new Map<string, UnsatisfiedDependency>();
+    for (const block of blocksOf(record)) {
+      if (block.reason === "missing-record") continue;
+      // Reached by two paths (a diamond), it is one dependency: named once, by the first path walked.
+      const key = JSON.stringify([block.id, block.reason]);
+      if (named.has(key)) continue;
+      const dependency = deterministicOccurrence(byId.get(block.id)!);
+      named.set(key, {
+        id: block.id,
+        status: dependency.status,
+        stability: dependency.stability,
+        reason: block.reason,
+        ...(block.via.length > 0 ? { via: block.via } : {}),
+        ...(block.reason === "outside-set-not-complete" ? { hint: OUTSIDE_SET_NOT_COMPLETE_HINT } : {})
+      });
+    }
+    const order = (entry: UnsatisfiedDependency): string => JSON.stringify([entry.id, entry.via ?? [], entry.reason]);
+    return [...named.values()].sort((left, right) => (order(left) < order(right) ? -1 : order(left) > order(right) ? 1 : 0));
+  };
+  return { derived, causesOf, missingOf, unsatisfiedOf };
 }
 
 /**
@@ -799,7 +857,7 @@ export function assertRequirementsReady(
   target: string,
   requirementIds: readonly string[]
 ): DerivedRequirementReadiness[] {
-  const { derived, causesOf, missingOf } = judgedReadiness(snapshot, target, requirementIds);
+  const { derived, causesOf, missingOf, unsatisfiedOf } = judgedReadiness(snapshot, target, requirementIds);
   const resolved = new Set(derived.map((entry) => entry.id));
   const unresolved = requirementIds.filter((id) => !resolved.has(id));
   const notReady = derived
@@ -807,10 +865,12 @@ export function assertRequirementsReady(
     .map((entry): NotReadyRequirement => {
       const causes = causesOf(entry.id);
       const missing = missingOf(entry.id);
+      const unsatisfied = unsatisfiedOf(entry.id);
       return {
         ...entry,
         ...(causes.length > 0 ? { invalidBecause: causes } : {}),
-        ...(missing.length > 0 ? { missingDependencies: missing } : {})
+        ...(missing.length > 0 ? { missingDependencies: missing } : {}),
+        ...(unsatisfied.length > 0 ? { unsatisfiedDependencies: unsatisfied } : {})
       };
     });
   if (notReady.length > 0 || unresolved.length > 0) throw new RequirementNotReadyError(notReady, unresolved);

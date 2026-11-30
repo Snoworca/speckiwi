@@ -45,8 +45,9 @@ describe("read-only MCP tools serialize each diagnostic entry at most once", () 
     expect(repeated(json)).toEqual([]);
   });
 
+  // FR-MCP-070 AC-4 bounds the default answer; the dedupe property is checked over the whole list.
   it("get_next_work_order diagnostics array length equals diagnosticsSummary errors+warnings", async () => {
-    const { json } = await call("get_next_work_order");
+    const { json } = await call("get_next_work_order", { includeAllDiagnostics: true });
     const summary = json.diagnosticsSummary as { errors: number; warnings: number };
     expect((json.diagnostics as unknown[]).length).toBe(summary.errors + summary.warnings);
   });

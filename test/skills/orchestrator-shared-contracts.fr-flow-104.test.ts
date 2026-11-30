@@ -32,6 +32,8 @@ const SHARED_DIRS = [
 const WAVES_COPIES = SHARED_DIRS.map((dir) => `${dir}/waves-event.md`);
 const PIPELINE_COPIES = SHARED_DIRS.map((dir) => `${dir}/pipeline-event.md`);
 const LOOP_COPIES = SHARED_DIRS.map((dir) => `${dir}/loop-option.md`);
+/** FR-FLOW-111 AC-4 as revised in 5.8.1: the MCP path is every skill's, the hand-rolled block the fallback. */
+const PIPELINE_EVERY_SKILL_MCP = "다른 스킬도 같은 MCP 경로(§5.0)로 emit 하고, §5.1 은 MCP 와 CLI 를 모두 쓸 수 없을 때의 폴백이다.";
 
 function read(relPath: string): string {
   return readFileSync(path.join(REPO_ROOT, relPath), "utf8");
@@ -583,12 +585,15 @@ describe("FR-FLOW-111 — pipeline-event.md registers kiwi-orchestrator and clos
       /`kiwi-orchestrator`/.test(own),
       `${copy} the MCP emit path must be attributed to kiwi-orchestrator`
     ).toBe(true);
-    // The hand-rolled block is what every OTHER skill uses; the orchestrator does not, and the
-    // subsection has to say so or the removal reads as an oversight.
+    // 5.8.1 (OG front): the subsection said every other skill used the hand-rolled block, while each
+    // skill names the MCP tool as its normal path (MIG-FLOW-003 AC-2). The subsection names §5.1 as the
+    // fallback and no longer prescribes it to the other skills.
     expect(
       /§5\.1/.test(own),
-      `${copy} the subsection must name the hand-rolled append block it replaces`
+      `${copy} the subsection must name the hand-rolled append block as the fallback`
     ).toBe(true);
+    expect(own, `${copy} the subsection must not prescribe §5.1 to every other skill`).not.toContain("다른 모든 스킬은 §5.1 을 그대로 쓴다");
+    expect(own, `${copy} the subsection must say every skill takes the MCP path of §5.0`).toContain(PIPELINE_EVERY_SKILL_MCP);
     // The shell fallback stays: emit is best-effort, so removing the fallback would make a missing
     // MCP server a failure of the run rather than of the emit.
     const fallback = line(own, /fallback/i);

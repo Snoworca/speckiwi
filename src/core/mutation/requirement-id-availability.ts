@@ -1,4 +1,4 @@
-import type { ParsedWorkspace, RequirementType, TextFile } from "../types.js";
+import type { ParsedWorkspace, RequirementRecord, RequirementType, TextFile } from "../types.js";
 import { prefixForType } from "./render-requirement.js";
 
 /** SRS-MD Rules §11.2. */
@@ -15,9 +15,34 @@ export interface RequirementIdRequest {
   ignoreFile?: (relativePath: string) => boolean;
 }
 
+/** What an SRS line that mentions the number is. @req FR-NODE-329 AC-1 */
+export const REQUIREMENT_ID_MENTION_KINDS = ["heading", "discarded-heading", "text"] as const;
+
+export type RequirementIdMentionKind = (typeof REQUIREMENT_ID_MENTION_KINDS)[number];
+
+export interface RequirementIdMention {
+  filePath: string;
+  line: number;
+  kind: RequirementIdMentionKind;
+  /** The line, trimmed and cut to {@link EXCERPT_LIMIT} characters. */
+  excerpt: string;
+}
+
+/** Why a mentioned number cannot be chosen. @req FR-NODE-329 AC-3 */
+export const REQUIREMENT_ID_IN_USE_REASON =
+  "A number an SRS document already uses cannot be chosen: an old mention of it would then silently point at the new requirement (SRS-MD Rules §11.4, FR-NODE-316).";
+
+/** The order that works when every mention is prose. @req FR-NODE-329 AC-4 */
+export const REQUIREMENT_ID_FORWARD_REFERENCE_HINT =
+  "If the mention is a forward reference to the requirement you are creating, create it first and add the reference afterwards (edit_requirement_fields, edit_acceptance_criterion), or remove the mention, create the requirement, then restore it; for two requirements that refer to each other, create A, then B referring to A, then add the reference to B to A.";
+
+/** The note the CLI `--requirement-id` help and the MCP `requirementId` description share. @req FR-NODE-329 AC-6 */
+export const REQUIREMENT_ID_OPTION_NOTE =
+  "A number another requirement's text already mentions counts as used: create the requirement first, then add the reference.";
+
 export type RequirementIdAvailability =
   | { ok: true }
-  | { ok: false; check: RequirementIdCheck; message: string; filePath?: string; line?: number };
+  | { ok: false; check: RequirementIdCheck; message: string; filePath?: string; line?: number; mentions?: RequirementIdMention[] };
 
 /**
  * Every SRS document of the checkout as text: the index, the scope documents, the completed-work
@@ -29,18 +54,55 @@ function documentsOf(workspace: ParsedWorkspace): TextFile[] {
   return [...workspace.files, ...(workspace.completedWorkLogFile ? [workspace.completedWorkLogFile] : []), ...(workspace.stepFiles ?? [])];
 }
 
+const EXCERPT_LIMIT = 160;
+/** How many mentions the message itself lists; the diagnostic lists them all. @req FR-NODE-329 AC-2 */
+const MESSAGE_MENTIONS = 3;
+
 /**
- * The first mention of the same number in the same series: FR-ARCH-0001 is the number FR-ARCH-001 holds,
- * since the generator and the status cache count both as 1, so the number is compared, not the spelling.
+ * Every mention of the same number in the same series, in document and line order: FR-ARCH-0001 is the
+ * number FR-ARCH-001 holds, since the generator and the status cache count both as 1, so the number is
+ * compared, not the spelling. The in-use verdict is whether this list is empty; the list itself only
+ * explains a refusal. @req FR-NODE-329 AC-1 AC-2 AC-5
  */
-function firstMention(workspace: ParsedWorkspace, series: string, number: number, ignoreFile: (relativePath: string) => boolean): { filePath: string; line: number } | undefined {
+function mentionsOf(workspace: ParsedWorkspace, series: string, number: number, ignoreFile: (relativePath: string) => boolean): RequirementIdMention[] {
   const token = new RegExp(`(?<![A-Za-z0-9-])${series}-([0-9]{3,4})(?![0-9])`, "g");
+  // @req FR-NODE-329 AC-1 — the parser decides which lines are block headings; nothing here guesses it.
+  const headings = new Map([...workspace.records, ...(workspace.stepRecords ?? [])].map((record) => [`${record.filePath}:${record.headingLine}`, record] as const));
+  const mentions: RequirementIdMention[] = [];
   for (const file of documentsOf(workspace)) {
     if (ignoreFile(file.relativePath)) continue;
-    const index = file.lines.findIndex((line) => [...line.matchAll(token)].some((match) => Number.parseInt(match[1] ?? "", 10) === number));
-    if (index >= 0) return { filePath: file.relativePath, line: index + 1 };
+    file.lines.forEach((text, index) => {
+      if (![...text.matchAll(token)].some((match) => Number.parseInt(match[1] ?? "", 10) === number)) return;
+      const line = index + 1;
+      mentions.push({ filePath: file.relativePath, line, kind: mentionKind(headings.get(`${file.relativePath}:${line}`), series, number), excerpt: excerptOf(text) });
+    });
   }
-  return undefined;
+  return mentions;
+}
+
+/**
+ * The heading of a parsed block that declares this number, live or discarded; any other line, another
+ * block's heading that names the number or a title that is no block included, is text. @req FR-NODE-329 AC-1
+ */
+function mentionKind(block: RequirementRecord | undefined, series: string, number: number): RequirementIdMentionKind {
+  const declared = block === undefined ? null : new RegExp(`^${series}-([0-9]{3,4})$`).exec(block.id);
+  if (declared === null || Number.parseInt(declared[1] ?? "", 10) !== number) return "text";
+  return block?.status === "discarded" ? "discarded-heading" : "heading";
+}
+
+function excerptOf(text: string): string {
+  const trimmed = text.trim();
+  return trimmed.length <= EXCERPT_LIMIT ? trimmed : `${trimmed.slice(0, EXCERPT_LIMIT - 1)}…`;
+}
+
+const KIND_LABELS: Record<RequirementIdMentionKind, string> = { heading: "heading", "discarded-heading": "discarded heading", text: "text mention" };
+
+/** `it already appears at <file>:<line> (<kind>: "<excerpt>"), …`, the reason, and the order when every mention is prose. */
+function inUseDetail(mentions: readonly RequirementIdMention[]): string {
+  const shown = mentions.slice(0, MESSAGE_MENTIONS).map((mention) => `${mention.filePath}:${mention.line} (${KIND_LABELS[mention.kind]}: "${mention.excerpt}")`);
+  const more = mentions.length > MESSAGE_MENTIONS ? `, and ${mentions.length - MESSAGE_MENTIONS} more` : "";
+  const order = mentions.every((mention) => mention.kind === "text") ? ` ${REQUIREMENT_ID_FORWARD_REFERENCE_HINT}` : "";
+  return `it already appears at ${shown.join("; ")}${more}. ${REQUIREMENT_ID_IN_USE_REASON}${order}`;
 }
 
 /**
@@ -56,8 +118,9 @@ export function checkRequirementIdAvailable(workspace: ParsedWorkspace, request:
   if (!match) return unavailable(id, "format", "it does not match the Requirement ID pattern of SRS-MD Rules §11.2, such as FR-AUTH-001");
   if (type !== undefined && match[1] !== prefixForType(type)) return unavailable(id, "type-prefix", `a ${type} requirement takes the prefix ${prefixForType(type)}, not ${match[1]}`);
   if (match[2] !== scope) return unavailable(id, "scope", `its scope segment ${match[2]} is not the scope ${scope}`);
-  const mention = firstMention(workspace, `${match[1]}-${match[2]}`, Number.parseInt(match[3] ?? "", 10), request.ignoreFile ?? (() => false));
-  if (mention) return { ...unavailable(id, "in-use", `it already appears at ${mention.filePath}:${mention.line}`), ...mention };
+  const mentions = mentionsOf(workspace, `${match[1]}-${match[2]}`, Number.parseInt(match[3] ?? "", 10), request.ignoreFile ?? (() => false));
+  const [first] = mentions;
+  if (first) return { ...unavailable(id, "in-use", inUseDetail(mentions)), filePath: first.filePath, line: first.line, mentions };
   return { ok: true };
 }
 

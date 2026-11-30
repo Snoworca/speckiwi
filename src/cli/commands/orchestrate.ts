@@ -16,7 +16,7 @@ import { addVerificationEvidence } from "../../core/mutation/add-evidence.js";
 import { updateStatus } from "../../core/mutation/update-status.js";
 import { addCompletedWork } from "../../core/mutation/add-completed-work.js";
 import { srsLockRetry } from "../../core/mutation/srs-lock.js";
-import { groundFiles, isGroundingRefusal } from "../../core/orchestrator/grounding.js";
+import { groundFiles, groundingHint, isGroundingRefusal, NEW_FILE_ITEM_FORM } from "../../core/orchestrator/grounding.js";
 import { closeWave, DEFERRAL_REASON_CLASSES, deferIssue, ISSUE_CLASSES, openIssue, planIssue, resolveIssue, type IssueRow, type ResolutionSet } from "../../core/orchestrator/issue-ledger.js";
 import { readIssueRow, waveOption } from "../../core/orchestrator/issue-row.js";
 import { computeLanePlan, DEFAULT_LANE_CAP, LanePlanError } from "../../core/orchestrator/lane-plan.js";
@@ -336,7 +336,7 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
     options: [o("--body", "body", "string", true), o("--document", "document", "string", true), o("--head", "head", "string", true), RUN_ID_OPTION, o("--declared-inputs", "declaredInputs"), o("--out", "out"), DRY_RUN_OPTION],
     selector: { dest: "target", index: 1, values: [...FREEZE_TARGETS] }
   },
-  { tool: "orchestrate_readiness_check", description: "Derives whether the requirements you name are ready to be worked, from a requirement snapshot rather than any self-attestation, and fails closed on dependency cycles or duplicate ids. The snapshot has to hold the records of the requirements checked and of every requirement they depend on, in any target, so build it from the whole repository; a refused entry names the dependency ids the snapshot lacks as missingDependencies. That allowlist of requirement ids is mandatory in practice: an empty one is an error, never a sweep of the whole target. Read-only.", path: ["readiness", "check"], kind: "read", options: [o("--target", "target", "string", true), o("--snapshot", "snapshot", "string", true), o("--req", "req", "array")] },
+  { tool: "orchestrate_readiness_check", description: "Derives whether the requirements you name are ready to be worked, from a requirement snapshot rather than any self-attestation, and fails closed on dependency cycles or duplicate ids. The snapshot has to hold the records of the requirements checked and of every requirement they depend on, in any target, so build it from the whole repository; a refused entry names the dependency ids the snapshot lacks as missingDependencies, and each dependency it holds that is not ready as unsatisfiedDependencies with its status, stability and reason (outside-set-not-complete says to wait for it or check it in the same req set). That allowlist of requirement ids is mandatory in practice: an empty one is an error, never a sweep of the whole target. Read-only.", path: ["readiness", "check"], kind: "read", options: [o("--target", "target", "string", true), o("--snapshot", "snapshot", "string", true), o("--req", "req", "array")] },
   {
     tool: "orchestrate_schedule_waves", description: "Computes the stage schedule for a set of waves: one lane per wave, every wave in a stage after the waves it depends on, the waves of one stage writing disjoint paths, and at most the lane cap per stage. Give exactly one of waves or sds. waves is a wave declaration file ({schema_version, waves: [{wave: \"wave-<n>\", depends_on?, files, requirements, sds?}]}) read with run_id: only the entries whose dependencies the run journal shows complete are planned, the rest are reported as deferred, and a wave declaring no files and no SDS is planned alone with a warning. sds is the older form, which needs depends: an sds entry is one SDS file, which is one wave named after the file, or <waveId>=<file>,<file>, which makes several SDS files one wave named waveId and keys that wave's dependencies by waveId; a wave the dependency map leaves out depends on every wave listed before it. Writes the lanes lock unless the call is a dry run, and, when strict grounding is asked for beside a run id, a freeze-lane-plan line into the run journal — which lands before the grounding verdict, so a call refused for ungrounded files has journalled itself all the same.",
     path: ["schedule", "waves"],
@@ -365,7 +365,7 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
   // @req FR-NODE-246 AC-1 — read-only; the journal is read only with run_id.
   { tool: "orchestrate_wave_check", description: "Checks a 2.0.0 work graph against the SRS and, with run_id, the run journal, and reports each defect under a named code: the graph's own parse refusals (duplicate node, unknown edge endpoint, self or duplicate edge, cycle), acceptance criteria that do not exist, are discarded or expired, the partition (every live criterion of the scope in exactly one node), a requirement split across nodes (warning), a dependency held by a later node, a secret or an http(s) URL in the graph, a repeated action id or an unknown message placeholder, a journal wave missing from the graph, and a draft requirement (warning). It also previews every node's stage without writing a lanes lock. Diagnostics are bounded to 50, errors first, with a per-code summary; allDiagnostics returns them all. The answer is not ok, and the command exits 1, exactly when an error diagnostic is reported. Read-only.", path: ["wave", "check"], kind: "read", options: [o("--waves", "waves", "string", true), RUN_ID_OPTION, ENGINE_OPTION, JOURNAL_OPTION, o("--all-diagnostics", "allDiagnostics", "boolean")] },
   // @req FR-NODE-247 AC-1 — read-only: the draft is printed, never written.
-  { tool: "orchestrate_wave_propose", description: "Computes a draft 2.0.0 work graph for a run from exactly one of target (its non-discarded requirements) or requirements (a comma-separated ID list) and files, a JSON file mapping each requirement ID to the paths it is expected to touch: whole requirements are grouped by a deterministic greedy merge under the caps (maxRequirements 5, maxAcs 25, maxFiles 25 by default), a dependency cycle stays in one node, nodes are ordered by their dependencies and edges carry the requirement IDs behind them, so the same input always yields the same graph and the agent only rewrites the descriptive fields. A named ID that is no requirement or is discarded is a usage error; a requirement with no live criterion, a cycle over a cap, and an expected path that does not exist at HEAD while a tracked path lies within Levenshtein distance 2 of it are refusals; an expected path with no such neighbour is accepted as a new file. Prints the draft and the hub paths left out of affinity, and writes no file. Read-only.", path: ["wave", "propose"], kind: "read", options: [o("--target", "target"), o("--requirements", "requirements"), o("--files", "files", "string", true), o("--run-id", "runId", "string", true), o("--max-requirements", "maxRequirements"), o("--max-acs", "maxAcs"), o("--max-files", "maxFiles")] },
+  { tool: "orchestrate_wave_propose", description: `Computes a draft 2.0.0 work graph for a run from exactly one of target (its non-discarded requirements) or requirements (a comma-separated ID list) and files, a JSON file mapping each requirement ID to the paths it is expected to touch: whole requirements are grouped by a deterministic greedy merge under the caps (maxRequirements 5, maxAcs 25, maxFiles 25 by default), a dependency cycle stays in one node, nodes are ordered by their dependencies and edges carry the requirement IDs behind them, so the same input always yields the same graph and the agent only rewrites the descriptive fields. A named ID that is no requirement or is discarded is a usage error; a requirement with no live criterion, a cycle over a cap, and an expected path that does not exist at HEAD while a tracked path lies within Levenshtein distance 2 of it are refusals; an expected path with no such neighbour is accepted as a new file. A path the run creates is listed as ${NEW_FILE_ITEM_FORM}: it skips the near-miss check, is refused when it exists at HEAD, and keeps the marker in the draft. Prints the draft and the hub paths left out of affinity, and writes no file. Read-only.`, path: ["wave", "propose"], kind: "read", options: [o("--target", "target"), o("--requirements", "requirements"), o("--files", "files", "string", true), o("--run-id", "runId", "string", true), o("--max-requirements", "maxRequirements"), o("--max-acs", "maxAcs"), o("--max-files", "maxFiles")] },
   // @req FR-NODE-252 AC-1 — read-only: git is asked, nothing is written.
   { tool: "orchestrate_preservation_check", description: "Reports the preservation layer of the diff between two revisions (head defaulting to HEAD): every file that existed at base and is deleted or renamed, every exported name of a JavaScript or TypeScript file that is gone or whose parameter list or type text changed, and every deleted test file, removed test case, assertion removed from a case that remains, added skip or focus marker and commented-out case. A changed source file in another language is listed as unchecked and does not pass; a replaced expected value or a loosened predicate is not checked and stays the verifier's to judge. The same two revisions give the same rows. Read-only.", path: ["preservation", "check"], kind: "read", options: [o("--base", "base", "string", true), o("--head", "head")] },
   { tool: "orchestrate_duplication_plan", description: "Audits lane diffs against the lanes' declared write sets, which bound each lane's candidates to the paths it said it would touch, and proposes the duplication candidates a reviewer should look at. Which wave that is comes from how the caller assembled the diff file; this tool applies no wave filter of its own. Read-only.", path: ["duplication", "plan"], kind: "read", options: [o("--diffs", "diffs", "string", true), o("--write-sets", "writeSets", "string", true), o("--wave", "wave")] },
@@ -1139,6 +1139,8 @@ interface ScheduleInput {
   readonly waves: readonly ScheduledWave[];
   readonly dependencies: WaveDependencies;
   readonly existingPaths: readonly string[];
+  /** The declared paths marked new, which grounding judges by existence alone. @req FR-NODE-216 AC-12 */
+  readonly newPaths?: readonly string[];
   readonly declaration?: { readonly path: string; readonly digests: Readonly<Record<string, string>> };
   /** Extra output fields the form reports beside the lock. */
   readonly report: Record<string, unknown>;
@@ -1277,6 +1279,7 @@ async function declaredSchedule(command: Command, root: string, options: Record<
     // Every dependency of a ready entry is complete, so no planned wave waits on another planned one.
     dependencies: Object.fromEntries(waves.map((wave) => [wave.waveId, []])),
     existingPaths,
+    newPaths: [...new Set(readiness.ready.flatMap((entry) => entry.newFiles ?? []))].sort(),
     declaration: {
       path: declarationPath,
       digests: Object.fromEntries(readiness.ready.map((entry) => [declaredWaveId(runId, entry), declarationEntryDigest(entry)]))
@@ -2278,10 +2281,10 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         // @req IR-CLI-084 AC-4, AC-5 — every declared path, judged by the pure detector over the paths the
         // command collected, BEFORE the planner is called.
         const declared = [...new Set(waves.flatMap((wave) => wave.writeSet))].sort();
-        const grounding = groundFiles(declared, input.existingPaths, options.strictGrounding === true);
+        const grounding = groundFiles(declared, input.existingPaths, options.strictGrounding === true, input.newPaths ?? []);
         const ungrounded = grounding
           .filter((entry) => isGroundingRefusal(entry.verdict))
-          .map((entry) => ({ ...entry, waves: waves.filter((wave) => wave.writeSet.includes(entry.path)).map((wave) => wave.waveId) }));
+          .map((entry) => ({ ...entry, waves: waves.filter((wave) => wave.writeSet.includes(entry.path)).map((wave) => wave.waveId), hint: groundingHint(entry.verdict) }));
         // @req FR-NODE-165 — the outcome is read, not discarded. A refused append leaves the journal
         // byte-identical, so returning a lock here would report the option use as recorded against a
         // journal that never received it.
@@ -2655,7 +2658,7 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
   addCommonOptions(wave.command("propose"))
     .option("--target <target>", "draft from the target's non-discarded requirements")
     .option("--requirements <ids>", "draft from these requirements, comma-separated")
-    .requiredOption("--files <path>", "the expected-files map, as JSON: requirement ID to path list")
+    .requiredOption("--files <path>", `the expected-files map, as JSON: requirement ID to path list; a file the run creates is ${NEW_FILE_ITEM_FORM}`)
     .requiredOption("--run-id <id>", "the run the draft is for")
     .option("--max-requirements <n>", `at most this many requirements per node (default ${DEFAULT_PROPOSAL_CAPS.requirements})`)
     .option("--max-acs <n>", `at most this many live acceptance criteria per node (default ${DEFAULT_PROPOSAL_CAPS.acs})`)
@@ -2683,7 +2686,7 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         if (!expected.ok) throw new OperationalError(`--files ${options.files as string}: ${expected.message}`);
         const trackedPaths = await trackedPathsAtHead(root);
         if (trackedPaths === null) throw new OperationalError("cannot read the paths tracked at HEAD here, which grounding the expected paths needs");
-        const proposal = proposeWaves({ runId: options.runId as string, scope, requirements: selection.requirements, expectedFiles: expected.files, trackedPaths, caps });
+        const proposal = proposeWaves({ runId: options.runId as string, scope, requirements: selection.requirements, expectedFiles: expected.files, newFiles: expected.newFiles, trackedPaths, caps });
         if (!proposal.ok) return refuse(proposal.code, proposal.violations);
         return { graph: proposal.graph, hubs: proposal.hubs, crossNodeCitations: proposal.crossNodeCitations };
       });

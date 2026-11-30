@@ -1,4 +1,4 @@
-import { buildReadEnvelope, type BoundedReadEnvelope, type ReadEnvelopeOptions } from "../core/query/summary.js";
+import { boundDiagnostics, buildReadEnvelope, type BoundedReadEnvelope, type ReadEnvelopeOptions } from "../core/query/summary.js";
 import { dedupeDiagnostics } from "../core/diagnostic.js";
 import type { Diagnostic, ParsedWorkspace } from "../core/types.js";
 import type { WorkOrderMeasurement } from "../core/workflow/work-order.js";
@@ -19,6 +19,30 @@ function mcpReadEnvelopeOptions(input: Record<string, unknown>): ReadEnvelopeOpt
 }
 
 export type McpReadEnvelope<T extends object> = Omit<BoundedReadEnvelope<T>, "errors" | "warnings">;
+
+/**
+ * A diagnostics list bounded by the one rule every MCP reader uses, or `null` when the caller asked
+ * for every entry or the list already fits. @req FR-MCP-070 AC-4
+ */
+function boundedForMcp(diagnostics: Diagnostic[], input: Record<string, unknown>): ReturnType<typeof boundDiagnostics> | null {
+  if (input.includeAllDiagnostics === true) return null;
+  const bounded = boundDiagnostics(diagnostics, MCP_READ_DIAGNOSTICS_LIMIT);
+  return bounded.diagnosticsTruncation === undefined ? null : bounded;
+}
+
+/**
+ * A workflow reader's answer with its diagnostics bounded like an SRS reader's. The core answer, which
+ * the CLI prints whole, is untouched: every verdict in it (compact's `blocking`, next's `nextHint`) was
+ * judged from the whole list before this runs, and `diagnosticsSummary` still counts every entry.
+ * @req FR-MCP-070 AC-4
+ */
+export function mcpBoundedWorkflowRead<T>(answer: T, input: Record<string, unknown>): T {
+  const record = answer as unknown as { diagnostics?: unknown };
+  if (answer === null || typeof answer !== "object" || !Array.isArray(record.diagnostics)) return answer;
+  const bounded = boundedForMcp(record.diagnostics as Diagnostic[], input);
+  if (bounded === null) return answer;
+  return { ...answer, diagnostics: bounded.diagnostics, diagnosticsTruncation: bounded.diagnosticsTruncation, diagnosticsSummary: bounded.diagnosticsSummary } as T;
+}
 
 /**
  * The read envelope an MCP read tool answers with: the CLI envelope, bounded unless the caller asks
@@ -72,14 +96,19 @@ interface WorkOrderLike {
  * it is taken over the answer this function returns, `mcpWorkspace` included: the server would attach
  * that block after the handler, outside any measurement.
  */
-export function mcpWorkOrder<T extends WorkOrderLike>(order: T, workspace?: McpWorkspaceIdentity): unknown {
+export function mcpWorkOrder<T extends WorkOrderLike>(order: T, workspace?: McpWorkspaceIdentity, input: Record<string, unknown> = { includeAllDiagnostics: true }): unknown {
   if (!Array.isArray(order.diagnostics)) return order;
   const { measurement, ...rest } = order;
-  const diagnostics = dedupeDiagnostics(order.diagnostics);
+  // @req FR-MCP-070 AC-4 — bounded like every MCP reader, errors first, so a blocking error stays in
+  // the list its reference points into.
+  const deduplicated = dedupeDiagnostics(order.diagnostics);
+  const bounded = boundedForMcp(deduplicated, input);
+  const diagnostics = bounded?.diagnostics ?? deduplicated;
   const references = diagnostics.filter((entry) => entry.severity === "error").map((entry) => diagnosticReference(diagnostics, entry));
   const projected = {
     ...rest,
     diagnostics,
+    ...(bounded === null ? {} : { diagnosticsTruncation: bounded.diagnosticsTruncation, diagnosticsSummary: bounded.diagnosticsSummary }),
     ...(Array.isArray(order.blockingDiagnostics) ? { blockingDiagnostics: references } : {}),
     ...(Array.isArray(order.blockers) ? { blockers: references } : {}),
     ...(workspace !== undefined ? { mcpWorkspace: workspace } : {})

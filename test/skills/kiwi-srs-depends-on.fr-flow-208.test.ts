@@ -51,6 +51,10 @@ const AUTHOR_RULE =
   "요구 사이의 의존은 의존하는 요구에서 의존받는 요구로 `add_trace_link {type: \"Requirement\", relation: \"depends_on\"}` 하나로 적는다. 의존을 Requirement · Rationale · AC · 노트 문장에만 적지 않는다 — 문장에 적은 의존에는 같은 Trace Link 를 함께 단다.";
 const VERIFY_RULE =
   "검증 라운드마다 `validate_spec` 이 이번 실행이 추가하거나 바꾼 요구에 낸 FR-PARSE-045 경고(산문에만 적은 의존, Type 이 `Requirement` 가 아닌 `depends_on` 행)는 하나하나 도구 진단이 붙은 kept finding 으로 keep 한다 — 그런 경고가 하나라도 남은 라운드는 통과하지 않는다.";
+/** What separates a dependency from a reference: meaning, never the status of the other requirement. */
+const RELATION_RULE =
+  "의존과 참조는 뜻으로 가른다. 그 요구가 끝나기 전에는 이 요구를 구현하거나 검증할 수 없으면 `depends_on` 이고, 그 요구의 status 와 관계없이 이 기준으로 고른다. 문장이 그 요구를 참조하거나 같은 계약을 가리키기만 하고 그 완료를 기다리지 않으면 `related_to` 로 적는다(기존 계약을 넓히면 `extends`). `depends_on` 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전에 거절한다 — 그 요구가 같은 target 이면 같은 run 에 넣고, 아니면 먼저 끝낸다. 준비 판정을 통과하려고 relation 을 바꾸지 않는다.";
+const RELATION_ROW = 'relation: "depends_on\\|related_to\\|supersedes\\|conflicts_with\\|extends\\|regression-only"';
 /** How every direction given to depends_on reads: the dependent requirement first, new or existing alike. */
 const DEPENDENT_FIRST = "의존하는 요구 → 의존받는 요구";
 const KEEP_ROW_CLAUSE = "그리고 이번 실행이 추가하거나 바꾼 요구에 남은 FR-PARSE-045 경고(이미 있던 것도, 핵심 규칙 블록 FR-FLOW-208)";
@@ -71,6 +75,18 @@ describe("FR-FLOW-208 — kiwi-srs writes dependencies only as depends_on Trace 
       expect(block(read(rel)).split("\n")).toContain(AUTHOR_RULE);
     });
 
+    // @req FR-FLOW-208 AC-1 — 2026-11-29: a host session read every requirement the text leans on as a
+    // depends_on and the readiness gate refused it; a status rule would hide a real dependency instead.
+    it(`AC-1: ${rel} separates depends_on from related_to by meaning and forbids changing the relation to pass readiness`, () => {
+      expect(block(read(rel)).split("\n")).toContain(RELATION_RULE);
+    });
+
+    // @req FR-FLOW-208 AC-1 — §0.18 lists related_to, the relation add_trace_link writes by default.
+    it(`AC-1: ${rel} §0.18 lists related_to`, () => {
+      const row = read(rel).split("\n").find((line) => line.startsWith("| §0.18 |")) ?? "";
+      expect(row).toContain(RELATION_ROW);
+    });
+
     // @req FR-FLOW-208 AC-2
     it(`AC-2: ${rel} keeps every FR-PARSE-045 warning on a requirement the run touched and refuses to pass while one remains`, () => {
       expect(block(read(rel)).split("\n")).toContain(VERIFY_RULE);
@@ -80,7 +96,7 @@ describe("FR-FLOW-208 — kiwi-srs writes dependencies only as depends_on Trace 
     it(`AC-1 AC-2: ${rel} carries exactly the pinned block, ending within ${COMPACTION_TOKEN_BUDGET} estimated tokens`, () => {
       const text = read(rel);
       const found = block(text);
-      expect(found).toBe([HEADING, AUTHOR_RULE, VERIFY_RULE].join("\n\n"));
+      expect(found).toBe([HEADING, AUTHOR_RULE, RELATION_RULE, VERIFY_RULE].join("\n\n"));
       expect(tokensThrough(text, found)).toBeLessThanOrEqual(COMPACTION_TOKEN_BUDGET);
     });
   }
@@ -139,9 +155,10 @@ describe("FR-FLOW-208 — kiwi-srs writes dependencies only as depends_on Trace 
 const RECORDED_DEPENDS_ON_UNITS: Record<string, string[]> = {
   "skills/claude": [
     "SKILL.md\t요구 사이의 의존은 의존하는 요구에서 의존받는 요구로 `add_trace_link {type: \"Requirement\", relation: \"depends_on\"}` 하나로 적는다. 의존을 Requirement · Rationale · AC · 노트 문장에만 적지 않는다 — 문장에 적은 의존에는 같은 Trace Link 를 함께 단다.",
+    "SKILL.md\t의존과 참조는 뜻으로 가른다. 그 요구가 끝나기 전에는 이 요구를 구현하거나 검증할 수 없으면 `depends_on` 이고, 그 요구의 status 와 관계없이 이 기준으로 고른다. 문장이 그 요구를 참조하거나 같은 계약을 가리키기만 하고 그 완료를 기다리지 않으면 `related_to` 로 적는다(기존 계약을 넓히면 `extends`). `depends_on` 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전에 거절한다 — 그 요구가 같은 target 이면 같은 run 에 넣고, 아니면 먼저 끝낸다. 준비 판정을 통과하려고 relation 을 바꾸지 않는다.",
     "SKILL.md\t검증 라운드마다 `validate_spec` 이 이번 실행이 추가하거나 바꾼 요구에 낸 FR-PARSE-045 경고(산문에만 적은 의존, Type 이 `Requirement` 가 아닌 `depends_on` 행)는 하나하나 도구 진단이 붙은 kept finding 으로 keep 한다 — 그런 경고가 하나라도 남은 라운드는 통과하지 않는다.",
     "SKILL.md\t| §0.11 | **Multi-aspect 요구사항 분리**. 1개 사용자 문장이 ≥2 코드 표면(예: addTodo + listTodos)을 다루면 기본은 표면당 1개 REQ로 분리하고 `depends_on` 으로 연결. 합치는 경우 `classification.rationale` 에 사유 기록 |",
-    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
+    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|related_to\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
     "SKILL.md\t{ \"id\": \"FR-TODO-001\", \"relation\": \"conflicts_with|supersedes|depends_on\", \"diff_summary\": \"...\" }",
     "SKILL.md\t- 기본: 표면당 1 REQ 분리 + `depends_on` cross-link",
     "SKILL.md\t- 요구 사이 의존 — `depends_on` Trace Link 로 적는다(핵심 규칙 블록 FR-FLOW-208)",
@@ -150,9 +167,10 @@ const RECORDED_DEPENDS_ON_UNITS: Record<string, string[]> = {
   ],
   "skills/codex": [
     "SKILL.md\t요구 사이의 의존은 의존하는 요구에서 의존받는 요구로 `add_trace_link {type: \"Requirement\", relation: \"depends_on\"}` 하나로 적는다. 의존을 Requirement · Rationale · AC · 노트 문장에만 적지 않는다 — 문장에 적은 의존에는 같은 Trace Link 를 함께 단다.",
+    "SKILL.md\t의존과 참조는 뜻으로 가른다. 그 요구가 끝나기 전에는 이 요구를 구현하거나 검증할 수 없으면 `depends_on` 이고, 그 요구의 status 와 관계없이 이 기준으로 고른다. 문장이 그 요구를 참조하거나 같은 계약을 가리키기만 하고 그 완료를 기다리지 않으면 `related_to` 로 적는다(기존 계약을 넓히면 `extends`). `depends_on` 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전에 거절한다 — 그 요구가 같은 target 이면 같은 run 에 넣고, 아니면 먼저 끝낸다. 준비 판정을 통과하려고 relation 을 바꾸지 않는다.",
     "SKILL.md\t검증 라운드마다 `validate_spec` 이 이번 실행이 추가하거나 바꾼 요구에 낸 FR-PARSE-045 경고(산문에만 적은 의존, Type 이 `Requirement` 가 아닌 `depends_on` 행)는 하나하나 도구 진단이 붙은 kept finding 으로 keep 한다 — 그런 경고가 하나라도 남은 라운드는 통과하지 않는다.",
     "SKILL.md\t| §0.11 | **Multi-aspect 요구사항 분리**. 1개 사용자 문장이 ≥2 코드 표면(예: addTodo + listTodos)을 다루면 기본은 표면당 1개 REQ로 분리하고 `depends_on` 으로 연결. 합치는 경우 `classification.rationale` 에 사유 기록 |",
-    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
+    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|related_to\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
     "SKILL.md\t{ \"id\": \"FR-TODO-001\", \"relation\": \"conflicts_with|supersedes|depends_on\", \"diff_summary\": \"...\" }",
     "SKILL.md\t- 기본: 표면당 1 REQ 분리 + `depends_on` cross-link",
     "references/extended-workflow.md\t- 요구 사이 의존 — `depends_on` Trace Link 로 적는다(핵심 규칙 블록 FR-FLOW-208)",
@@ -161,9 +179,10 @@ const RECORDED_DEPENDS_ON_UNITS: Record<string, string[]> = {
   ],
   "skills/etc": [
     "SKILL.md\t요구 사이의 의존은 의존하는 요구에서 의존받는 요구로 `add_trace_link {type: \"Requirement\", relation: \"depends_on\"}` 하나로 적는다. 의존을 Requirement · Rationale · AC · 노트 문장에만 적지 않는다 — 문장에 적은 의존에는 같은 Trace Link 를 함께 단다.",
+    "SKILL.md\t의존과 참조는 뜻으로 가른다. 그 요구가 끝나기 전에는 이 요구를 구현하거나 검증할 수 없으면 `depends_on` 이고, 그 요구의 status 와 관계없이 이 기준으로 고른다. 문장이 그 요구를 참조하거나 같은 계약을 가리키기만 하고 그 완료를 기다리지 않으면 `related_to` 로 적는다(기존 계약을 넓히면 `extends`). `depends_on` 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전에 거절한다 — 그 요구가 같은 target 이면 같은 run 에 넣고, 아니면 먼저 끝낸다. 준비 판정을 통과하려고 relation 을 바꾸지 않는다.",
     "SKILL.md\t검증 라운드마다 `validate_spec` 이 이번 실행이 추가하거나 바꾼 요구에 낸 FR-PARSE-045 경고(산문에만 적은 의존, Type 이 `Requirement` 가 아닌 `depends_on` 행)는 하나하나 도구 진단이 붙은 kept finding 으로 keep 한다 — 그런 경고가 하나라도 남은 라운드는 통과하지 않는다.",
     "SKILL.md\t| §0.11 | **Multi-aspect 요구사항 분리**. 1개 사용자 문장이 ≥2 코드 표면(예: addTodo + listTodos)을 다루면 기본은 표면당 1개 REQ로 분리하고 `depends_on` 으로 연결. 합치는 경우 `classification.rationale` 에 사유 기록 |",
-    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
+    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|related_to\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
     "SKILL.md\t{ \"id\": \"FR-TODO-001\", \"relation\": \"conflicts_with|supersedes|depends_on\", \"diff_summary\": \"...\" }",
     "SKILL.md\t- 기본: 표면당 1 REQ 분리 + `depends_on` cross-link",
     "references/extended-workflow.md\t- 요구 사이 의존 — `depends_on` Trace Link 로 적는다(핵심 규칙 블록 FR-FLOW-208)",
@@ -172,9 +191,10 @@ const RECORDED_DEPENDS_ON_UNITS: Record<string, string[]> = {
   ],
   ".agents/skills": [
     "SKILL.md\t요구 사이의 의존은 의존하는 요구에서 의존받는 요구로 `add_trace_link {type: \"Requirement\", relation: \"depends_on\"}` 하나로 적는다. 의존을 Requirement · Rationale · AC · 노트 문장에만 적지 않는다 — 문장에 적은 의존에는 같은 Trace Link 를 함께 단다.",
+    "SKILL.md\t의존과 참조는 뜻으로 가른다. 그 요구가 끝나기 전에는 이 요구를 구현하거나 검증할 수 없으면 `depends_on` 이고, 그 요구의 status 와 관계없이 이 기준으로 고른다. 문장이 그 요구를 참조하거나 같은 계약을 가리키기만 하고 그 완료를 기다리지 않으면 `related_to` 로 적는다(기존 계약을 넓히면 `extends`). `depends_on` 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전에 거절한다 — 그 요구가 같은 target 이면 같은 run 에 넣고, 아니면 먼저 끝낸다. 준비 판정을 통과하려고 relation 을 바꾸지 않는다.",
     "SKILL.md\t검증 라운드마다 `validate_spec` 이 이번 실행이 추가하거나 바꾼 요구에 낸 FR-PARSE-045 경고(산문에만 적은 의존, Type 이 `Requirement` 가 아닌 `depends_on` 행)는 하나하나 도구 진단이 붙은 kept finding 으로 keep 한다 — 그런 경고가 하나라도 남은 라운드는 통과하지 않는다.",
     "SKILL.md\t| §0.11 | **Multi-aspect 요구사항 분리**. 1개 사용자 문장이 ≥2 코드 표면(예: addTodo + listTodos)을 다루면 기본은 표면당 1개 REQ로 분리하고 `depends_on` 으로 연결. 합치는 경우 `classification.rationale` 에 사유 기록 |",
-    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
+    "SKILL.md\t| §0.18 | **Canonical relation encoding**. REQ 간 의존성은 `add_trace_link { type: \"Requirement\", relation: \"depends_on\\|related_to\\|supersedes\\|conflicts_with\\|extends\\|regression-only\" }` 만 SSOT. `tags: [\"depends_on:X\"]` 같은 tag 형식 금지. **방향 SSOT**: `depends_on` 은 신규·기존과 무관하게 의존하는 요구 → 의존받는 요구(`id: {의존하는 REQ} → reference: {의존받는 REQ}`) 방향이다(FR-FLOW-208). 그 밖의 relation 은 항상 `id: {신규 REQ} → reference: {기존 REQ}` 방향. e.g. `supersedes`: `{NEW-ID} supersedes {OLD-ID}` |",
     "SKILL.md\t{ \"id\": \"FR-TODO-001\", \"relation\": \"conflicts_with|supersedes|depends_on\", \"diff_summary\": \"...\" }",
     "SKILL.md\t- 기본: 표면당 1 REQ 분리 + `depends_on` cross-link",
     "references/extended-workflow.md\t- 요구 사이 의존 — `depends_on` Trace Link 로 적는다(핵심 규칙 블록 FR-FLOW-208)",

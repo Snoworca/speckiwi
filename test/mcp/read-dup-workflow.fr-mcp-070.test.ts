@@ -50,9 +50,10 @@ function repeated(value: unknown): number[] {
 }
 
 describe("FR-MCP-070 AC-1 — workflow and repair readers list each entry once", () => {
+  // FR-MCP-070 AC-4 bounds the default answer to 20 entries; these cases check AC-1 over the whole list.
   // @req FR-MCP-070 AC-1
   it("get_next_work_order lists each entry once and as many as its summary counts", async () => {
-    const order = await call("get_next_work_order");
+    const order = await call("get_next_work_order", { includeAllDiagnostics: true });
     const diagnostics = order.diagnostics as Entry[];
     const summary = order.diagnosticsSummary as { errors: number; warnings: number };
     expect(diagnostics.length).toBeGreaterThan(0);
@@ -62,7 +63,7 @@ describe("FR-MCP-070 AC-1 — workflow and repair readers list each entry once",
 
   // @req FR-MCP-070 AC-1
   it("get_next_work_order names each blocking error by its place in diagnostics", async () => {
-    const order = await call("get_next_work_order");
+    const order = await call("get_next_work_order", { includeAllDiagnostics: true });
     const diagnostics = order.diagnostics as Entry[];
     const blocking = order.blockingDiagnostics as Array<{ index: number; code: string }>;
     const summary = order.diagnosticsSummary as { errors: number };
@@ -77,7 +78,7 @@ describe("FR-MCP-070 AC-1 — workflow and repair readers list each entry once",
 
   // @req FR-MCP-070 AC-1
   it("get_next_work_order with explain names its blockers by place too, listing each entry once", async () => {
-    const order = await call("get_next_work_order", { explain: true });
+    const order = await call("get_next_work_order", { explain: true, includeAllDiagnostics: true });
     const diagnostics = order.diagnostics as Entry[];
     const blockers = order.blockers as Array<{ index: number; code: string }>;
     const summary = order.diagnosticsSummary as { errors: number };

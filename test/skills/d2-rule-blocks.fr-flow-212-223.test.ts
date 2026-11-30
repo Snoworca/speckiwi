@@ -152,7 +152,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
   "wave-decomposition §1–§7": {
     "skills/claude": [
       "_shared/kiwi/wave-decomposition.md\t## 1. 입력 — 호출자가 넘기는 것\t8\tbfc83737:1 4199ba45:1 3e546ede:1 7ac1e767:1 9fe915cb:1 6861e060:1 ecaceed7:1 e0cd050c:1",
-      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 c8e94e9a:1 16ca11bc:1 733b7331:1 57935fc1:1",
+      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 16ca11bc:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
       "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",
@@ -161,7 +161,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
     ],
     "skills/codex": [
       "_shared/kiwi/wave-decomposition.md\t## 1. 입력 — 호출자가 넘기는 것\t8\tbfc83737:1 4199ba45:1 3e546ede:1 7ac1e767:1 9fe915cb:1 6861e060:1 ecaceed7:1 e0cd050c:1",
-      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 c8e94e9a:1 16ca11bc:1 733b7331:1 57935fc1:1",
+      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 16ca11bc:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
       "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",
@@ -170,7 +170,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
     ],
     "skills/etc": [
       "_shared/kiwi/wave-decomposition.md\t## 1. 입력 — 호출자가 넘기는 것\t8\tbfc83737:1 4199ba45:1 3e546ede:1 7ac1e767:1 9fe915cb:1 6861e060:1 ecaceed7:1 e0cd050c:1",
-      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 c8e94e9a:1 16ca11bc:1 733b7331:1 57935fc1:1",
+      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 16ca11bc:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
       "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",
@@ -179,7 +179,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
     ],
     ".agents/skills": [
       "_shared/kiwi/wave-decomposition.md\t## 1. 입력 — 호출자가 넘기는 것\t8\tbfc83737:1 4199ba45:1 3e546ede:1 7ac1e767:1 9fe915cb:1 6861e060:1 ecaceed7:1 e0cd050c:1",
-      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 c8e94e9a:1 16ca11bc:1 733b7331:1 57935fc1:1",
+      "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 16ca11bc:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
       "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",

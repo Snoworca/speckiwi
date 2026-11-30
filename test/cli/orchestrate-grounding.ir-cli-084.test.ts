@@ -3,6 +3,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index.js";
+import { NEW_FILE_HINT } from "../../src/core/orchestrator/grounding.js";
 import { sdsPath, sdsWorkspace, writeUnder, type SdsSpec } from "../core/orchestrator/sds-fixtures.js";
 
 // @req IR-CLI-084 — `orchestrate schedule waves` grounds every SDS Files path and test file as a
@@ -52,7 +53,9 @@ describe("IR-CLI-084 AC-1 / AC-2 — a near miss is refused, a genuine new file 
       path: "src/core/lane-plann.ts",
       verdict: "near-miss",
       nearest: "src/core/lane-plan.ts",
-      waves: ["w-1"]
+      waves: ["w-1"],
+      // IR-CLI-084 AC-7 — the refusal says how to declare a file the wave creates.
+      hint: NEW_FILE_HINT
     });
   });
 

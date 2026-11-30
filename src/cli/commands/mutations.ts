@@ -6,6 +6,7 @@ import { initProject } from "../../core/bootstrap/init-project.js";
 import { upgradeProject } from "../../core/bootstrap/upgrade-project.js";
 import { removeProject } from "../../core/bootstrap/remove-project.js";
 import { mutationFail } from "../../core/mutation/guards.js";
+import { REQUIREMENT_ID_OPTION_NOTE } from "../../core/mutation/requirement-id-availability.js";
 import { updateStatus, restore } from "../../core/mutation/update-status.js";
 import { updateStability } from "../../core/mutation/update-stability.js";
 import { APPENDED_NOTE_DATE_RULE, appendSectionNote } from "../../core/mutation/append-section-note.js";
@@ -618,7 +619,7 @@ export function registerMutationCommands(command: Command, context: CliContext):
     // @req FR-NODE-324 AC-3
     .requiredOption("--scope <scope>", "scope prefix from the index Scope Map, such as USAGE; not the scope name")
     .option("--target <target>")
-    .option("--requirement-id <id>", "a free Requirement ID to use instead of the next one; checked against this checkout only")
+    .option("--requirement-id <id>", `a free Requirement ID to use instead of the next one; checked against this checkout only. ${REQUIREMENT_ID_OPTION_NOTE}`)
     .requiredOption("--title <title>")
     .option("--statement <statement>")
     .option("--requirement <requirement>")

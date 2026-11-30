@@ -99,7 +99,20 @@ export function countDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic
   return { total: diagnostics.length, byCode };
 }
 
-const DEFAULT_SCHEMA_VERSIONS = ["1.0.0"];
+/** The pipeline event schema the tools write, and fill into an event that names none. @req FR-NODE-330 AC-1 */
+export const PIPELINE_EVENT_SCHEMA_VERSION = "1.0.0";
+
+const DEFAULT_SCHEMA_VERSIONS = [PIPELINE_EVENT_SCHEMA_VERSION];
+
+/**
+ * A line this tool wrote before it filled the version: no `schema_version` field at all, and the 1.0.0
+ * identity fields `skill`, `run_id` and `status`. Read as 1.0.0; a named unsupported version is not
+ * this. @req FR-NODE-330 AC-4
+ */
+export function isVersionlessLegacyPipelineLine(event: WorkflowJsonlEvent): boolean {
+  if (Object.prototype.hasOwnProperty.call(event, "schema_version")) return false;
+  return ["skill", "run_id", "status"].every((field) => typeof event[field] === "string" && (event[field] as string).length > 0);
+}
 const CONTROL_CHAR_RE = new RegExp(
   `[${String.fromCharCode(0)}-${String.fromCharCode(8)}${String.fromCharCode(11)}${String.fromCharCode(12)}${String.fromCharCode(14)}-${String.fromCharCode(31)}]`,
   "g"

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseWaveDeclaration } from "../../../src/core/orchestrator/wave-declaration.js";
+import { NEW_FILE_HINT } from "../../../src/core/orchestrator/grounding.js";
 import {
   proposalRequirementsOf,
   proposeWaves,
@@ -83,7 +84,7 @@ describe("FR-NODE-247 orchestrate wave propose", () => {
     if (proposal.ok) return;
     expect(proposal.code).toBe("files-not-grounded");
     expect(proposal.violations).toEqual([
-      { path: "src/core/orchestrator/lane-plans.ts", nearest: "src/core/orchestrator/lane-plan.ts", requirements: ["FR-X-1", "FR-X-3"] }
+      { path: "src/core/orchestrator/lane-plans.ts", verdict: "near-miss", nearest: "src/core/orchestrator/lane-plan.ts", requirements: ["FR-X-1", "FR-X-3"], hint: NEW_FILE_HINT }
     ]);
   });
 

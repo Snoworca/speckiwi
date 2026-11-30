@@ -4,7 +4,7 @@ import { summarizeDiagnostics } from "../diagnostic.js";
 import { parseWorkspace } from "../parser/workspace-parser.js";
 import type { Diagnostic, DiagnosticsSummary, ProjectRoot } from "../types.js";
 import { resolveWorkflowArtifacts, type WorkflowArtifactCandidate, type WorkflowArtifactKind } from "./artifacts.js";
-import { parseWorkflowJsonl, type WorkflowJsonlEntry } from "./jsonl.js";
+import { isVersionlessLegacyPipelineLine, parseWorkflowJsonl, type WorkflowJsonlEntry } from "./jsonl.js";
 
 export interface WorkflowArtifactRef {
   relativePath: string;
@@ -68,7 +68,7 @@ interface PmState {
 export type WorkflowProjectionKind = "pipeline_compact";
 
 /** @req REL-NODE-006 AC-2 */
-export type WorkflowProjectionOutcomeCode = "unsupported_schema_version" | "invalid_artifact" | "deleted_record_filtered" | "no_actionable_drift";
+export type WorkflowProjectionOutcomeCode = "unsupported_schema_version" | "invalid_artifact" | "deleted_record_filtered" | "no_actionable_drift" | "legacy_schema_version_absent";
 
 export interface WorkflowProjectionValue {
   projectionKind: WorkflowProjectionKind;
@@ -205,7 +205,13 @@ export async function workflowPipelineCompact(root: ProjectRoot, options: Workfl
   // shown, and a display flag must not turn a live FAILED into an open gate. @req FR-MCP-035 AC-3
   const effectiveStatus = effective?.latestEntries.at(-1)?.event.status;
   const stopped = typeof effectiveStatus === "string" && PIPELINE_STOP_STATUSES.has(effectiveStatus);
-  const outcomeCodes = new Set<WorkflowProjectionOutcomeCode>(outcomeCodesFromDiagnostics(diagnostics));
+  // @req FR-NODE-330 AC-4 — a line this tool wrote before it filled the version is read as 1.0.0: its
+  // SRS-W055 is still reported, but it no longer blocks, and the journal is not rewritten.
+  const legacyLines = new Set((withDeleted?.entries ?? []).filter((entry) => isVersionlessLegacyPipelineLine(entry.event)).map((entry) => entry.line));
+  const selectedPath = resolved.selected?.relativePath;
+  const judged = diagnostics.filter((item) => !(item.code === "SRS-W055" && item.filePath === selectedPath && typeof item.line === "number" && legacyLines.has(item.line)));
+  const outcomeCodes = new Set<WorkflowProjectionOutcomeCode>(outcomeCodesFromDiagnostics(judged));
+  if (legacyLines.size > 0) outcomeCodes.add("legacy_schema_version_absent");
   if (deletedFiltered > 0) outcomeCodes.add("deleted_record_filtered");
   if (outcomeCodes.size === 0 && !stopped) outcomeCodes.add("no_actionable_drift");
   const latestEvent = parsed?.latestEntries.at(-1) ?? null;
@@ -228,6 +234,7 @@ export async function workflowPipelineCompact(root: ProjectRoot, options: Workfl
       total: parsed?.entries.length ?? 0,
       active: parsed?.latestEntries.length ?? 0,
       deletedFiltered,
+      ...(legacyLines.size > 0 ? { legacyLinesWithoutVersion: legacyLines.size } : {}),
       invalidLines: parsed?.invalidLines ?? []
     },
     diagnostics,

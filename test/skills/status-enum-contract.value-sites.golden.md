@@ -447,6 +447,7 @@ implemented	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | im
 implemented	-	kiwi-srs-sync/SKILL.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemented/verified) + update_stability
 implemented	-	kiwi-srs-sync/SKILL.md	us 면 backward 차단 (예: verified → implemented 금지)
+implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
 implemented	-	kiwi-srs/SKILL.md	update_status 로 in_progress/implemented 승격
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + AskUserQuestion
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + AskUserQuestion
@@ -663,6 +664,7 @@ verified	-	kiwi-srs/SKILL.md	ict 이면서 기존 REQ {X} 의 status ≠ verifie
 verified	-	kiwi-srs/SKILL.md	th trace link 만 남긴 뒤 6단계 보고에서 "verified REQ 와 충돌하여 보류 불가" 를 사용자에게 함께 보고
 verified	-	kiwi-srs/SKILL.md	us = verified | "기존 REQ {X} 는 verified 라 draft demote 를 시도하지 않았음 (u
 verified	-	kiwi-srs/SKILL.md	| 서로 모순되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9
+verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
 verified	-	kiwi-tdd/SKILL.md	— 표식 도구는 verified 요구를 거절하므로 verified 로 바로 승격하지 않는다.
 verified	-	kiwi-tdd/SKILL.md	그 AC 를 사용자 확인 항목으로 보고하고 그 요구를 verified 로 승격하지 않는다 — --auto 로 풀지 않는다
 verified	-	kiwi-tdd/SKILL.md	서 표식과 그 AC 를 지명한 비시험 증거를 더한 뒤에 verified 로 올린다 — 표식 도구는 verified 요구를
@@ -1124,6 +1126,7 @@ implemented	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | im
 implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemented/verified) + update_stability
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	us 면 backward 차단 (예: verified → implemented 금지)
+implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Codex clarificat
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Codex clarificat
 implemented	-	kiwi-srs/references/extended-workflow.md	update_status 로 in_progress/implemented 승격
@@ -1329,6 +1332,7 @@ verified	-	kiwi-srs-sync/references/extended-workflow.md	s > 제안 status 면 b
 verified	-	kiwi-srs-sync/references/extended-workflow.md	verified 로 쓰는 제안 — 그 증거의 reference·
 verified	-	kiwi-srs-sync/references/extended-workflow.md	는 REQ 는 그 AC 를 사용자 확인 항목으로 보고하고 verified 로 쓰지 않는다 (--auto 로 풀지 않는다)
 verified	-	kiwi-srs-sync/references/extended-workflow.md	으로 멈추면 1~3번은 이미 적용된 채이고 그 REQ 는 verified 로 가지 않는다 — 보고서 6번에 적는다.
+verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
 verified	-	kiwi-srs/references/extended-workflow.md	E 로 거부한다. REQ-X 의 status 가 이미 verified 이면 이 호출은 MUTATION_DENIED 로 거
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status = verified | "기존 REQ {X} 는 verified 라 dr
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status ≠ verified | "기존 REQ {X} 는 draft 로 demo
@@ -1778,6 +1782,7 @@ implemented	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | im
 implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemented/verified) + update_stability
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	us 면 backward 차단 (예: verified → implemented 금지)
+implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + User clarificati
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + User clarificati
 implemented	-	kiwi-srs/references/extended-workflow.md	update_status 로 in_progress/implemented 승격
@@ -1977,6 +1982,7 @@ verified	-	kiwi-srs-sync/references/extended-workflow.md	s > 제안 status 면 b
 verified	-	kiwi-srs-sync/references/extended-workflow.md	verified 로 쓰는 제안 — 그 증거의 reference·
 verified	-	kiwi-srs-sync/references/extended-workflow.md	는 REQ 는 그 AC 를 사용자 확인 항목으로 보고하고 verified 로 쓰지 않는다 (--auto 로 풀지 않는다)
 verified	-	kiwi-srs-sync/references/extended-workflow.md	으로 멈추면 1~3번은 이미 적용된 채이고 그 REQ 는 verified 로 가지 않는다 — 보고서 6번에 적는다.
+verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
 verified	-	kiwi-srs/references/extended-workflow.md	E 로 거부한다. REQ-X 의 status 가 이미 verified 이면 이 호출은 MUTATION_DENIED 로 거
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status = verified | "기존 REQ {X} 는 verified 라 dr
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status ≠ verified | "기존 REQ {X} 는 draft 로 demo
@@ -2433,6 +2439,7 @@ implemented	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | im
 implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemented/verified) + update_stability
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	us 면 backward 차단 (예: verified → implemented 금지)
+implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Codex clarificat
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Codex clarificat
 implemented	-	kiwi-srs/references/extended-workflow.md	update_status 로 in_progress/implemented 승격
@@ -2631,6 +2638,7 @@ verified	-	kiwi-srs-sync/references/extended-workflow.md	s > 제안 status 면 b
 verified	-	kiwi-srs-sync/references/extended-workflow.md	verified 로 쓰는 제안 — 그 증거의 reference·
 verified	-	kiwi-srs-sync/references/extended-workflow.md	는 REQ 는 그 AC 를 사용자 확인 항목으로 보고하고 verified 로 쓰지 않는다 (--auto 로 풀지 않는다)
 verified	-	kiwi-srs-sync/references/extended-workflow.md	으로 멈추면 1~3번은 이미 적용된 채이고 그 REQ 는 verified 로 가지 않는다 — 보고서 6번에 적는다.
+verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
 verified	-	kiwi-srs/references/extended-workflow.md	E 로 거부한다. REQ-X 의 status 가 이미 verified 이면 이 호출은 MUTATION_DENIED 로 거
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status = verified | "기존 REQ {X} 는 verified 라 dr
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status ≠ verified | "기존 REQ {X} 는 draft 로 demo

@@ -75,7 +75,9 @@ const CALLER_ID_NOTICE =
 function chosenIdRefusal<T>(availability: Extract<RequirementIdAvailability, { ok: false }>): MutationResult<T> {
   if (availability.check !== "in-use") return mutationFail("USAGE", availability.message) as MutationResult<T>;
   const where = availability.filePath === undefined ? {} : { filePath: availability.filePath, ...(availability.line === undefined ? {} : { line: availability.line }) };
-  return mutationFail("MUTATION_DENIED", availability.message, [diagnostic("SRS-E002", "error", availability.message, where)]) as MutationResult<T>;
+  // @req FR-NODE-329 AC-2 — every mention, with its kind and excerpt, rides on the diagnostic.
+  const details = availability.mentions === undefined ? undefined : { mentions: availability.mentions };
+  return mutationFail("MUTATION_DENIED", availability.message, [diagnostic("SRS-E002", "error", availability.message, where, details)]) as MutationResult<T>;
 }
 
 type ResolvedAddRequirementInput = NormalizedAddRequirementInput & { target: string };

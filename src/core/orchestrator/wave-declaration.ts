@@ -10,6 +10,7 @@ import { canonicalJson } from "./canonical-json.js";
 import { compareStrings } from "./conflict.js";
 import { COMPLETION_STATUS, DONE_WHEN_ID, ENGINES, waveNumber, type EventStatus } from "./journal-schema.js";
 import { findDependencyCycle } from "./lane-plan.js";
+import { readDeclaredFile } from "./grounding.js";
 import { normalisedPath } from "../sds/lite-sds.js";
 import { REQUIREMENT_ID_SOURCE } from "../testing/test-citations.js";
 
@@ -31,6 +32,8 @@ export interface WaveDeclarationEntry {
   /** The declared `depends_on`, or every entry with a smaller `n` when the entry declared none; sorted. */
   readonly dependsOn: readonly string[];
   readonly files: readonly string[];
+  /** The paths of `files` declared `{"path", "new": true}`, sorted; absent when none is. @req FR-NODE-216 AC-12 */
+  readonly newFiles?: readonly string[];
   readonly requirements: readonly string[];
   readonly sds?: readonly string[];
 }
@@ -73,6 +76,7 @@ interface RawEntry {
   readonly order: number;
   readonly dependsOn: readonly string[] | undefined;
   readonly files: readonly string[];
+  readonly newFiles: readonly string[];
   readonly requirements: readonly string[];
   readonly sds: readonly string[] | undefined;
 }
@@ -89,20 +93,19 @@ function readEntry(value: unknown, index: number): RawEntry | string {
   if (dependsOn !== undefined && (!Array.isArray(dependsOn) || dependsOn.some((item) => typeof item !== "string" || !WAVE_NAME.test(item)))) {
     return `${wave}.depends_on must be a list of wave-<n> names, not ${JSON.stringify(dependsOn)}`;
   }
-  if (!isPathList(value.files)) return `${wave}.files must be a list of paths`;
   if (!Array.isArray(value.requirements) || value.requirements.some((item) => typeof item !== "string" || item.length === 0)) {
     return `${wave}.requirements must be a list of requirement ids`;
   }
   if (value.sds !== undefined && !isPathList(value.sds)) return `${wave}.sds must be a list of SDS paths`;
   const sds = value.sds === undefined ? undefined : normalisedList(wave, "sds", value.sds);
   if (typeof sds === "string") return sds;
-  const files = normalisedList(wave, "files", value.files);
+  const files = declaredFiles(wave, value.files);
   if (typeof files === "string") return files;
   return {
     wave,
     order: waveNumber(wave) as number,
     dependsOn: dependsOn as string[] | undefined,
-    files,
+    ...files,
     requirements: value.requirements as string[],
     sds
   };
@@ -111,17 +114,34 @@ function readEntry(value: unknown, index: number): RawEntry | string {
 /**
  * The SDS Files rule applied to a list: `\` and `/` are one separator, `.` segments vanish, and an
  * absolute path or one that leaves the root is refused — otherwise two spellings of one file would
- * land in one stage. `files` is also sorted and deduplicated, so its order is not part of the entry's
- * digest; `sds` keeps the declared order, which names a grouped wave's parts.
+ * land in one stage. `sds` keeps the declared order, which names a grouped wave's parts; `files` is read
+ * by {@link declaredFiles}, which sorts it so its order is not part of the entry's digest.
  */
-function normalisedList(wave: string, key: "files" | "sds", raw: readonly string[]): string[] | string {
+function normalisedList(wave: string, key: "sds", raw: readonly string[]): string[] | string {
   const paths: string[] = [];
   for (const item of raw) {
     const normalised = normalisedPath(item);
     if ("reason" in normalised) return `${wave}.${key}: ${normalised.reason}`;
     paths.push(normalised.path);
   }
-  return key === "files" ? [...new Set(paths)].sort(compareStrings) : paths;
+  return paths;
+}
+
+/**
+ * `files`: path strings or `{"path", "new"}` items, read by the one reader `wave propose --files` uses,
+ * sorted and deduplicated; `newFiles` holds the paths an item marked new. @req FR-NODE-216 AC-12
+ */
+function declaredFiles(wave: string, raw: unknown): { files: string[]; newFiles: string[] } | string {
+  if (!Array.isArray(raw)) return `${wave}.files must be a list of paths`;
+  const files = new Set<string>();
+  const newFiles = new Set<string>();
+  for (const item of raw) {
+    const read = readDeclaredFile(item);
+    if (!read.ok) return `${wave}.files: ${read.reason}`;
+    files.add(read.path);
+    if (read.isNew) newFiles.add(read.path);
+  }
+  return { files: [...files].sort(compareStrings), newFiles: [...newFiles].sort(compareStrings) };
 }
 
 /**
@@ -183,6 +203,7 @@ function declarationOf(raw: readonly RawEntry[], dependsOn: ReadonlyMap<string, 
         order: entry.order,
         dependsOn: dependsOn.get(entry.wave) as string[],
         files: entry.files,
+        ...(entry.newFiles.length === 0 ? {} : { newFiles: entry.newFiles }),
         requirements: entry.requirements,
         ...(entry.sds === undefined ? {} : { sds: entry.sds })
       }))
@@ -244,6 +265,8 @@ export interface WorkGraphNode {
   readonly onComplete?: readonly CompletionAction[];
   /** Normalized, sorted and deduplicated, as in the declaration. */
   readonly files: readonly string[];
+  /** The paths of `files` declared new; absent when none is. @req FR-NODE-216 AC-12 */
+  readonly newFiles?: readonly string[];
   readonly sds?: readonly string[];
   /** A quick check inside the wave; landing and promotion still run the run's pinned command. @req FR-NODE-289 */
   readonly verificationCmd?: string;
@@ -406,12 +429,12 @@ function readNode(value: unknown, index: number): { readonly node: WorkGraphNode
   if (typeof doneWhen === "string") return doneWhen;
   const onComplete = value.on_complete === undefined ? undefined : readActions(value.on_complete, `${wave}.on_complete`);
   if (typeof onComplete === "string") return onComplete;
-  if (!isPathList(value.files)) return `${wave}.files must be a list of paths`;
   if (value.sds !== undefined && !isPathList(value.sds)) return `${wave}.sds must be a list of SDS paths`;
   const sds = value.sds === undefined ? undefined : normalisedList(wave, "sds", value.sds);
   if (typeof sds === "string") return sds;
-  const files = normalisedList(wave, "files", value.files);
-  if (typeof files === "string") return files;
+  const declared = declaredFiles(wave, value.files);
+  if (typeof declared === "string") return declared;
+  const { files, newFiles } = declared;
   const order = waveNumber(wave) as number;
   const node: WorkGraphNode = {
     wave,
@@ -426,10 +449,11 @@ function readNode(value: unknown, index: number): { readonly node: WorkGraphNode
     doneWhen,
     ...(onComplete === undefined ? {} : { onComplete }),
     files,
+    ...(newFiles.length === 0 ? {} : { newFiles }),
     ...(sds === undefined ? {} : { sds }),
     ...(value.verification_cmd === undefined ? {} : { verificationCmd: value.verification_cmd as string })
   };
-  return { node, entry: { wave, order, dependsOn: undefined, files, requirements, sds } };
+  return { node, entry: { wave, order, dependsOn: undefined, files, newFiles, requirements, sds } };
 }
 
 /**
@@ -532,9 +556,17 @@ export function parseWorkGraph(value: unknown): WorkGraphParse {
 /**
  * sha256 of the canonical JSON of the entry's `{wave, depends_on, files, sds}`. `requirements[]` is
  * left out: `unallocated-req-id` checks it, and a re-entry may revise it. @req FR-NODE-216 AC-7
+ * `new_files` is covered only when the entry marks a path new, so an entry without a marker keeps the
+ * digest it had, and a marker change alone is drift. @req FR-NODE-216 AC-12
  */
 export function declarationEntryDigest(entry: WaveDeclarationEntry): string {
-  const covered = { wave: entry.wave, depends_on: entry.dependsOn, files: entry.files, ...(entry.sds === undefined ? {} : { sds: entry.sds }) };
+  const covered = {
+    wave: entry.wave,
+    depends_on: entry.dependsOn,
+    files: entry.files,
+    ...(entry.newFiles === undefined ? {} : { new_files: entry.newFiles }),
+    ...(entry.sds === undefined ? {} : { sds: entry.sds })
+  };
   return createHash("sha256").update(canonicalJson(covered)).digest("hex");
 }
 

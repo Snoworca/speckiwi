@@ -44,7 +44,11 @@ export const SSOT_REGISTRY_MODULES = [
   "src/core/bootstrap/templates.ts",
   "src/core/bootstrap/init-project.ts",
   "src/core/types.ts",
-  "src/core/diagnostic-registry.ts"
+  "src/core/diagnostic-registry.ts",
+  "src/core/orchestrator/grounding.ts",
+  "src/core/orchestrator/readiness.ts",
+  "src/core/mutation/requirement-id-availability.ts",
+  "src/core/workflow/jsonl.ts"
 ] as const;
 
 export const SSOT_LITERAL_REGISTRY: readonly SsotLiteralEntry[] = [
@@ -258,5 +262,85 @@ export const SSOT_LITERAL_REGISTRY: readonly SsotLiteralEntry[] = [
     module: "src/core/diagnostic-registry.ts",
     role: "not-an-ssot",
     reason: "A mapping from diagnostic code to the constant that defines a field's values; not a value itself."
+  },
+
+  // ── src/core/orchestrator/grounding.ts ─────────────────────────────────────────────────────
+  {
+    name: "GROUNDING_VERDICTS",
+    module: "src/core/orchestrator/grounding.ts",
+    role: "unshaped",
+    reason: "A closed verdict vocabulary; its members are plain words, and IR-CLI-084 AC-3 and AC-7 pin the list by importing it."
+  },
+  {
+    name: "NEW_FILE_ITEM_FORM",
+    module: "src/core/orchestrator/grounding.ts",
+    role: "unshaped",
+    reason: "The new-file item form the help, the MCP description and the refusal hint quote; IR-CLI-084 AC-7 and FR-NODE-247 AC-13 keep them identical by importing it."
+  },
+  {
+    name: "NEW_FILE_HINT",
+    module: "src/core/orchestrator/grounding.ts",
+    role: "unshaped",
+    reason: "A prose hint with no version or path shape; IR-CLI-084 AC-7 asserts it by importing it."
+  },
+  {
+    name: "DECLARED_NEW_EXISTS_HINT",
+    module: "src/core/orchestrator/grounding.ts",
+    role: "unshaped",
+    reason: "A prose hint with no version or path shape; IR-CLI-084 AC-7 asserts it by importing it."
+  },
+
+  // ── src/core/orchestrator/readiness.ts ─────────────────────────────────────────────────────
+  {
+    name: "REQUIREMENT_NOT_READY_GATE",
+    module: "src/core/orchestrator/readiness.ts",
+    role: "not-an-ssot",
+    reason: "A gate id, added and removed rather than changed, like a diagnostic code."
+  },
+  {
+    name: "UNSATISFIED_DEPENDENCY_REASONS",
+    module: "src/core/orchestrator/readiness.ts",
+    role: "unshaped",
+    reason: "A closed reason vocabulary of plain words; FR-NODE-328 AC-3 pins the list by importing it."
+  },
+  {
+    name: "OUTSIDE_SET_NOT_COMPLETE_HINT",
+    module: "src/core/orchestrator/readiness.ts",
+    role: "unshaped",
+    reason: "A prose hint with no version or path shape; FR-NODE-328 AC-1 asserts it by importing it."
+  },
+
+  // ── src/core/mutation/requirement-id-availability.ts ───────────────────────────────────────
+  {
+    name: "REQUIREMENT_ID_MENTION_KINDS",
+    module: "src/core/mutation/requirement-id-availability.ts",
+    role: "unshaped",
+    reason: "A closed mention-kind vocabulary of plain words; FR-NODE-329 AC-1 pins the list by importing it."
+  },
+  {
+    name: "REQUIREMENT_ID_IN_USE_REASON",
+    module: "src/core/mutation/requirement-id-availability.ts",
+    role: "unshaped",
+    reason: "A prose reason with no version or path shape; FR-NODE-329 AC-3 asserts it by importing it."
+  },
+  {
+    name: "REQUIREMENT_ID_FORWARD_REFERENCE_HINT",
+    module: "src/core/mutation/requirement-id-availability.ts",
+    role: "unshaped",
+    reason: "A prose hint with no version or path shape; FR-NODE-329 AC-4 asserts it by importing it."
+  },
+  {
+    name: "REQUIREMENT_ID_OPTION_NOTE",
+    module: "src/core/mutation/requirement-id-availability.ts",
+    role: "unshaped",
+    reason: "The note the CLI help and the MCP description share; FR-NODE-329 AC-6 keeps both identical by importing it."
+  },
+
+  // ── src/core/workflow/jsonl.ts ─────────────────────────────────────────────────────────────
+  {
+    name: "PIPELINE_EVENT_SCHEMA_VERSION",
+    module: "src/core/workflow/jsonl.ts",
+    role: "unshaped",
+    reason: "The pipeline event schema version; 1.0.0 is also the value of many unrelated versions, so no shape tells a stale criterion from another one. FR-NODE-330 AC-1 asserts the filled value."
   }
 ];

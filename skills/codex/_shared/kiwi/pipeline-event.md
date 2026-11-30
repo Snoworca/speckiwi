@@ -121,7 +121,17 @@ kiwi-tdd
 
 각 스킬은 종료 직전 (사용자 보고 출력 직후) 다음 절차를 정확히 1회 수행:
 
-### 5.1 Cross-platform append pattern
+### 5.0 MCP 호출 (정상 경로)
+
+emit 의 정상 경로는 MCP `workflow_pipeline_emit` 이다. 도구 스키마를 먼저 불러온 뒤 부른다 — 스키마 없이 인자를 짐작하면 인자 검증에서 실패한다. 인자는 `runId` 와 `event` 둘이다. §2 의 필드는 `event` 객체 안에 넣고, 최상위 인자로 넘기지 않는다.
+
+```text
+workflow_pipeline_emit { "runId": "<rid>", "event": { "skill": "kiwi-<name>", "run_id": "<rid>", "target": "<t>", "status": "TASK_DONE", "summary": "<one-liner>", "next_hint": "kiwi-<next>", "artifacts": {"spec_files":[],"sds_files":[],"analysis_dir":null}, "dry_run": false } }
+```
+
+`ts` · `schema_version` 이 없으면 도구가 자기 시각과 `1.0.0` 으로 채우고, 준 값은 그대로 둔다. CLI 는 `speckiwi workflow pipeline-emit --run-id <rid> --event '<event JSON>'` 이다. MCP 와 CLI 를 모두 쓸 수 없을 때만 §5.1 을 쓴다.
+
+### 5.1 Cross-platform append pattern (MCP·CLI 를 쓸 수 없을 때의 폴백)
 
 PowerShell 예시:
 
@@ -179,9 +189,9 @@ emit 실패가 스킬 본 작업의 실패로 이어지면 안 됨 — emit 은 
 
 ### 5.6 kiwi-orchestrator emit 경로 (v1.4.0 등록)
 
-`kiwi-orchestrator` 는 §5.1 의 손으로 짠 append 블록을 쓰지 않고 **MCP `workflow_pipeline_emit` 도구**로 emit 한다 — 같은 append 로직을 스킬 본문에 한 번 더 복제하지 않기 위해서다. 다른 모든 스킬은 §5.1 을 그대로 쓴다.
+`kiwi-orchestrator` 는 §5.1 의 손으로 짠 append 블록을 쓰지 않고 **MCP `workflow_pipeline_emit` 도구**로 emit 한다 — 같은 append 로직을 스킬 본문에 한 번 더 복제하지 않기 위해서다. 다른 스킬도 같은 MCP 경로(§5.0)로 emit 하고, §5.1 은 MCP 와 CLI 를 모두 쓸 수 없을 때의 폴백이다.
 
-MCP 서버가 부재하면 §5.1 의 shell **fallback** 을 그대로 쓴다. emit 은 §5.5 대로 **best-effort** 이므로, 도구 부재가 run 의 실패가 되어서는 안 된다.
+MCP 와 CLI 를 모두 쓸 수 없으면 §5.1 의 shell **fallback** 을 그대로 쓴다. emit 은 §5.5 대로 **best-effort** 이므로, 도구 부재가 run 의 실패가 되어서는 안 된다.
 
 **run 수준(run-level) 이벤트의 emit 키**: bare `{run_id}` 를 쓰고, 재개된 run 은 §5.4 의 `{run_id}#r{n}` 형태를 쓴다. 다른 어떤 emit 키도 이 키와 **충돌하지 않는다** — 하위 unit·lane 은 자기 emit 을 `--no-pipeline-emit` 으로 억제하거나 접미사가 붙은 별도 키를 쓰기 때문이다.
 

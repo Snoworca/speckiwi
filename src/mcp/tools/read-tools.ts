@@ -20,7 +20,7 @@ import type { McpCallContext, McpDependencies, McpServerHandle, McpToolMetadata 
 import { isWorkspaceScope, type WorkspaceRootReason } from "../workspace-root.js";
 import { mcpFailure, mcpSuccess } from "../errors.js";
 import { createSearchIndexCache } from "../search-index-cache.js";
-import { mcpCollisionDiagnosis, mcpReadEnvelope, mcpWorkOrder } from "../read-diagnostics.js";
+import { mcpBoundedWorkflowRead, mcpCollisionDiagnosis, mcpReadEnvelope, mcpWorkOrder } from "../read-diagnostics.js";
 import {
   workflowArtifacts,
   workflowPipelineCompact,
@@ -453,16 +453,16 @@ export function registerReadTools(server: McpServerHandle, deps: McpDependencies
   // FR-MCP-054 — check_vibe_gate mirrors `speckiwi vibe-gate check` (shared core, read-only probe).
   server.registerTool("check_vibe_gate", async (_input, context) => mcpSuccess(await evaluateVibeGate(await projectRoot(deps, context))), srsReadMetadata("check_vibe_gate"));
   server.registerTool("workflow_workspace_info", async (_input, context) => workflowWorkspaceInfo(await projectRoot(deps, context)), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_artifacts_list", async (input, context) => workflowArtifacts(await projectRoot(deps, context), workflowOptions(input)), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_latest_artifact", async (input, context) => workflowArtifacts(await projectRoot(deps, context), { ...workflowOptions(input), limit: 1 }), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_resolve_artifact", async (input, context) => workflowArtifacts(await projectRoot(deps, context), { ...workflowOptions(input), limit: 1 }), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_pipeline_status", async (input, context) => workflowPipelineStatus(await projectRoot(deps, context), workflowOptions(input)), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_pipeline_tail", async (input, context) => workflowPipelineTail(await projectRoot(deps, context), workflowOptions(input)), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_pipeline_next", async (input, context) => workflowPipelineNext(await projectRoot(deps, context), workflowOptions(input)), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_pipeline_compact", async (input, context) => workflowPipelineCompact(await projectRoot(deps, context), workflowOptions(input)), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_session_status", async (input, context) => workflowSessionStatus(await projectRoot(deps, context), workflowOptions(input)), WORKTREE_LOCAL_READ);
-  server.registerTool("workflow_worklog_tail", async (input, context) => workflowWorklogTail(await projectRoot(deps, context), workflowOptions(input)), WORKTREE_LOCAL_READ);
-  server.registerTool("get_next_work_order", async (input, context) => mcpWorkOrder(await buildNextWorkOrder(await projectRoot(deps), workOrderOptions(input)), context?.workspace), { readOnlyHint: true });
+  server.registerTool("workflow_artifacts_list", async (input, context) => mcpBoundedWorkflowRead(await workflowArtifacts(await projectRoot(deps, context), workflowOptions(input)), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_latest_artifact", async (input, context) => mcpBoundedWorkflowRead(await workflowArtifacts(await projectRoot(deps, context), { ...workflowOptions(input), limit: 1 }), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_resolve_artifact", async (input, context) => mcpBoundedWorkflowRead(await workflowArtifacts(await projectRoot(deps, context), { ...workflowOptions(input), limit: 1 }), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_pipeline_status", async (input, context) => mcpBoundedWorkflowRead(await workflowPipelineStatus(await projectRoot(deps, context), workflowOptions(input)), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_pipeline_tail", async (input, context) => mcpBoundedWorkflowRead(await workflowPipelineTail(await projectRoot(deps, context), workflowOptions(input)), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_pipeline_next", async (input, context) => mcpBoundedWorkflowRead(await workflowPipelineNext(await projectRoot(deps, context), workflowOptions(input)), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_pipeline_compact", async (input, context) => mcpBoundedWorkflowRead(await workflowPipelineCompact(await projectRoot(deps, context), workflowOptions(input)), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_session_status", async (input, context) => mcpBoundedWorkflowRead(await workflowSessionStatus(await projectRoot(deps, context), workflowOptions(input)), input), WORKTREE_LOCAL_READ);
+  server.registerTool("workflow_worklog_tail", async (input, context) => mcpBoundedWorkflowRead(await workflowWorklogTail(await projectRoot(deps, context), workflowOptions(input)), input), WORKTREE_LOCAL_READ);
+  server.registerTool("get_next_work_order", async (input, context) => mcpWorkOrder(await buildNextWorkOrder(await projectRoot(deps), workOrderOptions(input)), context?.workspace, input), { readOnlyHint: true });
   // FR-MCP-040 — validate_step runs the step-local validation pass (W044/W045/STEP_* advisories,
   // plus the FR-PARSE-033 SDS-W05x advisories in tdd mode), scoped to a named step so a
   // body-scope error never leaks into the step diagnostics.

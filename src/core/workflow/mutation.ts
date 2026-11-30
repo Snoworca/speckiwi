@@ -507,6 +507,10 @@ async function applyJsonlAppendMutation(root: ProjectRoot, input: WorkflowMutati
     // @req FR-NODE-309 AC-1 — an event without run_id is keyed, and written, by the call's runId.
     ...(pipeline ? { run_id: input.runId } : {}),
     ...input.event,
+    // @req FR-NODE-330 AC-1 AC-2 AC-3 — filled only when absent, and after the journal identity was
+    // hashed from the caller's event, so a retry keeps its keys; a supplied value is kept as given.
+    ...(pipeline && input.event.ts === undefined ? { ts: new Date().toISOString() } : {}),
+    ...(pipeline && input.event.schema_version === undefined ? { schema_version: workflowJsonl.PIPELINE_EVENT_SCHEMA_VERSION } : {}),
     workflow_run_id: input.runId,
     journal_key: identity.journalKey,
     idempotency_key: input.idempotencyKey ?? identity.idempotencyKey,
