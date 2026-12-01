@@ -56,8 +56,8 @@ async function fixture(): Promise<{ artifactPath: string; root: string }> {
 }
 
 async function waitForFile(filePath: string, timeoutMs = 20_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
     try {
       await access(filePath);
       return;

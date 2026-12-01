@@ -131,8 +131,8 @@ async function bytesOrNull(file: string): Promise<string | null> {
 
 /** Waits until the fence a closed session held is gone, so the next step is not a race with its exit. */
 async function untilFenceFree(commonDir: string): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + 10_000;
+  while (performance.now() < deadline) {
     if ((await probeRunLockFence(commonDir)) !== "held") return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

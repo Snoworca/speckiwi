@@ -246,9 +246,9 @@ describe("FR-NODE-242 per-criterion basis", () => {
 describe("FR-NODE-242 citation edge cases", () => {
   // @req FR-NODE-242 AC-2
   it("judges a criterion range by comparison, so a huge range end costs nothing and grounds only the criteria the requirement has", () => {
-    const started = Date.now();
+    const started = performance.now();
     const report = prdCoverage(doc, [record({ id: "FR-AUTH-001", rationale: "AC-2–AC-20261104 ← PRD-2", criteria: ["a", "b", "c"] })], { target: "1.0.0" });
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(2000);
     expect(report.ungroundedCriteria.map((item) => item.criterionId)).toEqual(["AC-1"]);
   });
 

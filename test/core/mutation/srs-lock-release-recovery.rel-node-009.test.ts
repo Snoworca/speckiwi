@@ -310,7 +310,7 @@ describe("REL-NODE-009 AC-9 — EPERM/EBUSY while acquiring is retried, then ans
         const failedAt: number[] = [];
         const push = fsFaults.calls.push.bind(fsFaults.calls);
         fsFaults.calls.push = (...items) => {
-          for (const item of items) if (item.failed === code && item.op === scenario.op) failedAt.push(Date.now());
+          for (const item of items) if (item.failed === code && item.op === scenario.op) failedAt.push(performance.now());
           return push(...items);
         };
         const result = await withSrsMutationLock(root, { operation: "ac9-persists" }, async () => ok());

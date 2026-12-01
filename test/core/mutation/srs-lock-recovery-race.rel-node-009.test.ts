@@ -82,9 +82,9 @@ async function lockFamilyLeft(rootPath: string): Promise<string[]> {
 }
 
 async function waitFor(condition: () => boolean, label: string): Promise<void> {
-  const deadline = Date.now() + 5_000;
+  const deadline = performance.now() + 5_000;
   while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`);
+    if (performance.now() > deadline) throw new Error(`timed out waiting for ${label}`);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }

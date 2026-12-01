@@ -44,8 +44,8 @@ async function run(args: string[], requests: object[]): Promise<{ stdout: string
   const exited = new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
   for (const request of requests) child.stdin.write(`${JSON.stringify(request)}\n`);
   const want = requests.filter((request) => "id" in request).length;
-  const deadline = Date.now() + 20_000;
-  while (stdout.split("\n").filter((line) => line.trim() !== "").length < want && Date.now() < deadline && child.exitCode === null) {
+  const deadline = performance.now() + 20_000;
+  while (stdout.split("\n").filter((line) => line.trim() !== "").length < want && performance.now() < deadline && child.exitCode === null) {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   child.stdin.end();

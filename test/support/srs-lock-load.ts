@@ -34,9 +34,9 @@ const [bundle, root, want, ttlMs, marker] = process.argv.slice(2);
 const { withSrsMutationLock } = await import(pathToFileURL(bundle).href);
 const okResult = { ok: true, value: {}, diagnostics: [], diagnosticsSummary: { errors: 0, warnings: 0, byCode: {} } };
 const stats = { pid: process.pid, ok: 0, refused: 0, threw: 0, overlaps: 0, maxWaitMs: 0, errors: {} };
-const t0 = Date.now();
-let lastOk = Date.now();
-while (stats.ok < Number(want) && Date.now() - t0 < 300000) {
+const t0 = performance.now();
+let lastOk = performance.now();
+while (stats.ok < Number(want) && performance.now() - t0 < 300000) {
   try {
     const result = await withSrsMutationLock({ root }, { operation: "load-" + process.pid, ttlMs: Number(ttlMs) }, async () => {
       if (marker) {
@@ -48,8 +48,8 @@ while (stats.ok < Number(want) && Date.now() - t0 < 300000) {
     });
     if (result.ok) {
       stats.ok++;
-      stats.maxWaitMs = Math.max(stats.maxWaitMs, Date.now() - lastOk);
-      lastOk = Date.now();
+      stats.maxWaitMs = Math.max(stats.maxWaitMs, performance.now() - lastOk);
+      lastOk = performance.now();
     } else {
       stats.refused++;
     }

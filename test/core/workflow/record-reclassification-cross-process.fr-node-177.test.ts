@@ -53,8 +53,8 @@ const delay = (milliseconds: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function waitForFile(filePath: string, timeoutMilliseconds = 20_000): Promise<void> {
-  const deadline = Date.now() + timeoutMilliseconds;
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + timeoutMilliseconds;
+  while (performance.now() < deadline) {
     try {
       await access(filePath);
       return;
