@@ -1,5 +1,7 @@
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveProjectRoot } from "../../../src/core/project-root.js";
 import { parseWorkspace } from "../../../src/core/parser/workspace-parser.js";
 import { buildReadEnvelope } from "../../../src/core/query/summary.js";
@@ -14,11 +16,32 @@ const FIXTURE = path.resolve("test", "fixtures", "workspaces", "problem-matrix")
 const GOLDEN = path.resolve("test", "core", "query", "__golden__", "read-envelope-problem-matrix.fr-node-231.json");
 const VALUE = { id: "FR-X-001", title: "probe value" };
 
+let root: string;
 let workspace: ParsedWorkspace;
 let all: Diagnostic[];
 
+/**
+ * A copy of the fixture with LF line ends. A block hash covers the file's own bytes, so a checkout that
+ * holds the fixture as CRLF would give another golden.
+ */
+async function lfFixture(): Promise<string> {
+  const copy = await mkdtemp(path.join(tmpdir(), "speckiwi-fr-node-231-"));
+  await cp(FIXTURE, copy, { recursive: true });
+  for (const entry of await readdir(copy, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    await writeFile(file, (await readFile(file, "utf8")).replace(/\r\n/g, "\n"), "utf8");
+  }
+  return copy;
+}
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true, maxRetries: 5 });
+});
+
 beforeAll(async () => {
-  workspace = await parseWorkspace(await resolveProjectRoot(FIXTURE));
+  root = await lfFixture();
+  workspace = await parseWorkspace(await resolveProjectRoot(root));
   // Parse plus validation diagnostics, the same pair the MCP and CLI readers hand the envelope.
   all = [...workspace.diagnostics, ...validateWorkspace(workspace).diagnostics];
 });

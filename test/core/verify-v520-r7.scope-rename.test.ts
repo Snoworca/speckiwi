@@ -1,19 +1,37 @@
-import { chmod, cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import type * as FsPromises from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renameScope } from "../../src/core/mutation/rename-scope.js";
 import { parseWorkspace } from "../../src/core/parser/workspace-parser.js";
 import { resolveProjectRoot } from "../../src/core/project-root.js";
 import { checkLinks } from "../../src/core/query/links.js";
 
+// A read-only file stops a rename onto it on Windows only, so the write failure is injected: the rename
+// onto this path fails the same way on every platform.
+const fault = vi.hoisted(() => ({ failTarget: "", failures: 0 }));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof FsPromises>();
+  return {
+    ...actual,
+    rename: async (from: Parameters<typeof actual.rename>[0], to: Parameters<typeof actual.rename>[1]) => {
+      if (fault.failTarget !== "" && String(to) === fault.failTarget) {
+        fault.failures += 1;
+        throw Object.assign(new Error("injected write failure"), { code: "EIO" });
+      }
+      return actual.rename(from, to);
+    }
+  };
+});
+
 const repo = path.resolve(__dirname, "../..");
 const FROM = "10.product-architecture";
 const TO = "10.product-core";
 const made: string[] = [];
-const locked: string[] = [];
 afterEach(async () => {
-  await Promise.all(locked.splice(0).map((file) => chmod(file, 0o666).catch(() => undefined)));
+  fault.failTarget = "";
+  fault.failures = 0;
   await Promise.all(made.splice(0).map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 5 })));
 });
 
@@ -60,9 +78,9 @@ describe("verify r7: a failed rename leaves docs/spec as it was (FR-NODE-232 AC-
     const notes = path.join(dir, "docs", "spec", "zz.notes.md");
     await writeFile(notes, `# Notes\n\nSee [arch](./${FROM}.srs.md).\n`, "utf8");
     const before = await specEntries(dir);
-    await chmod(notes, 0o444);
-    locked.push(notes);
-    await expect(renameScope(await resolveProjectRoot(dir), { from: FROM, to: TO, apply: true })).rejects.toThrow();
+    fault.failTarget = notes;
+    await expect(renameScope(await resolveProjectRoot(dir), { from: FROM, to: TO, apply: true })).rejects.toThrow("injected write failure");
+    expect(fault.failures).toBe(1);
     expect(await specEntries(dir)).toEqual(before);
   });
 });
