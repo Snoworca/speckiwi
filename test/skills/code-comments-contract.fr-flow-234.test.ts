@@ -152,14 +152,26 @@ describe("FR-FLOW-020 AC-1 AC-2 AC-4 — the tag format carries AC numbers", () 
   }
 });
 
-describe("FR-FLOW-234 AC-4 — the root instruction block 1.13", () => {
+describe("FR-FLOW-234 AC-6 — how the setting is changed", () => {
+  // @req FR-FLOW-234 AC-6 — user decision 2026-12-01: the setting can be changed through MCP, on request only.
+  it.each(TREES)("%s: names set_code_comments and the CLI, changed only when the user asks and otherwise only read", async (tree) => {
+    const preamble = (await read(`skills/${tree}/${CONTRACT}`)).split("\n## ")[0] as string;
+    expect(preamble).toContain(
+      tree === "claude"
+        ? "설정은 MCP `set_code_comments` 나 CLI `speckiwi comments on|off` 로 바꾸며(IR-CLI-121), 에이전트는 사용자가 요청할 때만 바꾸고 그 밖에는 MCP `get_work_mode` 응답의 `codeComments` 로 읽기만 한다"
+        : "The setting is changed with MCP `set_code_comments` or the CLI `speckiwi comments on|off` (IR-CLI-121); the agent changes it only when the user asks and otherwise only reads it, as `codeComments` in the MCP `get_work_mode` answer"
+    );
+    expect(preamble).not.toMatch(/CLI.only|CLI 로만|CLI 로 바꾸/i);
+  });
+});
+
+describe("FR-FLOW-234 AC-4 — the root instruction block 1.15", () => {
   const OFF_LINE =
-    "When `get_work_mode` reports `codeComments: off`, write no explanatory comment in code you write or change: keep the trace tags with the AC numbers the code implements (`@req <REQ-ID> AC-<n>`, or `@step <task-name>: AC-<n>` for step work; the tag alone on its line), the `<REQ-ID> AC-<n>` citations on test lines and the directive comments a language or tool needs, and leave existing comments in place. Trace tags carry those AC numbers whatever the setting. Change the setting (`speckiwi comments on|off`) only when the user asks.";
+    "When `get_work_mode` reports `codeComments: off`, write no explanatory comment in code you write or change: keep the trace tags with the AC numbers the code implements (`@req <REQ-ID> AC-<n>`, or `@step <task-name>: AC-<n>` for step work; the tag alone on its line), the `<REQ-ID> AC-<n>` citations on test lines and the directive comments a language or tool needs, and leave existing comments in place. Trace tags carry those AC numbers whatever the setting. Change the setting only when the user asks, with MCP `set_code_comments` (CLI `speckiwi comments on|off` when MCP is unavailable).";
 
   // @req FR-FLOW-234 AC-4
-  // The block has moved on since 1.13 (FR-NODE-327 raised it to 1.14); the rule stays in the current block.
-  it("raised the block past 1.12 and carries the off rule", () => {
-    expect(AGENT_INSTRUCTION_VERSION).not.toBe("1.12");
+  it("is block 1.15 and carries the off rule with the tool the setting is changed with", () => {
+    expect(AGENT_INSTRUCTION_VERSION).toBe("1.15");
     expect(renderAgentInstructionSnippet().split("\n")).toContain(OFF_LINE);
   });
 
@@ -174,10 +186,11 @@ describe("FR-FLOW-234 AC-4 — the root instruction block 1.13", () => {
   });
 
   // @req FR-FLOW-234 AC-4
-  it("names speckiwi comments among the CLI-only SRS mutations", () => {
+  it("no longer names speckiwi comments among the CLI-only SRS mutations", () => {
     const cliOnly = renderAgentInstructionSnippet().split("\n").find((line) => line.includes("may use the CLI:")) ?? "";
     expect(cliOnly).toContain("`speckiwi rename-target`");
-    expect(cliOnly).toContain("`speckiwi comments`");
+    expect(cliOnly).not.toContain("speckiwi comments");
+    expect(cliOnly).toContain("the CLI forms this block gives for work-mode, code-comment, step and repair commands are for when MCP is unavailable");
   });
 
   // @req FR-FLOW-234 AC-4

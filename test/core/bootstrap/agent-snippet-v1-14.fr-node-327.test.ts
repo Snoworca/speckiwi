@@ -17,15 +17,17 @@ const repo = (file: string) => path.resolve(import.meta.dirname, "../../..", fil
 const lines = () => renderAgentInstructionSnippet().split("\n");
 const item4 = () => lines().find((line) => line.startsWith("4. Every other tool refuses `workspaceRoot`")) ?? "";
 
-describe("FR-NODE-327 AC-1 — the block is 1.14 and the repository carries it", () => {
-  it("FR-NODE-327 AC-1: AGENT_INSTRUCTION_VERSION is 1.14 and the heading carries it", () => {
-    expect(AGENT_INSTRUCTION_VERSION).toBe("1.14");
-    expect(lines()[0]).toBe(`${AGENT_INSTRUCTION_HEADING_PREFIX}1.14`);
+describe("FR-NODE-327 AC-1 — the block is 1.14 or later and the repository carries it", () => {
+  // The block has moved on since 1.14 (FR-FLOW-234 raised it to 1.15); the rules stay in the current block.
+  it("FR-NODE-327 AC-1: AGENT_INSTRUCTION_VERSION is 1.14 or later and the heading carries it", () => {
+    const [major, minor] = AGENT_INSTRUCTION_VERSION.split(".").map(Number) as [number, number];
+    expect(major > 1 || (major === 1 && minor >= 14), AGENT_INSTRUCTION_VERSION).toBe(true);
+    expect(lines()[0]).toBe(`${AGENT_INSTRUCTION_HEADING_PREFIX}${AGENT_INSTRUCTION_VERSION}`);
   });
 
-  it.each(["CLAUDE.md", "AGENTS.md", "agents.md"])("FR-NODE-327 AC-1: the repository's own %s carries the 1.14 item 4", async (file) => {
+  it.each(["CLAUDE.md", "AGENTS.md", "agents.md"])("FR-NODE-327 AC-1: the repository's own %s carries the current block's item 4", async (file) => {
     const text = await readFile(repo(file), "utf8");
-    expect(text).toContain(`${AGENT_INSTRUCTION_HEADING_PREFIX}1.14`);
+    expect(text).toContain(`${AGENT_INSTRUCTION_HEADING_PREFIX}${AGENT_INSTRUCTION_VERSION}`);
     expect(text).toContain(item4());
   });
 });

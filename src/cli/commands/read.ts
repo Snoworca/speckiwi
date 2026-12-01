@@ -850,8 +850,8 @@ export function registerReadCommands(command: Command, context: CliContext): voi
       if (!result.ok) command.setOptionValue("exitCode", exitCodeFor("MUTATION_DENIED"));
     });
 
-  // @req IR-CLI-121 — read or set the code-comment setting over the same state.md block; a CLI-only
-  // write, because the setting is the user's preference and agents only read it (get_work_mode).
+  // @req IR-CLI-121 — read or set the code-comment setting over the same state.md block; MCP
+  // set_code_comments writes it through the same core function, only when the user asks.
   command
     .command("comments")
     .argument("[value]", `set to ${CODE_COMMENT_MODES.join(" or ")}; without it, show the current setting`)

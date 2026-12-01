@@ -128,9 +128,9 @@ describe("IR-CLI-121 AC-4 — get_work_mode and speckiwi mode report it, and a m
   });
 });
 
-describe("IR-CLI-121 AC-5 — no MCP write, and reading changes nothing", () => {
-  // @req IR-CLI-121 AC-5
-  it("lists no MCP tool that writes the setting, and reads leave state.md byte-identical", async () => {
+describe("IR-CLI-121 AC-5 AC-6 — one MCP write tool, and reading changes nothing", () => {
+  // @req IR-CLI-121 AC-5 AC-6
+  it("lists set_code_comments as the one tool that writes the setting, and reads leave state.md byte-identical", async () => {
     const sdk = createSdkServer(createMcpServer({ root: process.cwd(), rootSource: "server-cwd-discovery" }));
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await sdk.connect(serverTransport);
@@ -138,7 +138,7 @@ describe("IR-CLI-121 AC-5 — no MCP write, and reading changes nothing", () => 
     await client.connect(clientTransport);
     const tools = await client.listTools();
     await client.close();
-    expect(tools.tools.map((tool) => tool.name).filter((name) => /comment/i.test(name))).toEqual([]);
+    expect(tools.tools.map((tool) => tool.name).filter((name) => /comment/i.test(name))).toEqual(["set_code_comments"]);
     const setWorkMode = tools.tools.find((tool) => tool.name === "set_work_mode")?.inputSchema as { properties?: Record<string, unknown> };
     expect(Object.keys(setWorkMode.properties ?? {}).filter((key) => /comment/i.test(key))).toEqual([]);
 

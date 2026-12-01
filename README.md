@@ -440,7 +440,7 @@ The Kiwi skills use MCP tools for every read and every SRS change. The matching 
 | Status & stability | `update_status`, `update_stability` |
 | Evidence & trace | `check_acceptance_criteria`, `add_verification_evidence`, `add_trace_link` |
 | Authoring & editing | `add_requirement`, `append_section_note`, `add_change_note`, `add_related_doc`, `add_completed_work`, `edit_requirement_fields`, `edit_requirement_table_rows`, `replace_acceptance_criteria`, `edit_acceptance_criterion`, `append_acceptance_criterion`, `expire_acceptance_criterion`, `supersede_requirement` |
-| Work mode | `get_work_mode`, `set_work_mode` |
+| Work mode & comments | `get_work_mode`, `set_work_mode`, `set_code_comments` |
 | Steps & TDD First | `claim_step`, `scaffold_step`, `validate_step`, `synthesize_step_srs`, `promote_step_requirement`, `update_step_state`, `set_sds_status`, `list_steps`, `check_vibe_gate` |
 | Duplicate-ID repair | `diagnose_requirement_id_collisions`, `plan_requirement_id_collision_repair`, `apply_requirement_id_collision_repair` |
 | Workspace | `validate_spec`, `sync_index`, `init_project`, `register_scopes`, `scaffold_scope`, `rename_scope`, `mcp_workspace_info` |
@@ -451,7 +451,7 @@ The Kiwi skills use MCP tools for every read and every SRS change. The matching 
 | Orchestrator run surface | 31 `orchestrate_*` tools: the run lock and journal, routing probe and freeze, the wave schedule and wave status, verification rounds, wave close, resume and replay, and the `--auto` gate decision. |
 | Workflow & pipeline | 15 `workflow_*` tools: pipeline emit/status/tail, worklog, artifacts (SDS files included), session status, and repair and reclassification records. |
 
-**118 tools ship in total.** The table names every tool a skill calls directly. The last two rows are families, documented in the skills that drive them. After an upgrade, trust the count that `speckiwi doctor` reports, because that is what the server registered.
+**119 tools ship in total.** The table names every tool a skill calls directly. The last two rows are families, documented in the skills that drive them. After an upgrade, trust the count that `speckiwi doctor` reports, because that is what the server registered.
 
 **A write tool refuses an argument it does not declare.** It fails with `USAGE` naming the argument and writes nothing; a read tool still ignores one and names it in `undeclared` on the answer. For example, `add_requirement` takes its trace rows as `trace`, and a call that passes `traceLinks` (the field name `get_requirement` returns) is refused. Before 5.3.8 such an argument was dropped and the call succeeded without it. `add_requirement` also refuses a trace or evidence row with a key it does not know, or a cell that is an object, an array or `null`.
 
@@ -685,7 +685,7 @@ speckiwi step update-state <name> --status merged              # mark the step m
 speckiwi vibe-gate check                         # CI check for the Active Task
 ```
 
-**`speckiwi comments off`** keeps a second setting in the same file (`Code Comments: off`; without it, `on`). Agents then write no explanatory comments in the code they write or change, but still write the trace tags with their AC numbers (`@req <REQ-ID> AC-<n>`, which carry AC numbers whatever the setting), the `<REQ-ID> AC-<n>` citations on test lines and the directive comments a tool needs. It is a preference you may turn off; the default stays `on`. `speckiwi comments` alone shows the setting, and `get_work_mode` reports it as `codeComments`. Only the CLI changes it.
+**`speckiwi comments off`** keeps a second setting in the same file (`Code Comments: off`; without it, `on`). Agents then write no explanatory comments in the code they write or change, but still write the trace tags with their AC numbers (`@req <REQ-ID> AC-<n>`, which carry AC numbers whatever the setting), the `<REQ-ID> AC-<n>` citations on test lines and the directive comments a tool needs. It is a preference you may turn off; the default stays `on`. `speckiwi comments` alone shows the setting, and `get_work_mode` reports it as `codeComments`. MCP `set_code_comments` sets it too; an agent calls it only when you ask.
 
 `vibe-gate check` fails while the Active Task has no step directory under `docs/spec/steps/`. In `tdd`, it also fails while that step has no acceptance lines. It does not check that the synthesis ran, and with no Active Task it never fails.
 
@@ -862,7 +862,7 @@ To keep the project layout instead, pass `--project-install` on every `upgrade`.
 - **From 4.0, `tdd` steps:** a step needs acceptance lines in `intent.md` under `## Acceptance`. The `design.md` stub that 4.0 put in every step does not count; `--sds` writes a real one.
 - **From 4.0, the MCP server:** a server started outside a project no longer creates an SRS there; it stays unbound (see [Connect the MCP server](#en-mcp)). If 4.0 created `docs/spec/00.index.md` in your home directory, delete it unless something needs it ([why](#en-trouble-home-index)).
 - **From 4.0, Change Notes:** `validate` warns `SRS-W075` about rows that 4.0 split on a `|` ([how to fix](#en-troubleshooting)).
-- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.14. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
+- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.15. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
 
 <a id="en-remove"></a>
 
@@ -1448,7 +1448,7 @@ Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. �
 | Status와 Stability | `update_status`, `update_stability` |
 | 증거와 추적 | `check_acceptance_criteria`, `add_verification_evidence`, `add_trace_link` |
 | 작성과 편집 | `add_requirement`, `append_section_note`, `add_change_note`, `add_related_doc`, `add_completed_work`, `edit_requirement_fields`, `edit_requirement_table_rows`, `replace_acceptance_criteria`, `edit_acceptance_criterion`, `append_acceptance_criterion`, `expire_acceptance_criterion`, `supersede_requirement` |
-| 작업 모드 | `get_work_mode`, `set_work_mode` |
+| 작업 모드와 주석 | `get_work_mode`, `set_work_mode`, `set_code_comments` |
 | Step과 TDD First | `claim_step`, `scaffold_step`, `validate_step`, `synthesize_step_srs`, `promote_step_requirement`, `update_step_state`, `set_sds_status`, `list_steps`, `check_vibe_gate` |
 | 중복 ID 복구 | `diagnose_requirement_id_collisions`, `plan_requirement_id_collision_repair`, `apply_requirement_id_collision_repair` |
 | 작업 공간 | `validate_spec`, `sync_index`, `init_project`, `register_scopes`, `scaffold_scope`, `rename_scope`, `mcp_workspace_info` |
@@ -1459,7 +1459,7 @@ Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. �
 | 오케스트레이터 실행 | `orchestrate_*` 31개: 실행 잠금과 저널, 경로 탐색과 경로 동결, wave 일정과 wave 상태, 검증 라운드, wave 종료, 재개와 재생, `--auto` 모드의 판정을 다룹니다. |
 | 워크플로와 파이프라인 | `workflow_*` 15개 — 파이프라인 emit/status/tail, 작업 기록(worklog), 산출물(SDS 파일 포함), 세션 상태, 복구와 재분류 기록을 다룹니다. |
 
-**총 118개 도구가 배포됩니다.** 표는 스킬이 직접 부르는 도구를 모두 나열합니다. 마지막 두 행은 도구군이며, 그 도구들을 쓰는 스킬의 문서에 설명되어 있습니다. 업그레이드한 뒤에는 `speckiwi doctor`가 보고하는 개수를 믿으십시오. 그 개수가 서버가 실제로 등록한 도구 수입니다.
+**총 119개 도구가 배포됩니다.** 표는 스킬이 직접 부르는 도구를 모두 나열합니다. 마지막 두 행은 도구군이며, 그 도구들을 쓰는 스킬의 문서에 설명되어 있습니다. 업그레이드한 뒤에는 `speckiwi doctor`가 보고하는 개수를 믿으십시오. 그 개수가 서버가 실제로 등록한 도구 수입니다.
 
 **쓰기 도구는 선언하지 않은 인자를 거부합니다.** 그 인자를 밝힌 `USAGE` 오류로 끝나고 아무것도 쓰지 않습니다. 읽기 도구는 지금처럼 그런 인자를 무시하되, 응답의 `undeclared`에 그 이름을 싣습니다. 예를 들어 `add_requirement`는 trace 행을 `trace`로 받으므로, `traceLinks`(`get_requirement`가 돌려주는 필드 이름)를 넘긴 호출은 거부됩니다. 5.3.8 전에는 그런 인자가 버려지고 호출은 그 값 없이 성공했습니다. `add_requirement`는 모르는 키가 있는 trace·evidence 행이나, 객체·배열·`null`인 칸도 거부합니다.
 
@@ -1693,7 +1693,7 @@ speckiwi step update-state <name> --status merged              # step을 병합�
 speckiwi vibe-gate check                         # Active Task에 대한 CI 검사
 ```
 
-**`speckiwi comments off`**는 같은 파일에 두 번째 설정을 남깁니다(`Code Comments: off`, 줄이 없으면 `on`). 그러면 에이전트는 자기가 쓰거나 고치는 코드에 설명 주석을 쓰지 않습니다. 다만 AC 번호를 단 추적 태그(`@req <REQ-ID> AC-<n>`, 설정과 관계없이 AC 번호를 늘 씁니다), 시험 줄의 `<REQ-ID> AC-<n>` 인용, 도구가 요구하는 지시 주석은 그대로 씁니다. 사용자 선호에 따라 끌 수 있는 설정이며, 기본값은 `on`입니다. `speckiwi comments`만 실행하면 현재 설정을 보여 주고, `get_work_mode`는 이 값을 `codeComments`로 알려 줍니다. 설정은 CLI로만 바꿉니다.
+**`speckiwi comments off`**는 같은 파일에 두 번째 설정을 남깁니다(`Code Comments: off`, 줄이 없으면 `on`). 그러면 에이전트는 자기가 쓰거나 고치는 코드에 설명 주석을 쓰지 않습니다. 다만 AC 번호를 단 추적 태그(`@req <REQ-ID> AC-<n>`, 설정과 관계없이 AC 번호를 늘 씁니다), 시험 줄의 `<REQ-ID> AC-<n>` 인용, 도구가 요구하는 지시 주석은 그대로 씁니다. 사용자 선호에 따라 끌 수 있는 설정이며, 기본값은 `on`입니다. `speckiwi comments`만 실행하면 현재 설정을 보여 주고, `get_work_mode`는 이 값을 `codeComments`로 알려 줍니다. MCP `set_code_comments`로도 바꿀 수 있으며, 에이전트는 사용자가 요청할 때만 이 도구를 부릅니다.
 
 `vibe-gate check`는 Active Task의 step 디렉터리가 `docs/spec/steps/` 아래에 없으면 실패합니다. `tdd`에서는 그 step에 수용 기준 줄이 없을 때도 실패합니다. 합성을 실행했는지는 확인하지 않으며, Active Task가 없으면 절대 실패하지 않습니다.
 
@@ -1870,7 +1870,7 @@ speckiwi doctor
 - **4.0에서, `tdd` step:** step에는 `intent.md`의 `## Acceptance` 아래에 수용 기준 줄이 있어야 합니다. 4.0이 모든 step에 넣은 `design.md` 뼈대는 인정되지 않으며, 실제 step SDS는 `--sds`로 씁니다.
 - **4.0에서, MCP 서버:** 프로젝트 밖에서 시작한 서버는 더 이상 그곳에 SRS를 만들지 않고, 바인딩되지 않은 상태로 남습니다([MCP 서버 연결](#ko-mcp) 참조). 4.0이 홈 디렉터리에 `docs/spec/00.index.md`를 만들었다면, 그 파일이 필요한 곳이 없는 한 삭제하십시오([이유](#ko-trouble-home-index)).
 - **4.0에서, Change Notes:** `validate`가 4.0이 `|`에서 쪼갠 행에 대해 `SRS-W075` 경고를 냅니다([고치는 방법](#ko-troubleshooting)).
-- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.14입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
+- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.15입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
 
 <a id="ko-remove"></a>
 
