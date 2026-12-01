@@ -4,11 +4,20 @@ import { hostname } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createMcpServer } from "../../src/mcp/server.js";
 import { runLockReport } from "../../src/cli/commands/orchestrate.js";
-import { probeRunLockFence, resolveGitCommonDir, runLockFenceName, runLockPath } from "../../src/core/orchestrator/run-lock.js";
+import {
+  acquire,
+  acquisitionRefused,
+  inspectRunLock,
+  probeRunLockFence,
+  release,
+  resolveGitCommonDir,
+  runLockFenceName,
+  runLockPath
+} from "../../src/core/orchestrator/run-lock.js";
 import { cleanupFixtures, commitAll, initRepo } from "../core/orchestrator/support/git-fixture.js";
 
 /**
@@ -41,6 +50,10 @@ beforeAll(async () => {
     expect((compiledStat as Awaited<ReturnType<typeof stat>>).mtimeMs, `${compiled} is older than ${source}; run \`npm run build\``)
       .toBeGreaterThanOrEqual(sourceStat.mtimeMs);
   }
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 afterAll(async () => {
@@ -87,6 +100,17 @@ async function sentinel(lockPath: string): Promise<Record<string, unknown>> {
 async function writeSentinel(lockPath: string, record: Record<string, unknown>): Promise<void> {
   await mkdir(path.dirname(lockPath), { recursive: true });
   await writeFile(lockPath, `${JSON.stringify({ version: 1, token: "hand-written", host: hostname(), owner: "kiwi-orchestrator", acquired_at: new Date().toISOString(), ...record })}\n`, "utf8");
+}
+
+/**
+ * A torn sentinel that stays inside its 5 s grace however long the calls that read it take, and
+ * whichever way the wall clock steps meanwhile: an mtime ahead of the clock gives an age of 0.
+ */
+async function tornInsideGrace(lockPath: string): Promise<void> {
+  await mkdir(path.dirname(lockPath), { recursive: true });
+  await writeFile(lockPath, "", "utf8");
+  const ahead = new Date(Date.now() + 3_600_000);
+  await utimes(lockPath, ahead, ahead);
 }
 
 function expectReleaseOffer(violation: Record<string, unknown>): void {
@@ -211,8 +235,7 @@ describe("IR-CLI-105 refusals name the lease, the fence and the right release st
 
   it("IR-CLI-105 AC-5 a free fence and a torn sentinel inside its grace: holderUnreadable, null holder, and the release offer", async () => {
     const { root, lockPath } = await repository("ir-cli-105-ac5-");
-    await mkdir(path.dirname(lockPath), { recursive: true });
-    await writeFile(lockPath, "", "utf8");
+    await tornInsideGrace(lockPath);
     const refused = await cli(root, ["run", "lock"]);
     expect(refused.exit).toBe(2);
     const violation = violationOf(refused.payload);
@@ -252,12 +275,7 @@ describe("IR-CLI-105 AC-8 the dry run gives the real acquisition's answer", { ti
     ["an expired lease", (lockPath) => writeSentinel(lockPath, { pid: process.pid, lease_expires_at: new Date(Date.now() - 60_000).toISOString() }), "free"],
     ["a legacy sentinel naming a dead pid on this host", (lockPath) => writeSentinel(lockPath, { pid: DEAD_PID }), "free"],
     ["an unexpired lease with a dead pid", (lockPath) => writeSentinel(lockPath, { pid: DEAD_PID, lease_expires_at: new Date(Date.now() + 3_600_000).toISOString() }), "refuse"],
-    ["a torn sentinel inside its grace", async (lockPath) => {
-      await mkdir(path.dirname(lockPath), { recursive: true });
-      await writeFile(lockPath, "", "utf8");
-      const now = new Date();
-      await utimes(lockPath, now, now);
-    }, "refuse"]
+    ["a torn sentinel inside its grace", tornInsideGrace, "refuse"]
   ];
 
   for (const [label, seed, expected] of cases) {
@@ -273,4 +291,21 @@ describe("IR-CLI-105 AC-8 the dry run gives the real acquisition's answer", { ti
       if (expected === "free") await cli(root, ["run", "unlock"]);
     });
   }
+
+  // The grace length, on a clock the test sets: 4,999 ms after the write both answers refuse, and at
+  // 5,000 ms both let go.
+  it("IR-CLI-105 AC-8 a torn sentinel's grace is 5 s: the inspection and the acquisition agree on both sides of it", async () => {
+    const { commonDir, lockPath } = await repository("ir-cli-105-ac8-");
+    await mkdir(path.dirname(lockPath), { recursive: true });
+    await writeFile(lockPath, "", "utf8");
+    const written = Math.floor(Date.now() / 1000) * 1000;
+    await utimes(lockPath, new Date(written), new Date(written));
+    const clock = vi.spyOn(Date, "now");
+    clock.mockReturnValue(written + 4_999);
+    expect(acquisitionRefused(await inspectRunLock(commonDir))).toBe(true);
+    await expect(acquire({ gitDir: commonDir, owner: "grace-probe" })).rejects.toMatchObject({ name: "RunLockHeldError" });
+    clock.mockReturnValue(written + 5_000);
+    expect(acquisitionRefused(await inspectRunLock(commonDir))).toBe(false);
+    await release(await acquire({ gitDir: commonDir, owner: "grace-probe" }));
+  });
 });

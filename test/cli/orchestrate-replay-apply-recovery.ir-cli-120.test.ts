@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -227,6 +227,9 @@ describe("IR-CLI-120 — the lock refusals the core recovers", () => {
     const now = Date.now();
     const refusalWith = async (content: string) => {
       await writeFile(lockFile, content, "utf8");
+      // Ahead of the clock, so the torn file stays inside its grace whatever the clock does.
+      const ahead = new Date(Date.now() + 3_600_000);
+      await utimes(lockFile, ahead, ahead);
       const refused = await withSrsMutationLock({ root }, { operation: "probe" }, async () => {
         throw new Error("a refused lock must not run the mutation");
       });

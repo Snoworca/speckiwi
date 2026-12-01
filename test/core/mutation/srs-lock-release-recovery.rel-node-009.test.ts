@@ -57,7 +57,7 @@ async function writeKiwi(rootPath: string, relative: string, content: string, ag
   const file = path.join(rootPath, relative);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, content, "utf8");
-  if (ageMs > 0) {
+  if (ageMs !== 0) {
     const when = new Date(Date.now() - ageMs);
     await utimes(file, when, when);
   }
@@ -189,7 +189,8 @@ describe("REL-NODE-009 AC-4 — a torn lock or guard is recovered after the 5 s 
 
       it(`REL-NODE-009 AC-4: a current ${shape} ${label} is refused with a delay of at most 5000 ms`, async () => {
         const { rootPath, root } = await workspace();
-        await writeKiwi(rootPath, relative, content);
+        // Dated ahead of the clock, so it stays inside the grace whatever the clock does.
+        await writeKiwi(rootPath, relative, content, -3_600_000);
         const result = await withSrsMutationLock(root, { operation: "ac4-young" }, async () => ok());
         expect(result.ok).toBe(false);
         expect(lockError(result)?.code).toBe("SRS_LOCKED");
@@ -200,6 +201,30 @@ describe("REL-NODE-009 AC-4 — a torn lock or guard is recovered after the 5 s 
       });
     }
   }
+});
+
+// The grace length, on a clock the test sets: at 5,000 ms the file is still refused, with nothing left
+// to wait, and one millisecond later it is recovered.
+describe("REL-NODE-009 AC-4 — the torn grace is 5 s", () => {
+  it.each([["kiwi/.srs.lock", LOCK], ["kiwi/.srs.lock.guard", GUARD]] as const)("REL-NODE-009 AC-4: %s on both sides of the grace", async (_label, relative) => {
+    const { rootPath, root } = await workspace();
+    const file = await writeKiwi(rootPath, relative, "");
+    const written = Math.floor(Date.now() / 1000) * 1000;
+    await utimes(file, new Date(written), new Date(written));
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(written + 4_000);
+      expect(lockError(await withSrsMutationLock(root, { operation: "ac4-grace" }, async () => ok()))?.lock?.retry?.recommendedDelayMs).toBe(1_000);
+      clock.mockReturnValue(written + 5_000);
+      expect((await withSrsMutationLock(root, { operation: "ac4-grace" }, async () => ok())).ok).toBe(false);
+      clock.mockReturnValue(written + 5_001);
+      const recovered = await withSrsMutationLock(root, { operation: "ac4-grace" }, async () => ok());
+      expect(recovered.ok, JSON.stringify(recovered.error)).toBe(true);
+      expect(codes(recovered)).toContain("SRS-W068");
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });
 
 describe("REL-NODE-009 AC-5 — a parseable lock of an unknown format is never taken over", () => {
