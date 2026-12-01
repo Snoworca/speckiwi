@@ -425,13 +425,13 @@ Run it by hand only for debugging. It waits on stdio, so it looks as if it hangs
 
 - **No `--root`.** The server finds the project by searching upward from its working directory for `docs/spec/00.index.md`. The search stops at your home directory and never adopts an index there. Started with `--root`, the server exits with an error.
 - **Outside a project, the server stays unbound.** When the search finds no `docs/spec/00.index.md`, the server creates nothing and refuses every tool call and resource read with `MCP_WORKSPACE_UNBOUND`, naming the directory it checked. Start the agent session in the project, or set the server's working directory in the agent's MCP configuration, then restart the session; an unbound server stays unbound until it is restarted. If the project has no SRS yet, run `speckiwi init` there first.
-- **Git worktrees.** The root is fixed when the server starts, so a running server does not follow a worktree switch. Restart the agent inside the worktree instead. Only the host session allocates new Requirement IDs and writes `docs/spec/`, whether it runs in the main worktree or in a linked worktree. A lane session, a worker in another linked worktree of the run, must **not allocate new Requirement IDs** and cannot edit the host checkout's `docs/spec/`.
+- **Git worktrees.** The root is fixed when the server starts, so a running server does not follow a worktree switch. Restart the agent inside the worktree instead. In an orchestrator run, only the host session allocates new Requirement IDs and writes `docs/spec/`, whether it runs in the main worktree or in a linked worktree. A lane session, a worker in another linked worktree of the run, must **not allocate new Requirement IDs** and cannot edit the host checkout's `docs/spec/`.
 
 <a id="en-mcp-tools"></a>
 
 ### MCP tools
 
-The Kiwi skills use MCP tools for every read and every SRS change. The matching CLI commands are for diagnostics and manual work.
+The Kiwi skills use MCP tools for every read and every SRS change. The matching CLI commands are for diagnostics and manual work. One exception: in a worktree where no agent session can be started, a CLI change run with that worktree as its working directory is the supported path, except for an orchestrator run.
 
 | Category | Tools |
 | --- | --- |
@@ -453,7 +453,7 @@ The Kiwi skills use MCP tools for every read and every SRS change. The matching 
 
 **118 tools ship in total.** The table names every tool a skill calls directly. The last two rows are families, documented in the skills that drive them. After an upgrade, trust the count that `speckiwi doctor` reports, because that is what the server registered.
 
-**A write tool refuses an argument it does not declare.** It fails with `USAGE` naming the argument and writes nothing; a read tool still ignores one. For example, `add_requirement` takes its trace rows as `trace`, and a call that passes `traceLinks` (the field name `get_requirement` returns) is refused. Before 5.3.8 such an argument was dropped and the call succeeded without it. `add_requirement` also refuses a trace or evidence row with a key it does not know, or a cell that is an object, an array or `null`.
+**A write tool refuses an argument it does not declare.** It fails with `USAGE` naming the argument and writes nothing; a read tool still ignores one and names it in `undeclared` on the answer. For example, `add_requirement` takes its trace rows as `trace`, and a call that passes `traceLinks` (the field name `get_requirement` returns) is refused. Before 5.3.8 such an argument was dropped and the call succeeded without it. `add_requirement` also refuses a trace or evidence row with a key it does not know, or a cell that is an object, an array or `null`.
 
 #### Per-call `workspaceRoot`
 
@@ -575,6 +575,7 @@ This section covers the commands worth running by hand. `speckiwi commands --jso
 speckiwi validate                    # exit 0 = ok, 1 = validation failed
 speckiwi validate --fail-on-warning  # treat warnings as failures
 speckiwi validate --json
+speckiwi validate --baseline <file>  # leave out warnings an earlier --json output already holds
 speckiwi explain SRS-E002            # explain a diagnostic code
 speckiwi explain SRS-W073            # a requirement quotes a stale value of a shipped constant
 speckiwi explain SRS-W074            # a trace link names a repository path that does not exist
@@ -634,7 +635,7 @@ speckiwi repair requirement-id-collisions apply --plan .kiwi/id-repair.json --js
 
 `diagnose` also lists the code and test lines and the lines of the split completed-work history file that cite the duplicate ID (`codeReferences`, `historyReferences`). They are reported only and never edited, because such a line can mean either requirement. The kept block's own lines stay as they are and the renamed block's lines follow the rename; any other line naming the ID is yours to map in the plan: rewrite it with `--reference-edit` (MCP `referenceEdits`), adding `occurrence` (`"all"` or a match number) when its `from` text matches more than once on the line, or confirm it names the kept requirement with `--keep-reference` (MCP `keepReferences`).
 
-Parallel worktrees can avoid the collision: when they agree their numbers beforehand, pass the agreed free number to `add_requirement` as `requirementId` (CLI `--requirement-id`). It is checked against the current checkout only.
+Parallel worktrees can avoid the collision: when they agree their numbers beforehand, pass the agreed free number to `add_requirement` as `requirementId` (CLI `--requirement-id`). It is checked against the current checkout only. A number that another requirement's text already mentions counts as used and is refused, so create the requirement first and add the reference to it afterwards.
 
 ### Track progress and traceability
 
@@ -649,7 +650,7 @@ speckiwi attention                           # requirements needing attention
 speckiwi links check                         # broken trace links, Related Docs links and index body links
 ```
 
-`links check` exits `0` even when it finds broken links, so read its report rather than its exit code. A broken local link in the body of `docs/spec/00.index.md` is listed apart from the requirements' links, under `brokenIndexLinks` in `--json`.
+`links check` exits `0` even when it finds broken links, so read its report rather than its exit code. A broken local link in the body of `docs/spec/00.index.md` is listed apart from the requirements' links, under `brokenIndexLinks` in `--json`. `--baseline <file>`, on `links check` and on `validate`, reads a file an earlier `--json` run of the same command wrote. `validate` leaves out the warnings that file already holds, and `links check` the broken links it already holds with a warning code. Entries are compared without their line numbers, the count left out is reported, and errors always stay.
 
 `release-readiness --json` also prints the command that tags the target's SRS baseline (`baselineCommand`), of the form `git tag srs-<target>-baseline`. Run it once the target is ready. For a target `v1.0.0`:
 
@@ -721,7 +722,7 @@ speckiwi add-completed-work --date 2026-07-13 --target v0.1.0 --scope APP --summ
 - Discarding a protected requirement is refused unless `update-status` also gets `--confirm-discard-verified`. Protected means Status `verified`, Stability `stable` or `frozen`, or `implemented` with verification evidence.
 - `append-note` (MCP `append_section_note`) adds one note as a bullet. An appended note is stamped with the day's date: when the text starts with that same date and a separator and the rest of that line holds text, the date is written once, and any other date in the text is kept.
 - `append-note --mode replace` (MCP `append_section_note` with `mode: "replace"`) rewrites the whole Rationale, Research or Implementation Notes section. A replace that removes an item, a note the new text does not carry again, is refused unless it gets `--confirm-replace` (MCP `confirmReplace: true`). `--dry-run` first reports those items as `removedItems` and `removedLines`.
-- `edit-requirement-table-rows` (MCP `edit_requirement_table_rows`) updates or deletes rows of the Verification Evidence, Trace Links and Change Notes tables. A row is addressed by its zero-based `rowIndex`. A Change Notes row takes `date`, `change` and `reason`. Like `edit-requirement` and `replace-acceptance-criteria`, it answers with the lines it changed rather than the whole requirement; read the requirement with `show` (MCP `get_requirement`).
+- `edit-requirement-table-rows` (MCP `edit_requirement_table_rows`) updates or deletes rows of the Verification Evidence, Trace Links and Change Notes tables. A row is addressed by its zero-based `rowIndex`. An operation takes only `kind`, the row address and `values`; another key is refused. A Change Notes row takes `date`, `change` and `reason`. Like `edit-requirement` and `replace-acceptance-criteria`, it answers with the lines it changed rather than the whole requirement; read the requirement with `show` (MCP `get_requirement`).
 - A `|` or a line break in a Change Notes value, or in the `--reason` of `update-status` or `update-stability`, is rewritten so that it cannot split the table row.
 - `add-requirement` (MCP `add_requirement`) refuses a Status outside the six values in [Concepts](#en-concepts) with `USAGE`, and writes nothing.
 
@@ -861,7 +862,7 @@ To keep the project layout instead, pass `--project-install` on every `upgrade`.
 - **From 4.0, `tdd` steps:** a step needs acceptance lines in `intent.md` under `## Acceptance`. The `design.md` stub that 4.0 put in every step does not count; `--sds` writes a real one.
 - **From 4.0, the MCP server:** a server started outside a project no longer creates an SRS there; it stays unbound (see [Connect the MCP server](#en-mcp)). If 4.0 created `docs/spec/00.index.md` in your home directory, delete it unless something needs it ([why](#en-trouble-home-index)).
 - **From 4.0, Change Notes:** `validate` warns `SRS-W075` about rows that 4.0 split on a `|` ([how to fix](#en-troubleshooting)).
-- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.11. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
+- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.14. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
 
 <a id="en-remove"></a>
 
@@ -1432,13 +1433,13 @@ speckiwi mcp
 
 - **`--root`를 받지 않습니다.** 서버는 자기 작업 디렉터리에서 위로 올라가며 `docs/spec/00.index.md`를 찾아 프로젝트를 정합니다. 이 탐색은 홈 디렉터리에서 멈추고, 홈 디렉터리의 인덱스는 루트로 삼지 않습니다. `--root`를 주고 시작하면 서버는 오류로 종료합니다.
 - **프로젝트 밖에서 시작한 서버는 어느 프로젝트에도 바인딩되지 않습니다(unbound).** 탐색이 `docs/spec/00.index.md`를 찾지 못하면 서버는 아무것도 만들지 않고, 모든 도구 호출과 리소스 읽기를 `MCP_WORKSPACE_UNBOUND`로 거부하면서 확인한 디렉터리를 알려 줍니다. 에이전트 세션을 프로젝트 안에서 시작하거나 에이전트의 MCP 설정에서 서버의 작업 디렉터리를 지정한 뒤, 세션을 재시작하십시오. 바인딩되지 않은 서버는 재시작할 때까지 그 상태로 남습니다. 프로젝트에 아직 SRS가 없으면 먼저 그 프로젝트에서 `speckiwi init`을 실행하십시오.
-- **Git worktree.** 루트는 서버가 시작할 때 정해지므로, 실행 중인 서버는 worktree를 바꿔도 따라가지 않습니다. 대신 그 worktree 안에서 에이전트를 재시작하십시오. 새 요구사항 ID를 할당하고 `docs/spec/`를 쓰는 것은 호스트 세션뿐이며, 호스트 세션은 메인 worktree에서도 연결된 worktree에서도 실행될 수 있습니다. 레인 세션, 곧 run 의 다른 연결된 worktree에서 도는 워커는 **새 요구사항 ID를 할당하면 안 되며**, 호스트 체크아웃의 `docs/spec/`도 고칠 수 없습니다.
+- **Git worktree.** 루트는 서버가 시작할 때 정해지므로, 실행 중인 서버는 worktree를 바꿔도 따라가지 않습니다. 대신 그 worktree 안에서 에이전트를 재시작하십시오. 오케스트레이터 실행에서 새 요구사항 ID를 할당하고 `docs/spec/`를 쓰는 것은 호스트 세션뿐이며, 호스트 세션은 메인 worktree에서도 연결된 worktree에서도 실행될 수 있습니다. 레인 세션, 곧 run 의 다른 연결된 worktree에서 도는 워커는 **새 요구사항 ID를 할당하면 안 되며**, 호스트 체크아웃의 `docs/spec/`도 고칠 수 없습니다.
 
 <a id="ko-mcp-tools"></a>
 
 ### MCP 도구
 
-Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. 대응하는 CLI 명령은 진단과 수동 작업용입니다.
+Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. 대응하는 CLI 명령은 진단과 수동 작업용입니다. 예외로, 에이전트 세션을 시작할 수 없는 worktree에서는 그 worktree를 작업 디렉터리로 해서 실행한 CLI 변경이 정식 경로입니다. 오케스트레이터 실행은 이 예외에서 빠집니다.
 
 | 범주 | 도구 |
 | --- | --- |
@@ -1460,7 +1461,7 @@ Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. �
 
 **총 118개 도구가 배포됩니다.** 표는 스킬이 직접 부르는 도구를 모두 나열합니다. 마지막 두 행은 도구군이며, 그 도구들을 쓰는 스킬의 문서에 설명되어 있습니다. 업그레이드한 뒤에는 `speckiwi doctor`가 보고하는 개수를 믿으십시오. 그 개수가 서버가 실제로 등록한 도구 수입니다.
 
-**쓰기 도구는 선언하지 않은 인자를 거부합니다.** 그 인자를 밝힌 `USAGE` 오류로 끝나고 아무것도 쓰지 않습니다. 읽기 도구는 지금처럼 그런 인자를 무시합니다. 예를 들어 `add_requirement`는 trace 행을 `trace`로 받으므로, `traceLinks`(`get_requirement`가 돌려주는 필드 이름)를 넘긴 호출은 거부됩니다. 5.3.8 전에는 그런 인자가 버려지고 호출은 그 값 없이 성공했습니다. `add_requirement`는 모르는 키가 있는 trace·evidence 행이나, 객체·배열·`null`인 칸도 거부합니다.
+**쓰기 도구는 선언하지 않은 인자를 거부합니다.** 그 인자를 밝힌 `USAGE` 오류로 끝나고 아무것도 쓰지 않습니다. 읽기 도구는 지금처럼 그런 인자를 무시하되, 응답의 `undeclared`에 그 이름을 싣습니다. 예를 들어 `add_requirement`는 trace 행을 `trace`로 받으므로, `traceLinks`(`get_requirement`가 돌려주는 필드 이름)를 넘긴 호출은 거부됩니다. 5.3.8 전에는 그런 인자가 버려지고 호출은 그 값 없이 성공했습니다. `add_requirement`는 모르는 키가 있는 trace·evidence 행이나, 객체·배열·`null`인 칸도 거부합니다.
 
 #### 호출마다 넘기는 `workspaceRoot`
 
@@ -1582,6 +1583,7 @@ speckiwi skills add <agent> <skill>                  # `skills install`의 별�
 speckiwi validate                    # 종료 코드 0 = 정상, 1 = 검증 실패
 speckiwi validate --fail-on-warning  # 경고도 실패로 처리
 speckiwi validate --json
+speckiwi validate --baseline <file>  # 이전 --json 출력에 이미 있던 경고를 뺌
 speckiwi explain SRS-E002            # 진단 코드 설명
 speckiwi explain SRS-W073            # 요구사항이 배포된 상수의 예전 값을 인용함
 speckiwi explain SRS-W074            # 추적 링크가 존재하지 않는 저장소 경로를 가리킴
@@ -1641,7 +1643,7 @@ speckiwi repair requirement-id-collisions apply --plan .kiwi/id-repair.json --js
 
 `diagnose`는 중복 ID를 인용한 코드·테스트 줄과 분리된 완료 이력 파일의 줄도 함께 보여 줍니다(`codeReferences`, `historyReferences`). 이런 줄은 어느 요구사항을 뜻하는지 알 수 없으므로 보고만 하고 고치지 않습니다. 유지하는 블록 안의 줄은 그대로 두고, 이름을 바꾸는 블록 안의 줄은 새 ID를 따라갑니다. 그 밖에 ID를 적은 줄은 계획에서 직접 정합니다. `--reference-edit`(MCP `referenceEdits`)로 고치되, 그 줄에서 `from` 문자열이 여러 번 맞으면 `occurrence`(`"all"` 또는 몇 번째인지)를 줍니다. 유지하는 요구사항을 가리키는 줄이면 `--keep-reference`(MCP `keepReferences`)로 확인합니다.
 
-병렬 워크트리는 충돌을 미리 피할 수 있습니다. 번호를 미리 합의했다면 합의한 빈 번호를 `add_requirement`의 `requirementId`(CLI `--requirement-id`)로 넘깁니다. 이 번호는 현재 체크아웃 안에서만 확인합니다.
+병렬 워크트리는 충돌을 미리 피할 수 있습니다. 번호를 미리 합의했다면 합의한 빈 번호를 `add_requirement`의 `requirementId`(CLI `--requirement-id`)로 넘깁니다. 이 번호는 현재 체크아웃 안에서만 확인합니다. 다른 요구사항의 본문이 이미 언급한 번호도 쓴 번호로 보아 거부하므로, 요구사항을 먼저 만들고 그 번호를 가리키는 참조는 나중에 넣으십시오.
 
 ### 진행 상황과 추적성
 
@@ -1656,7 +1658,7 @@ speckiwi attention                           # 주의가 필요한 요구사항
 speckiwi links check                         # 깨진 추적 링크, Related Docs 링크, 인덱스 본문 링크
 ```
 
-`links check`는 깨진 링크를 찾아도 `0`으로 끝납니다. 그러므로 종료 코드가 아니라 보고서를 읽으십시오. `docs/spec/00.index.md` 본문의 깨진 로컬 링크는 요구사항의 링크와 따로, `--json`의 `brokenIndexLinks` 아래에 나옵니다.
+`links check`는 깨진 링크를 찾아도 `0`으로 끝납니다. 그러므로 종료 코드가 아니라 보고서를 읽으십시오. `docs/spec/00.index.md` 본문의 깨진 로컬 링크는 요구사항의 링크와 따로, `--json`의 `brokenIndexLinks` 아래에 나옵니다. `links check`와 `validate`의 `--baseline <file>`은 같은 명령의 이전 `--json` 실행이 쓴 파일을 읽습니다. `validate`는 그 파일에 이미 있던 경고를, `links check`는 그 파일에 이미 있던 경고 코드의 깨진 링크를 뺍니다. 줄 번호 없이 대조하고 뺀 건수를 알리며, 오류는 항상 남습니다.
 
 `release-readiness --json`은 대상의 SRS 기준선에 태그를 다는 명령(`baselineCommand`)도 출력합니다. 이 명령의 형식은 `git tag srs-<target>-baseline`입니다. 대상이 준비되면 이 명령을 실행하십시오. 대상이 `v1.0.0`이라면 다음과 같습니다.
 
@@ -1728,7 +1730,7 @@ speckiwi add-completed-work --date 2026-07-13 --target v0.1.0 --scope APP --summ
 - 보호된 요구사항을 폐기하려 하면, `update-status`에 `--confirm-discard-verified`를 함께 주지 않는 한 거부됩니다. 보호된 요구사항이란 Status가 `verified`이거나, Stability가 `stable` 또는 `frozen`이거나, 검증 증거가 있는 `implemented` 요구사항입니다.
 - `append-note`(MCP `append_section_note`)는 노트 하나를 글머리 항목으로 덧붙입니다. 덧붙인 노트에는 그날 날짜가 찍힙니다. 본문이 같은 날짜와 구분자로 시작하고 그 줄의 나머지에 내용이 있으면 날짜를 한 번만 쓰고, 다른 날짜는 그대로 둡니다.
 - `append-note --mode replace`(MCP에서는 `append_section_note`에 `mode: "replace"`)는 Rationale, Research, Implementation Notes 중 한 절 전체를 다시 씁니다. 새 텍스트에 다시 나오지 않는 항목을 하나라도 지우는 replace는 `--confirm-replace`(MCP `confirmReplace: true`)가 없으면 거부됩니다. `--dry-run`이 지울 항목을 먼저 `removedItems`와 `removedLines`로 보여 줍니다.
-- `edit-requirement-table-rows`(MCP `edit_requirement_table_rows`)는 Verification Evidence, Trace Links, Change Notes 표의 행을 갱신하거나 삭제합니다. 행은 0부터 세는 `rowIndex`로 지정합니다. Change Notes 행은 `date`, `change`, `reason`을 받습니다. `edit-requirement`·`replace-acceptance-criteria`와 마찬가지로 요구사항 전체가 아니라 바꾼 줄만 돌려줍니다. 요구사항 전체는 `show`(MCP `get_requirement`)로 읽습니다.
+- `edit-requirement-table-rows`(MCP `edit_requirement_table_rows`)는 Verification Evidence, Trace Links, Change Notes 표의 행을 갱신하거나 삭제합니다. 행은 0부터 세는 `rowIndex`로 지정합니다. 연산 객체는 `kind`, 행 지정, `values`만 받고 다른 키는 거부합니다. Change Notes 행은 `date`, `change`, `reason`을 받습니다. `edit-requirement`·`replace-acceptance-criteria`와 마찬가지로 요구사항 전체가 아니라 바꾼 줄만 돌려줍니다. 요구사항 전체는 `show`(MCP `get_requirement`)로 읽습니다.
 - Change Notes 값이나 `update-status`·`update-stability`의 `--reason`에 들어간 `|`와 줄바꿈은 표의 행을 쪼개지 않도록 바꿔 씁니다.
 - `add-requirement`(MCP `add_requirement`)는 [핵심 개념](#ko-concepts)에 나온 여섯 값이 아닌 Status를 `USAGE`로 거부하고, 아무것도 쓰지 않습니다.
 
@@ -1868,7 +1870,7 @@ speckiwi doctor
 - **4.0에서, `tdd` step:** step에는 `intent.md`의 `## Acceptance` 아래에 수용 기준 줄이 있어야 합니다. 4.0이 모든 step에 넣은 `design.md` 뼈대는 인정되지 않으며, 실제 step SDS는 `--sds`로 씁니다.
 - **4.0에서, MCP 서버:** 프로젝트 밖에서 시작한 서버는 더 이상 그곳에 SRS를 만들지 않고, 바인딩되지 않은 상태로 남습니다([MCP 서버 연결](#ko-mcp) 참조). 4.0이 홈 디렉터리에 `docs/spec/00.index.md`를 만들었다면, 그 파일이 필요한 곳이 없는 한 삭제하십시오([이유](#ko-trouble-home-index)).
 - **4.0에서, Change Notes:** `validate`가 4.0이 `|`에서 쪼갠 행에 대해 `SRS-W075` 경고를 냅니다([고치는 방법](#ko-troubleshooting)).
-- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.11입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
+- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.14입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
 
 <a id="ko-remove"></a>
 
