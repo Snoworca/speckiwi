@@ -33,9 +33,7 @@ describe("FR-NODE-281 AC-8 — a read tool names the arguments it ignored", () =
     const plain = await call("list_requirements", { fields: ["id"] });
     const extra = await call("list_requirements", { ids: ["FR-ARCH-001"], fields: ["id"] });
     expect(extra.ok).toBe(true);
-    expect(extra.undeclared).toEqual(["ids"]);
-    const { undeclared: _dropped, ...rest } = extra;
-    expect(rest).toEqual(plain);
+    expect(extra).toEqual({ ...plain, undeclared: ["ids"] });
     expect(plain).not.toHaveProperty("undeclared");
   });
 
