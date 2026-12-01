@@ -77,7 +77,7 @@ describe("FR-NODE-045 supersede reports what its steps report", () => {
     const text = (await readFile(index, "utf8")).replace(/\r\n/g, "\n");
     expect(text).toContain("| planned | 1 |");
     // The planned row read cut: the sync after T1 (a new planned requirement) and after T2 (one fewer) both fail.
-    await writeFile(index, text.replace("| planned | 1 |", "| planned \| x | 1 |"), "utf8");
+    await writeFile(index, text.replace("| planned | 1 |", "| planned | x | 1 |"), "utf8");
     const result = await supersedeRequirement(await resolveProjectRoot(rootPath), { ...INPUT, confirmDiscardVerified: true });
     expect(result.ok, JSON.stringify(result.error)).toBe(true);
     expect(result.value?.written).toBe(true);

@@ -1,3 +1,4 @@
+import type * as FsPromises from "node:fs/promises";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +15,7 @@ import { acFixture } from "../ac-expiry-fixture.js";
 /** Fails the n-th rename onto a `.srs.md` file while armed; every other call goes through. */
 const fault = vi.hoisted(() => ({ failOnSrsRename: 0, srsRenames: 0 }));
 vi.mock("node:fs/promises", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  const actual = await importOriginal<typeof FsPromises>();
   return {
     ...actual,
     rename: async (from: Parameters<typeof actual.rename>[0], to: Parameters<typeof actual.rename>[1]) => {

@@ -16,7 +16,7 @@ async function cutPlanned(): Promise<string> {
   const rootPath = await copyFixtureWorkspace("valid-basic");
   const file = path.join(rootPath, INDEX);
   const text = (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
-  await writeFile(file, text.replace("| planned | 1 |", "| planned \| x | 1 |"), "utf8");
+  await writeFile(file, text.replace("| planned | 1 |", "| planned | x | 1 |"), "utf8");
   return rootPath;
 }
 

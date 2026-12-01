@@ -20,6 +20,13 @@ function mcpReadEnvelopeOptions(input: Record<string, unknown>): ReadEnvelopeOpt
 
 export type McpReadEnvelope<T extends object> = Omit<BoundedReadEnvelope<T>, "errors" | "warnings">;
 
+/** A copy of `value` without `keys`, the other keys in their order. */
+function withoutKeys<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
+  const copy: Partial<T> = { ...value };
+  for (const key of keys) delete copy[key];
+  return copy as Omit<T, K>;
+}
+
 /**
  * A diagnostics list bounded by the one rule every MCP reader uses, or `null` when the caller asked
  * for every entry or the list already fits. @req FR-MCP-070 AC-4
@@ -56,8 +63,7 @@ export function mcpReadEnvelope<T extends object>(
   diagnostics: Diagnostic[],
   input: Record<string, unknown>
 ): McpReadEnvelope<T> {
-  const { errors: _errors, warnings: _warnings, ...envelope } = buildReadEnvelope(workspace, value, diagnostics, mcpReadEnvelopeOptions(input));
-  return envelope;
+  return withoutKeys(buildReadEnvelope(workspace, value, diagnostics, mcpReadEnvelopeOptions(input)), "errors", "warnings");
 }
 
 /** A blocking error named by its place in `diagnostics`, so the entry itself is listed once. */
@@ -133,5 +139,5 @@ export function mcpWorkOrder<T extends WorkOrderLike>(order: T, workspace?: McpW
  */
 export function mcpCollisionDiagnosis<G extends { diagnostic?: unknown }>(result: { ok: boolean; value?: { groups: G[] } }): unknown {
   if (!result.ok || result.value === undefined) return result;
-  return { ...result, value: { ...result.value, groups: result.value.groups.map(({ diagnostic: _diagnostic, ...group }) => group) } };
+  return { ...result, value: { ...result.value, groups: result.value.groups.map((group) => withoutKeys(group, "diagnostic")) } };
 }

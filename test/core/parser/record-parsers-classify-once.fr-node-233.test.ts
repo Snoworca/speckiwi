@@ -1,3 +1,4 @@
+import type * as DocumentLines from "../../../src/core/parser/document-lines.js";
 import { describe, expect, it, vi } from "vitest";
 
 // The record parsers read the document's line classification once, from the block scanner: the section
@@ -6,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../../src/core/parser/document-lines.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../../src/core/parser/document-lines.js")>();
+  const original = await importOriginal<typeof DocumentLines>();
   return {
     ...original,
     classifyDocumentLines: (...args: Parameters<typeof original.classifyDocumentLines>) => {

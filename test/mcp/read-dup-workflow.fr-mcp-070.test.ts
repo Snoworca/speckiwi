@@ -95,7 +95,8 @@ describe("FR-MCP-070 AC-1 — workflow and repair readers list each entry once",
   it("get_next_work_order with measure measures the response the client receives", async () => {
     const order = await call("get_next_work_order", { measure: true });
     const measurement = order.measurement as { baselineBytes: number; compactBytes: number; compactApproxTokens: number; reductionRatio: number };
-    const { measurement: _measurement, ...rest } = order;
+    const rest = { ...order };
+    delete rest.measurement;
     const bytes = Buffer.byteLength(JSON.stringify(rest));
     expect(rest.mcpWorkspace).toBeDefined();
     expect(measurement.compactBytes).toBe(bytes);

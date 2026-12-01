@@ -94,7 +94,7 @@ describe.each(COPIES)("FR-FLOW-171 AC-1 — the counting command counts distinct
   it("counts the same added `// @req` line above several methods as one body", async () => {
     const before = `class R {\n${NAMES.slice(0, 4).map((name) => method(name, `call${name}();`)).join("")}}\n`;
     // Spelled in two parts so this repository's own @req resolver does not read the fixture as a citation.
-    const after = before.split(/(?=  void [a-d]\(\))/).join(`  // @${"req"} FR-OG-001 AC-1\n`);
+    const after = before.split(/(?= {2}void [a-d]\(\))/).join(`  // @${"req"} FR-OG-001 AC-1\n`);
     expect(await count(copy, "R.java", before, after)).toBe("1 4 0");
   });
 

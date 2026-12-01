@@ -4,7 +4,7 @@ import { applyPatchPlan } from "../patch/apply-patch.js";
 import { createPatchPlan, type PatchOperation } from "../patch/patch-plan.js";
 import { parseMarkdownTable } from "../parser/table.js";
 import { isTargetStatus, TARGET_STATUSES_SENTENCE, TARGET_STATUS_ACTIVE } from "../target-types.js";
-import type { MutationResult, ProjectRoot, TargetEntry, TextFile } from "../types.js";
+import type { MutationResult, ProjectRoot, TargetEntry } from "../types.js";
 import { mutationEnvelopeFromPlan, mutationNoopEnvelope, withMutationEnvelope } from "./envelope.js";
 import { mutationFail, mutationOk } from "./guards.js";
 import { withSrsMutationLock } from "./srs-lock.js";

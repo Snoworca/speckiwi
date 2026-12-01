@@ -62,6 +62,7 @@ export interface Autolink extends LinkBase {
 export type MarkdownLink = InlineLink | ReferenceLink | LinkDefinition | Autolink;
 
 /** A URI autolink's scheme and body, and an email autolink, as CommonMark §6.5 defines them. */
+// eslint-disable-next-line no-control-regex -- CommonMark §6.5 excludes ASCII control characters from a URI autolink.
 const URI_AUTOLINK = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>\x00-\x1f\x7f]*$/;
 const EMAIL_AUTOLINK = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 

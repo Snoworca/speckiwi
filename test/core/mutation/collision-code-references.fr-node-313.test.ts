@@ -151,7 +151,7 @@ describe("FR-NODE-313 AC-5 — nothing changes without a duplicate", () => {
     await main(["--root", rootPath, "repair", "requirement-id-collisions", "diagnose", "--json"], streams);
     const viaCli = JSON.parse(streams.stdout.read()?.toString() ?? "{}") as { value?: Record<string, unknown> };
     // MCP leaves each group's diagnostic out of its answer (smaller MCP read diagnostics); the rest is the same.
-    const withoutDiagnostic = (groups: unknown) => (groups as Array<Record<string, unknown>>).map(({ diagnostic: _diagnostic, ...rest }) => rest);
+    const withoutDiagnostic = (groups: unknown) => (groups as Array<Record<string, unknown>>).map((group) => Object.fromEntries(Object.entries(group).filter(([key]) => key !== "diagnostic")));
     expect(withoutDiagnostic(viaCli.value?.groups)).toEqual(withoutDiagnostic(viaMcp.value?.groups));
     expect(viaCli.value?.codeSearch).toEqual(viaMcp.value?.codeSearch);
     expect(((viaMcp.value?.groups as Array<{ codeReferences?: unknown[] }>)[0]?.codeReferences ?? []).length).toBe(2);

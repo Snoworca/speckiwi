@@ -1,3 +1,4 @@
+import type * as FsPromises from "node:fs/promises";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
@@ -17,7 +18,7 @@ import { copyFixtureWorkspace } from "../../fixtures/fixture-utils.js";
 
 const fault = vi.hoisted(() => ({ failOnSrsRename: 0, srsRenames: 0, failOnMdRename: 0, mdRenames: 0 }));
 vi.mock("node:fs/promises", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  const actual = await importOriginal<typeof FsPromises>();
   return {
     ...actual,
     rename: async (from: Parameters<typeof actual.rename>[0], to: Parameters<typeof actual.rename>[1]) => {

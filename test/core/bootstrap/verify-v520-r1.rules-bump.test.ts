@@ -1,6 +1,5 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { scanSpecRulesPointers } from "../../../src/core/bootstrap/rules-references.js";
@@ -14,9 +13,6 @@ import { validateWorkspace } from "../../../src/core/validator/validate-workspac
 import { copyFixtureWorkspace } from "../../fixtures/fixture-utils.js";
 
 const OLD = "SRS-MD-Rules-v2.5.0.md";
-const NEW = "SRS-MD-Rules-v2.7.0.md";
-const OLD_ROW = `| Rules | [SRS-MD Authoring Rules v2.5.0](../rule/${OLD}) |`;
-const NEW_ROW = `| Rules | [SRS-MD Authoring Rules v2.7.0](../rule/${NEW}) |`;
 const SCOPE = "10.product-architecture.srs.md";
 
 async function projectOn(version: string, opts: { rulesFile?: boolean; scopeRow?: string | null; crlf?: boolean } = {}): Promise<string> {
@@ -55,20 +51,6 @@ async function staleRulesDiagnostics(root: string): Promise<string[]> {
   return validateWorkspace(await parseWorkspace({ root }))
     .diagnostics.filter((d) => d.code === "SRS-W073" || /Rules-v\d/.test(d.message))
     .map((d) => `${d.code} ${d.filePath}:${d.line} ${d.message}`);
-}
-
-async function snapshot(root: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  async function walk(dir: string) {
-    for (const e of await readdir(dir, { withFileTypes: true })) {
-      const full = path.join(dir, e.name);
-      if ([".git", ".speckiwi", ".kiwi", "kiwi"].includes(e.name) || e.name.endsWith(".lock") || e.name.includes("lock")) continue;
-      if (e.isDirectory()) await walk(full);
-      else out[path.relative(root, full)] = await readFile(full, "utf8");
-    }
-  }
-  await walk(root);
-  return out;
 }
 
 describe("verify FR-PARSE-044 AC-6 rules 2.6.0 bump", () => {

@@ -1,3 +1,4 @@
+import type * as SyncIndex from "../../../src/core/mutation/sync-index.js";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +20,7 @@ const SCOPE = path.join("docs", "spec", "10.product-architecture.srs.md");
 // Lets one test edit the index between the pre-write rollup check and the write, as another editor would.
 const race = vi.hoisted(() => ({ afterCheck: undefined as undefined | (() => Promise<void>) }));
 vi.mock("../../../src/core/mutation/sync-index.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../../src/core/mutation/sync-index.js")>();
+  const actual = await importOriginal<typeof SyncIndex>();
   return {
     ...actual,
     checkIndexRollupsWritableAt: async (...args: Parameters<typeof actual.checkIndexRollupsWritableAt>) => {
@@ -31,7 +32,7 @@ vi.mock("../../../src/core/mutation/sync-index.js", async (importOriginal) => {
 });
 
 async function readLf(rootPath: string, rel: string): Promise<string> {
-  return (await readFile(path.join(rootPath, rel), "utf8")).replace(/^﻿/, "").replace(/\r\n/g, "\n");
+  return (await readFile(path.join(rootPath, rel), "utf8")).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
 }
 
 async function withIndexTail(tail: string): Promise<string> {

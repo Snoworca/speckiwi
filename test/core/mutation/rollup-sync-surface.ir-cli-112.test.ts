@@ -18,7 +18,7 @@ async function cutRollup(): Promise<string> {
   const file = path.join(rootPath, INDEX);
   const text = (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
   expect(text).toContain("| planned | 1 |");
-  await writeFile(file, text.replace("| planned | 1 |", "| planned \| x | 1 |"), "utf8");
+  await writeFile(file, text.replace("| planned | 1 |", "| planned | x | 1 |"), "utf8");
   return rootPath;
 }
 

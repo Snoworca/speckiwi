@@ -15,7 +15,7 @@ const INDEX = path.join("docs", "spec", "00.index.md");
 
 async function editIndex(rootPath: string, edit: (lf: string) => string, bom = false): Promise<void> {
   const file = path.join(rootPath, INDEX);
-  const text = (await readFile(file, "utf8")).replace(/^﻿/, "");
+  const text = (await readFile(file, "utf8")).replace(/^\uFEFF/, "");
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
   await writeFile(file, `${bom ? "﻿" : ""}${edit(text.replace(/\r\n/g, "\n")).replace(/\n/g, newline)}`, "utf8");
 }

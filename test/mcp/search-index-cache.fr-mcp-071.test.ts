@@ -1,3 +1,4 @@
+import type * as SearchIndex from "../../src/core/query/search-index.js";
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -18,7 +19,7 @@ import { copyFixtureWorkspace } from "../fixtures/fixture-utils.js";
 const builds = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock("../../src/core/query/search-index.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../src/core/query/search-index.js")>();
+  const original = await importOriginal<typeof SearchIndex>();
   return {
     ...original,
     buildRequirementSearchIndex: (records: readonly RequirementRecord[]) => {

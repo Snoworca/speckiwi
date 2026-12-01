@@ -14,7 +14,7 @@ const INDEX = path.join("docs", "spec", "00.index.md");
 const HISTORY = path.join("docs", "spec", "91.completed-work-log.md");
 
 async function readLf(rootPath: string, rel: string): Promise<string> {
-  return (await readFile(path.join(rootPath, rel), "utf8")).replace(/^﻿/, "").replace(/\r\n/g, "\n");
+  return (await readFile(path.join(rootPath, rel), "utf8")).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
 }
 
 describe("sync-index on a Requirement Type Summary without a Prefix column", () => {

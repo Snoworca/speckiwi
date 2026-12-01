@@ -20,7 +20,8 @@ type Row = Record<string, unknown>;
 async function workerLineAsWave01(): Promise<string> {
   const { root, graphText } = await workGraphWorkspace({ requirements: [DONE], graph: graphOf([node(1, ["FR-ARCH-001 AC-1"])]), firstLine: null, lines: [], files: CITE });
   await writeUnder(root, JOURNAL, `${JSON.stringify(firstLineFor(graphText, { writer: JOURNAL_WRITER_STAMP }))}\n`);
-  const { ts: _ts, ...line } = { ...waveLine(1, "in_progress", { phase: "worker" }), wave: "wave-01" };
+  const line: Record<string, unknown> = { ...waveLine(1, "in_progress", { phase: "worker" }), wave: "wave-01" };
+  delete line.ts;
   await writeUnder(root, JOURNAL, `${JSON.stringify(firstLineFor(graphText, { writer: JOURNAL_WRITER_STAMP }))}
 ${JSON.stringify({ ...line, ts: "2026-11-05T01:00:00.000Z", writer: JOURNAL_WRITER_STAMP })}
 `);

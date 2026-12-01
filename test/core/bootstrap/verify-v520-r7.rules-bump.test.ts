@@ -1,3 +1,4 @@
+import type * as ReadText from "../../../src/core/fs/read-text.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -6,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 // An SRS file the parser cannot read (EACCES) is simulated here; every other read passes through.
 const unreadable = { fragment: "" };
 vi.mock("../../../src/core/fs/read-text.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../../src/core/fs/read-text.js")>();
+  const actual = await importOriginal<typeof ReadText>();
   return {
     ...actual,
     readUtf8File: async (filePath: string, root?: string) => {

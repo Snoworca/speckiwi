@@ -1,3 +1,4 @@
+import type * as WorkspaceParser from "../../../src/core/parser/workspace-parser.js";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -13,7 +14,7 @@ const SPEC_FILE = path.join("docs", "spec", "10.product-architecture.srs.md");
 const race = vi.hoisted(() => ({ calls: 0, inject: undefined as undefined | (() => Promise<void>) }));
 
 vi.mock("../../../src/core/parser/workspace-parser.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../../src/core/parser/workspace-parser.js")>();
+  const original = await importOriginal<typeof WorkspaceParser>();
   return {
     ...original,
     parseWorkspace: async (...args: Parameters<typeof original.parseWorkspace>) => {

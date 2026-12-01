@@ -7,7 +7,6 @@ import { copyFixtureWorkspace } from "../fixtures/fixture-utils.js";
 // FR-MCP-070 AC-1: a read response serializes each diagnostic entry at most once.
 
 let call: (name: string, args?: Record<string, unknown>) => Promise<{ text: string; json: Record<string, unknown> }>;
-let requirementId = "";
 
 beforeAll(async () => {
   const root = await copyFixtureWorkspace("problem-matrix");
@@ -21,8 +20,6 @@ beforeAll(async () => {
     const text = result.content.find((item) => item.type === "text")?.text ?? "{}";
     return { text, json: JSON.parse(text) as Record<string, unknown> };
   };
-  const list = await call("list_requirements", { limit: 1 });
-  requirementId = ((list.json.value as { records: Array<{ id: string }> }).records[0]?.id) ?? "";
 });
 
 function occurrences(text: string, entry: unknown): number {

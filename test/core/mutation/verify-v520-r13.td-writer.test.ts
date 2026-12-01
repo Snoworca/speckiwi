@@ -16,7 +16,7 @@ const INDEX = path.join("docs", "spec", "00.index.md");
 const SCOPE = path.join("docs", "spec", "10.product-architecture.srs.md");
 
 async function readLf(rootPath: string, rel: string): Promise<string> {
-  return (await readFile(path.join(rootPath, rel), "utf8")).replace(/^﻿/, "").replace(/\r\n/g, "\n");
+  return (await readFile(path.join(rootPath, rel), "utf8")).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
 }
 
 /** A mutation-target copy whose Status Summary has a lowercase `count` column the writer refuses. */
