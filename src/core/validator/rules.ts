@@ -853,6 +853,20 @@ export function registerDefaultRules(): void {
           )
         );
       }
+      // @req FR-NODE-331 AC-5 — a head written twice, reported where the parser keeps it (AC-8); an expired criterion is history.
+      for (const criterion of record.acceptanceCriteria) {
+        const head = /^AC-(\d+):/.exec(criterion.text.trimStart());
+        if (head === null) continue;
+        const same = Number(head[1]) === Number(criterion.id.slice("AC-".length));
+        diagnostics.push(
+          diagnostic(
+            "SRS-W084",
+            "warning",
+            `${record.id} ${criterion.id} text begins with another head AC-${head[1]}: (${same ? "same number" : "different number"}); the tool writes the head, so reword the criterion with edit_acceptance_criterion without it (SRS-MD Rules §21.3 item 10)${same ? "" : ", after checking which number its evidence and tests cite"}`,
+            { filePath: record.filePath, ...(typeof criterion.line === "number" ? { line: criterion.line } : {}), requirementId: record.id }
+          )
+        );
+      }
       const recordFile = workspace.files.find((entry) => entry.relativePath === record.filePath || entry.path === record.filePath);
       diagnostics.push(...dependencyTraceDiagnostics(record, ids, recordFile?.lines ?? []));
       // @req FR-NODE-248 AC-2 — an existing range row, written before the writer refused it.

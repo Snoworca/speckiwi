@@ -899,6 +899,25 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
       "Split the criterion into atomic conditions, one expected result each (SRS-MD Rules §21.3 item 2): reword it with edit_acceptance_criterion and add the rest with append_acceptance_criterion, and move design prose to Implementation Notes. The warning never blocks a write."
   },
   {
+    code: "SRS-W084",
+    severity: "warning",
+    title: "Acceptance criterion repeats its line head",
+    messageTemplate: "{requirementId} {acId} text begins with another head {head}: ({same number|different number})",
+    sourceRule: "FR-NODE-331",
+    since: "v5.10.1",
+    remediation:
+      "Reword the criterion with edit_acceptance_criterion without the repeated head (SRS-MD Rules §21.3 item 10); a head with a different number usually means the criterion was numbered by position, so check which number its evidence and tests cite first. The warning blocks neither a write nor a dispatch."
+  },
+  {
+    code: "SRS-W085",
+    severity: "info",
+    title: "Acceptance criterion head removed from the written text",
+    messageTemplate: "{requirementId} {acId}: the text began with its own head, which the tool writes; the head was removed once",
+    sourceRule: "FR-NODE-331",
+    since: "v5.10.1",
+    remediation: "Send acceptance-criterion text without the `AC-<n>:` head; the tool writes it (SRS-MD Rules §21.3 item 10)."
+  },
+  {
     code: "SRS-E077",
     severity: "error",
     title: "MCP server unbound",

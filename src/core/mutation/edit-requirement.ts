@@ -9,7 +9,7 @@ import { assertOpensNoBlockBoundary, assertRequirementTitle } from "./block-pros
 import { mutationEnvelopeFromPlan, mutationNoopEnvelope, withMutationEnvelope } from "./envelope.js";
 import { mutationFail, mutationOk } from "./guards.js";
 import { findSectionTable, loadRecordWithWorkspace, planMetadataWrite, planTableRowUpdate, sectionEndLine, type RowSection } from "./internal.js";
-import { acceptanceCriterionLine, refuseToolOnlyMarkers } from "./render-requirement.js";
+import { acceptanceCriterionLine, criterionTextsWithoutHead, headRemovedDiagnostics, refuseToolOnlyMarkers } from "./render-requirement.js";
 import { withSrsMutationLock } from "./srs-lock.js";
 import { assertSafeMarkdownTableCells, tableCellText } from "./table-cell.js";
 import { todayStamp } from "../date-stamp.js";
@@ -253,16 +253,18 @@ export async function replaceAcceptanceCriteria(root: ProjectRoot, input: Replac
  * criterion holds, and each expired line is carried over byte-for-byte; lines are ordered by number.
  * Reusing an expired number would bind its old test citations and `Covers` cells to the new item.
  */
-function acceptanceCriteriaLines(file: TextFile, record: RequirementRecord, items: ReplaceAcceptanceCriteriaInput["items"]): string[] {
-  const numberOf = (acId: string): number => Number(acId.slice("AC-".length));
-  const numbered = (record.expiredAcceptanceCriteria ?? []).map((criterion) => ({ number: numberOf(criterion.id), line: file.lines[criterion.line - 1] ?? "" }));
-  const held = new Set(numbered.map((entry) => entry.number));
-  let next = 1;
-  for (const item of items) {
-    while (held.has(next)) next += 1;
-    numbered.push({ number: next, line: acceptanceCriterionLine(`AC-${next}`, item.text, item.checked === true) });
-    next += 1;
+function newCriterionNumbers(record: RequirementRecord, count: number): number[] {
+  const held = new Set((record.expiredAcceptanceCriteria ?? []).map((criterion) => Number(criterion.id.slice("AC-".length))));
+  const numbers: number[] = [];
+  for (let next = 1; numbers.length < count; next += 1) {
+    if (!held.has(next)) numbers.push(next);
   }
+  return numbers;
+}
+
+function acceptanceCriteriaLines(file: TextFile, record: RequirementRecord, items: ReadonlyArray<{ number: number; text: string; checked: boolean }>): string[] {
+  const numbered = (record.expiredAcceptanceCriteria ?? []).map((criterion) => ({ number: Number(criterion.id.slice("AC-".length)), line: file.lines[criterion.line - 1] ?? "" }));
+  for (const item of items) numbered.push({ number: item.number, line: acceptanceCriterionLine(`AC-${item.number}`, item.text, item.checked) });
   return numbered.sort((left, right) => left.number - right.number).map((entry) => entry.line);
 }
 
@@ -291,9 +293,19 @@ async function replaceAcceptanceCriteriaUnlocked(root: ProjectRoot, input: Repla
   }
   const range = sectionContentRange(loaded.file, loaded.record, "Acceptance Criteria");
   if (!range) return mutationFail("MUTATION_DENIED", "Acceptance Criteria section not found");
-  const lines = ["", ...acceptanceCriteriaLines(loaded.file, loaded.record, input.items), ""];
+  // @req FR-NODE-331 AC-1 AC-2 AC-3 — each item's head is judged against the number it gets here.
+  const numbers = newCriterionNumbers(loaded.record, input.items.length);
+  const withoutHead = criterionTextsWithoutHead<GranularRequirementEditOutput>(
+    "acceptance criterion",
+    input.items.map((item, index) => ({ acId: `AC-${numbers[index]}`, text: item.text }))
+  );
+  if (!withoutHead.ok) return withoutHead.failure;
+  const forgedWithoutHead = refuseToolOnlyMarkers<GranularRequirementEditOutput>("acceptance criterion", withoutHead.texts);
+  if (forgedWithoutHead) return forgedWithoutHead;
+  const items = input.items.map((item, index) => ({ number: numbers[index] ?? index + 1, text: withoutHead.texts[index] ?? item.text, checked: item.checked === true }));
+  const lines = ["", ...acceptanceCriteriaLines(loaded.file, loaded.record, items), ""];
   const operation: PatchOperation = { type: "replaceRange", startLine: range.startLine, endLine: range.endLine, lines };
-  return applyGranularPlan(input.id, loaded.file, [operation], "replace_acceptance_criteria", input.dryRun ?? false, ["acceptanceCriteria"]);
+  return applyGranularPlan(input.id, loaded.file, [operation], "replace_acceptance_criteria", input.dryRun ?? false, ["acceptanceCriteria"], headRemovedDiagnostics(input.id, withoutHead.headRemoved));
 }
 
 /**

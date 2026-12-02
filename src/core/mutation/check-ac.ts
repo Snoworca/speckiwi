@@ -7,7 +7,7 @@ import { mutationEnvelopeFromPlan, withMutationEnvelope } from "./envelope.js";
 import { mutationFail, mutationOk } from "./guards.js";
 import { assertEditable } from "./edit-requirement.js";
 import { loadRecord } from "./internal.js";
-import { acceptanceCriterionLine, refuseToolOnlyMarkers } from "./render-requirement.js";
+import { acceptanceCriterionLine, criterionTextsWithoutHead, headRemovedDiagnostics, refuseToolOnlyMarkers } from "./render-requirement.js";
 import { withSrsMutationLock } from "./srs-lock.js";
 
 /** @req FR-NODE-243 AC-4 — the refusal for a named expired criterion, or undefined when none is named. */
@@ -79,6 +79,15 @@ function refuseUnsafeCriterionText(text: string): MutationResult | undefined {
   return refuseToolOnlyMarkers("text", [text]);
 }
 
+/** @req FR-NODE-331 AC-1 AC-2 AC-3 — the caller's text as it goes onto the line of `acId`, its own head removed. */
+function textForCriterion(acId: string, text: string): { ok: true; text: string; headRemoved: string[] } | { ok: false; failure: MutationResult } {
+  const withoutHead = criterionTextsWithoutHead("text", [{ acId, text }]);
+  if (!withoutHead.ok) return withoutHead;
+  const written = withoutHead.texts[0] ?? "";
+  const forged = refuseToolOnlyMarkers("text", [written]);
+  return forged ? { ok: false, failure: forged } : { ok: true, text: written, headRemoved: withoutHead.headRemoved };
+}
+
 export interface EditAcceptanceCriteriaInput {
   id: string;
   acId: string;
@@ -95,6 +104,8 @@ export async function editAcceptanceCriteria(root: ProjectRoot, input: EditAccep
 async function editAcceptanceCriteriaUnlocked(root: ProjectRoot, input: EditAcceptanceCriteriaInput): Promise<MutationResult> {
   const unsafe = refuseUnsafeCriterionText(input.text);
   if (unsafe) return unsafe;
+  const text = textForCriterion(input.acId, input.text);
+  if (!text.ok) return text.failure;
 
   const loaded = await loadRecord(root, input.id);
   if (!loaded) return mutationFail("NOT_FOUND", `Requirement not found: ${input.id}`);
@@ -113,14 +124,14 @@ async function editAcceptanceCriteriaUnlocked(root: ProjectRoot, input: EditAcce
   if (markerIndex < 0) return mutationFail("MUTATION_DENIED", `Acceptance Criterion prefix not found for ${input.acId}`);
   const prefix = original.slice(0, markerIndex + marker.length);
   // @req FR-NODE-315 AC-4 — rewording a marked criterion keeps its marker; only its own tool removes it.
-  const replacement = `${prefix} ${criterion.nonTest === true ? nonTestCriterionText(input.text) : input.text}`;
+  const replacement = `${prefix} ${criterion.nonTest === true ? nonTestCriterionText(text.text) : text.text}`;
 
   const dryRun = input.dryRun ?? false;
   const plan = createPatchPlan(loaded.file, [{ type: "replaceLine", line: criterion.line, original, replacement }]);
   const applied = await applyPatchPlan(plan, { dryRun });
   return {
     ...withMutationEnvelope(
-      mutationOk({ id: input.id, acId: input.acId, written: applied.written }),
+      mutationOk({ id: input.id, acId: input.acId, written: applied.written }, headRemovedDiagnostics(input.id, text.headRemoved)),
       mutationEnvelopeFromPlan("edit_acceptance_criteria", plan, dryRun, applied.written)
     ),
     patch: summarizePatch(plan, dryRun)
@@ -173,16 +184,18 @@ async function appendAcceptanceCriterionUnlocked(root: ProjectRoot, input: Appen
     return mutationFail("MUTATION_DENIED", `${input.id} has no acceptance criterion line to append after; write the list with replace_acceptance_criteria`);
   }
   const acId = `AC-${Math.max(...criteria.map((criterion) => Number(criterion.id.slice("AC-".length)))) + 1}`;
+  const text = textForCriterion(acId, input.text);
+  if (!text.ok) return text.failure;
   const lastLine = endOfListItem(loaded.file.lines, Math.max(...criteria.map((criterion) => criterion.line)));
 
   const dryRun = input.dryRun ?? false;
   const plan = createPatchPlan(loaded.file, [
-    { type: "insertLines", line: lastLine + 1, lines: [acceptanceCriterionLine(acId, input.text, false)], expectedBefore: loaded.file.lines[lastLine - 1] ?? "" }
+    { type: "insertLines", line: lastLine + 1, lines: [acceptanceCriterionLine(acId, text.text, false)], expectedBefore: loaded.file.lines[lastLine - 1] ?? "" }
   ]);
   const applied = await applyPatchPlan(plan, { dryRun });
   return {
     ...withMutationEnvelope(
-      mutationOk({ id: input.id, acId, written: applied.written }),
+      mutationOk({ id: input.id, acId, written: applied.written }, headRemovedDiagnostics(input.id, text.headRemoved)),
       mutationEnvelopeFromPlan("append_acceptance_criterion", plan, dryRun, applied.written)
     ),
     patch: summarizePatch(plan, dryRun)

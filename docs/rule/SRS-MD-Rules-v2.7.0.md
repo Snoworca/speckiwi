@@ -1017,6 +1017,7 @@ Acceptance Criteria must be written as a task list.
 7. A live AC longer than 4,000 characters is reported as `SRS-W083`: it usually carries design prose or several conditions. Split it into atomic conditions with `edit_acceptance_criterion` and `append_acceptance_criterion`, and move design prose to Implementation Notes. The warning never blocks a write, and no write route refuses an AC for its length.
 8. An AC judges a result this repository produces. Another system's behaviour belongs to that system's requirement: move it there and expire the original criterion naming that requirement as successor (§21.7).
 9. A declared limitation or a scope statement is not an AC: write it in `Rationale` or `Implementation Notes`, or in the scope document's `Out of Scope`.
+10. The writing tools put the `AC-{N}:` head on the line; the text a caller sends does not carry it. A text that begins with the head of the number the tool gives it has that head removed once, with an `SRS-W085` note in the result; a head with another number is refused, because it would bind `Covers` cells and test citations to the wrong criterion. A line that already repeats its head (`- [ ] AC-1: AC-1: …`) is reported as `SRS-W084`, saying whether the repeated number is the same or different; reword it with `edit_acceptance_criterion`. The warning blocks neither a write nor a dispatch, and reading a line never removes the repeated head.
 
 ### 21.4 Functional Requirement AC Example
 
@@ -1768,6 +1769,8 @@ Validation items:
 | `SRS-W081` | warning | Trace Link row points at a discarded requirement |
 | `SRS-W082` | warning | Verification Evidence reference does not resolve yet |
 | `SRS-W083` | warning | Acceptance criterion is longer than the threshold |
+| `SRS-W084` | warning | Acceptance criterion repeats its line head |
+| `SRS-W085` | info | Acceptance criterion head removed from the written text |
 
 This table lists every code `validate-spec` can emit, and only those. A code the runtime cannot produce is not listed, because a listed code reads as an enforced check.
 

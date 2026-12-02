@@ -17,7 +17,7 @@ import { mutationFail, mutationOk } from "./guards.js";
 import { priorityRiskRefusal } from "./priority-risk.js";
 import { getWorkMode } from "./work-mode.js";
 import { mutationEnvelopeFromPlan } from "./envelope.js";
-import { DEFAULT_REQUIREMENT_STABILITY, defaultChangeNotes, prefixForType, refuseToolOnlyMarkers, renderRequirementBlock, traceRowCells, type RenderRequirementInput } from "./render-requirement.js";
+import { criterionTextsWithoutHead, DEFAULT_REQUIREMENT_STABILITY, defaultChangeNotes, headRemovedDiagnostics, isCriterionChecked, prefixForType, refuseToolOnlyMarkers, renderRequirementBlock, traceRowCells, type RenderRequirementInput } from "./render-requirement.js";
 import { refuseDiscardedTraceTargets, refuseDiscardedTraceTargetsBeforeLock } from "./add-trace.js";
 import { judgeWrittenEvidence } from "./add-evidence.js";
 import { normalizeSeedRows, type ChangeNotesSurface } from "./seed-rows.js";
@@ -138,8 +138,8 @@ function assertProseOpensNoSection(input: ResolvedAddRequirementInput): Mutation
 function canBeVerified(input: NormalizedAddRequirementInput): boolean {
   if (input.status !== "verified") return true;
   const acCount = input.acceptanceCriteria.length;
-  const checked = new Set(input.checkedAcceptanceCriteria ?? []);
-  return acCount > 0 && input.acceptanceCriteria.every((criterion, index) => checked.has(`AC-${index + 1}`) || checked.has(criterion)) && (input.evidence ?? []).some((row) => (row.reference ?? "").trim() !== "");
+  const checked = input.checkedAcceptanceCriteria ?? [];
+  return acCount > 0 && input.acceptanceCriteria.every((criterion, index) => isCriterionChecked(checked, `AC-${index + 1}`, criterion)) && (input.evidence ?? []).some((row) => (row.reference ?? "").trim() !== "");
 }
 
 /**
@@ -272,7 +272,7 @@ async function resolveScopeDocumentPath(root: ProjectRoot, document: string): Pr
 }
 
 function buildOutputRecord(input: ResolvedAddRequirementInput, id: string, filePath: string): RequirementRecord {
-  const checked = new Set(input.checkedAcceptanceCriteria ?? []);
+  const checked = input.checkedAcceptanceCriteria ?? [];
   const record: RequirementRecord = {
     id,
     title: input.title,
@@ -297,7 +297,7 @@ function buildOutputRecord(input: ResolvedAddRequirementInput, id: string, fileP
     acceptanceCriteria: input.acceptanceCriteria.map((criterion, index) => ({
       id: `AC-${index + 1}`,
       text: criterion,
-      checked: checked.has(`AC-${index + 1}`) || checked.has(criterion),
+      checked: isCriterionChecked(checked, `AC-${index + 1}`, criterion),
       line: 0
     })),
     verificationEvidence: (input.evidence ?? []).map((row, index) => ({
@@ -358,7 +358,13 @@ async function addRequirementUnlocked(root: ProjectRoot, input: NormalizedAddReq
   const resolvedTarget = explicitTarget || workspace.index.activeTarget.trim();
   if (!resolvedTarget) return mutationFail("USAGE", "target is required when Active Target is empty");
   const targetSource: AddRequirementOutput["targetSource"] = explicitTarget ? "explicit" : "active-target";
-  const resolvedInput: ResolvedAddRequirementInput = { ...input, target: resolvedTarget };
+  // @req FR-NODE-331 AC-1 AC-2 AC-3 — criteria are numbered by position, so each is judged against AC-<position>.
+  const withoutHead = criterionTextsWithoutHead<AddRequirementOutput>(
+    "acceptanceCriteria",
+    input.acceptanceCriteria.map((text, index) => ({ acId: `AC-${index + 1}`, text }))
+  );
+  if (!withoutHead.ok) return withoutHead.failure;
+  const resolvedInput: ResolvedAddRequirementInput = { ...input, acceptanceCriteria: withoutHead.texts, target: resolvedTarget };
   const stabilityFailure = assertKnownStabilityInput(input);
   if (stabilityFailure) return stabilityFailure;
   // @req FR-NODE-319 AC-1 AC-2 — checked at the entry, as the status above is (FR-NODE-198).
@@ -453,7 +459,7 @@ async function addRequirementUnlocked(root: ProjectRoot, input: NormalizedAddReq
       const rollup = applied.written ? await syncIndexRollupsAfterWrite(root) : undefined;
       // @req FR-NODE-287 AC-5 — a creation that is not verified warns as add_verification_evidence does.
       const evidenceWarnings = judgeWrittenEvidence(root.root, { id, filePath: file.relativePath }, renderedEvidenceRows(resolvedInput)).warnings;
-      const mergedDiagnostics = [...diagnostics, ...evidenceWarnings, ...(rollup?.diagnostics ?? [])];
+      const mergedDiagnostics = [...headRemovedDiagnostics(id, withoutHead.headRemoved), ...diagnostics, ...evidenceWarnings, ...(rollup?.diagnostics ?? [])];
       return {
         ok: true,
         value: {

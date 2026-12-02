@@ -2,7 +2,8 @@ import { renderHeadingLine } from "../parser/heading-render.js";
 import { TYPE_PREFIX, type ChangeNoteRow, type EvidenceRow, type RequirementStatus, type RequirementType, type TraceLink } from "../types.js";
 import { todayStamp } from "../date-stamp.js";
 import { isExpiredCriterionText, isNonTestCriterionText } from "../parser/ac-parser.js";
-import type { MutationResult } from "../types.js";
+import type { Diagnostic, MutationResult } from "../types.js";
+import { diagnostic } from "../diagnostic.js";
 import { mutationFail } from "./guards.js";
 
 export const DEFAULT_REQUIREMENT_STABILITY = "draft";
@@ -71,8 +72,84 @@ export function acceptanceCriterionLine(acId: string, text: string, checked: boo
   return `- [${checked ? "x" : " "}] ${acId}: ${text}`;
 }
 
+const LEADING_CRITERION_HEAD = /^\s*AC-(\d+):\s*/;
+
+function numberOfCriterion(acId: string): number {
+  return Number(acId.slice("AC-".length));
+}
+
+/** The text with a leading head naming `acId` removed once; any other text is returned as it is. */
+function withoutOwnHead(acId: string, text: string): string {
+  const head = LEADING_CRITERION_HEAD.exec(text);
+  return head !== null && Number(head[1]) === numberOfCriterion(acId) ? text.slice(head[0].length) : text;
+}
+
+/** One criterion a writer is about to put on a line: the id the tool gives it and the caller's text. */
+export interface CriterionToWrite {
+  readonly acId: string;
+  readonly text: string;
+}
+
+/**
+ * @req FR-NODE-331 AC-1 AC-2 AC-3 — the one rule every acceptance-criterion writer applies to the
+ * caller's text before it builds the line. The tool writes the `AC-<n>:` head itself, so a head that
+ * repeats the id is removed (the caller copied an intent.md line) and one naming another id is refused:
+ * removing it would guess which number was meant, and keeping it binds `Covers` cells and test
+ * citations to the wrong criterion.
+ */
+export function criterionTextsWithoutHead<T = void>(
+  label: string,
+  criteria: readonly CriterionToWrite[]
+): { ok: true; texts: string[]; headRemoved: string[] } | { ok: false; failure: MutationResult<T> } {
+  const texts: string[] = [];
+  const headRemoved: string[] = [];
+  for (const { acId, text } of criteria) {
+    const head = typeof text === "string" ? LEADING_CRITERION_HEAD.exec(text) : null;
+    if (head === null) {
+      texts.push(text);
+      continue;
+    }
+    const sent = `AC-${head[1]}`;
+    if (Number(head[1]) !== numberOfCriterion(acId)) {
+      return {
+        ok: false,
+        failure: mutationFail(
+          "USAGE",
+          `${label} begins with the head ${sent}:, but the tool writes this criterion as ${acId}; the tool writes the head itself, so send the text without the head`
+        ) as MutationResult<T>
+      };
+    }
+    const rest = text.slice(head[0].length);
+    if (rest.trim() === "") return { ok: false, failure: mutationFail("USAGE", `${label} is empty once its ${acId}: head is removed; text is required`) as MutationResult<T> };
+    texts.push(rest);
+    headRemoved.push(acId);
+  }
+  return { ok: true, texts, headRemoved };
+}
+
+/** @req FR-NODE-331 AC-1 — tells the caller the head it sent was the tool's to write, one per criterion. */
+export function headRemovedDiagnostics(requirementId: string, acIds: readonly string[]): Diagnostic[] {
+  return acIds.map((acId) =>
+    diagnostic(
+      "SRS-W085",
+      "info",
+      `${requirementId} ${acId}: the text began with its own head ${acId}:, which the tool writes; the head was removed once`,
+      { requirementId }
+    )
+  );
+}
+
+/**
+ * @req FR-NODE-331 AC-4 — whether `checked` names the criterion, by its id or by its text. `writtenText`
+ * is the text as it goes on the line, its own head already removed once, so it is not stripped again;
+ * an entry matches as sent or with its own head removed once, which is how the criterion was sent.
+ */
+export function isCriterionChecked(checked: readonly string[], acId: string, writtenText: string): boolean {
+  return checked.some((entry) => entry === acId || entry === writtenText || withoutOwnHead(acId, entry) === writtenText);
+}
+
 export function renderRequirementBlock(input: RenderRequirementInput): string[] {
-  const checked = new Set(input.checkedAcceptanceCriteria ?? []);
+  const checked = input.checkedAcceptanceCriteria ?? [];
   // @req FR-NODE-094 — the marker states the stability, not how the requirement arrived at it.
   // Rendering a bare heading here while update_stability renders the marker for the same value made
   // the marker a provenance signal, which is the opposite of the job §30.2 gives it.
@@ -91,7 +168,7 @@ export function renderRequirementBlock(input: RenderRequirementInput): string[] 
   ];
   const acLines = input.acceptanceCriteria.map((criterion, index) => {
     const acId = `AC-${index + 1}`;
-    return acceptanceCriterionLine(acId, criterion, checked.has(acId) || checked.has(criterion));
+    return acceptanceCriterionLine(acId, criterion, isCriterionChecked(checked, acId, criterion));
   });
   const evidenceRows = (input.evidence ?? []).map(
     (row, index) => `| ${row.id ?? `VE-${index + 1}`} | ${row.type ?? "test"} | ${row.reference ?? ""} | ${row.covers ?? "all"} | ${row.notes ?? "-"} |`
