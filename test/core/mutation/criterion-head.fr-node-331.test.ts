@@ -310,3 +310,12 @@ describe("FR-NODE-331 AC-7 — descriptions and the Rules document", () => {
     expect(lines.some((line) => line.startsWith("| `SRS-W085` | info |"))).toBe(true);
   });
 });
+
+describe("FR-NODE-331 AC-9 — this repository carries no repeated criterion head", () => {
+  // @req FR-NODE-331 AC-9
+  it("FR-NODE-331 AC-9: validating this repository's own specification reports no SRS-W084", async () => {
+    const workspace = await parseWorkspace(await resolveProjectRoot(process.cwd()));
+    const found = validateWorkspace(workspace).diagnostics.filter((entry) => entry.code === "SRS-W084");
+    expect(found.map((entry) => `${entry.requirementId ?? ""} ${entry.message}`)).toEqual([]);
+  });
+});
