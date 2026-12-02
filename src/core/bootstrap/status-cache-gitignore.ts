@@ -40,6 +40,17 @@ function isSharedSource(source: string): boolean {
 }
 
 /**
+ * @req FR-NODE-314 AC-4 @req FR-NODE-332 AC-1 AC-2 AC-3 — the one check init, upgrade and doctor use:
+ * the warning when git tracks the cache, otherwise `undefined`. ls-files fails outside a working tree
+ * and when git cannot start, so neither is reported as tracked. Reads only; the index is the user's.
+ */
+export async function trackedStatusCacheWarning(root: string): Promise<string | undefined> {
+  const tracked = await git(root, ["ls-files", "--error-unmatch", "--", STATUS_CACHE_ENTRY], environmentWithoutRepositoryLocation());
+  if (tracked.code !== 0) return undefined;
+  return `${STATUS_CACHE_ENTRY} is tracked by git, so every change commits a rewritten cache; run \`git rm --cached ${STATUS_CACHE_ENTRY}\` to stop tracking it (speckiwi does not change the index).`;
+}
+
+/**
  * @req FR-NODE-314 AC-1 AC-2 AC-3 AC-4 AC-5 AC-7 — adds the marked entry to `<root>/.gitignore` when
  * no rule git honors decides about the cache yet, leaves the file alone when one does (a negation is
  * the project's own choice and only warned about), warns about a cache already tracked without
@@ -62,12 +73,8 @@ export async function ensureStatusCacheIgnored(
     warnings.push(`.gitignore: ${root} is not a git working tree (${reasonOf(inside)}), so no entry for ${STATUS_CACHE_ENTRY} was added.`);
     return;
   }
-  const tracked = await git(root, ["ls-files", "--error-unmatch", "--", STATUS_CACHE_ENTRY], env);
-  if (tracked.code === 0) {
-    warnings.push(
-      `${STATUS_CACHE_ENTRY} is tracked by git, so every change commits a rewritten cache; run \`git rm --cached ${STATUS_CACHE_ENTRY}\` to stop tracking it (speckiwi does not change the index).`
-    );
-  }
+  const tracked = await trackedStatusCacheWarning(root);
+  if (tracked !== undefined) warnings.push(tracked);
   // --no-index: a tracked cache is judged by the rules too, so its entry is still added.
   const answer = await git(root, ["check-ignore", "-v", "-n", "--no-index", "--", STATUS_CACHE_ENTRY], env);
   // check-ignore exits 1 when the path is not ignored: an answer, not a failure.

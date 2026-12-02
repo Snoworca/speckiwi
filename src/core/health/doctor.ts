@@ -12,6 +12,7 @@ import {
 } from "../bootstrap/templates.js";
 import { scanAgentFileRulesReferences, scanSpecRulesPointers, specDocumentRole } from "../bootstrap/rules-references.js";
 import { agentInstructionBlockWrittenByNewer, isAgentInstructionBlockCurrent } from "../bootstrap/init-project.js";
+import { STATUS_CACHE_ENTRY, trackedStatusCacheWarning } from "../bootstrap/status-cache-gitignore.js";
 import { NODE_FLOOR, PACKAGE_VERSION, engineFloorVersion, parseNodeFloor, type NodeFloor, type NodeVersionTuple } from "../package-version.js";
 import { bundledSkillsBaseDir, deprecatedCodexCandidates, removeManagedKiwiSkills, resolveDeprecatedCodexSkillsRoot, resolveSkillDestinationRoot } from "../skills/install-skill.js";
 import type { SkillInstallOptions } from "../skills/types.js";
@@ -661,6 +662,31 @@ async function checkInstalledSkillDrift(
 }
 
 /**
+ * @req FR-NODE-332 AC-1 AC-2 — init and upgrade warn about a tracked cache, but a project that only runs
+ * mutations after merging one never sees that warning; doctor reports it through the same check. An
+ * untracked cache, no repository and a git that cannot start all read as "no tracked cache found".
+ */
+async function checkStatusCacheTracked(root: string): Promise<DoctorCheck> {
+  const tracked = await trackedStatusCacheWarning(root);
+  if (tracked === undefined) {
+    return {
+      topic: "status cache tracked by git",
+      label: "Status cache",
+      state: "ok",
+      message: `No tracked ${STATUS_CACHE_ENTRY} found.`,
+      remediation: `Keep ${STATUS_CACHE_ENTRY} out of commits: in a git working tree, speckiwi upgrade adds it to .gitignore when no rule ignores it.`
+    };
+  }
+  return {
+    topic: "status cache tracked by git",
+    label: "Status cache",
+    state: "warn",
+    message: tracked,
+    remediation: `Run \`git rm --cached ${STATUS_CACHE_ENTRY}\`, then confirm that .gitignore ignores ${STATUS_CACHE_ENTRY} (speckiwi upgrade adds the entry when no rule does) and commit both.`
+  };
+}
+
+/**
  * Whether the project root is the top level of the repository containing it.
  *
  * @req FR-NODE-179 — `SRS root == git top level` is an invariant the whole tool assumes and nothing
@@ -903,6 +929,7 @@ export async function diagnoseHealth(
     // FR-NODE-179 — the unwritten `SRS root == git top level` invariant, checked where a project
     // reads about what is wrong with it rather than only in the orchestrator gate.
     await checkProjectRootIsGitToplevel(workspace.root.root, options.gitToplevelResolver),
+    await checkStatusCacheTracked(workspace.root.root),
     checkActiveTarget(workspace),
     checkScopeTargetConsistency(workspace),
     checkNodeVersion(nodeVersion, options.nodeEnginesRange === undefined ? NODE_FLOOR : parseNodeFloor(options.nodeEnginesRange))

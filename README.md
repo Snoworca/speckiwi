@@ -594,8 +594,8 @@ speckiwi show FR-APP-001 --markdown           # a single requirement
 speckiwi search "login timeout"               # full-text search
 speckiwi scopes                               # registered scopes
 speckiwi completed-work --target v0.1.0 --order latest
-speckiwi doctor                               # 11 checks: SRS parse, workflow block, rules drift and references, SDS rules, skill mirror and install drift, git top level, Active Target, scopes vs targets, Node version
-speckiwi doctor --json                        # the same 11 under `health`, plus 9 package and MCP smoke checks under `checks`
+speckiwi doctor                               # 12 checks: SRS parse, workflow block, rules drift and references, SDS rules, skill mirror and install drift, git top level, status cache tracked by git, Active Target, scopes vs targets, Node version
+speckiwi doctor --json                        # the same 12 under `health`, plus 9 package and MCP smoke checks under `checks`
 speckiwi doctor --fix                         # rewrite the workflow block in AGENTS.md and CLAUDE.md
 ```
 
@@ -1602,8 +1602,8 @@ speckiwi show FR-APP-001 --markdown           # 요구사항 하나
 speckiwi search "login timeout"               # 전문 검색
 speckiwi scopes                               # 등록된 scope
 speckiwi completed-work --target v0.1.0 --order latest
-speckiwi doctor                               # 11개 검사: SRS 파싱, 워크플로 블록, 규칙 문서의 어긋남과 참조, SDS 규칙, 스킬 미러와 설치본의 어긋남, git 최상위, Active Target, scope와 대상의 정합, Node 버전
-speckiwi doctor --json                        # 같은 11개를 `health`에, 패키지와 MCP 스모크 검사 9개를 `checks`에 담음
+speckiwi doctor                               # 12개 검사: SRS 파싱, 워크플로 블록, 규칙 문서의 어긋남과 참조, SDS 규칙, 스킬 미러와 설치본의 어긋남, git 최상위, git 이 추적하는 상태 캐시, Active Target, scope와 대상의 정합, Node 버전
+speckiwi doctor --json                        # 같은 12개를 `health`에, 패키지와 MCP 스모크 검사 9개를 `checks`에 담음
 speckiwi doctor --fix                         # AGENTS.md와 CLAUDE.md의 워크플로 블록을 다시 씀
 ```
 
