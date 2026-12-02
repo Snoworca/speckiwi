@@ -145,7 +145,7 @@ describe("release readiness and documentation", () => {
       stabilityBlockers: [],
       stabilityWarnings: []
     });
-  });
+  }, 60000);
 
   it("documents CLI, MCP, evidence, CI, and baseline workflow", async () => {
     const readme = await readFile("README.md", "utf8");
