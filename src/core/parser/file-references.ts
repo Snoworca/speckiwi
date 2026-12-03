@@ -136,6 +136,37 @@ export function traceLinkPaths(trace: TraceLink): string[] {
   });
 }
 
+/** The path one part of a reference cell names, as written, and where it starts in that part. */
+export interface WrittenPath {
+  text: string;
+  at: number;
+}
+
+/** {@link traceReferencePath} with its place in the part. */
+export function writtenTracePath(part: string): WrittenPath | undefined {
+  const text = traceReferencePath(part);
+  return text === undefined ? undefined : { text, at: part.indexOf(text) };
+}
+
+/**
+ * A reference cell, given as its `;`-separated parts, with each path `rename` answers for replaced.
+ * Backticks, line designations, anchors and the other parts stay as written. The one rewriter of paths
+ * in a reference cell. @req FR-NODE-232 AC-6, FR-NODE-335 AC-4
+ */
+export function renameReferencePaths(
+  parts: readonly string[],
+  pathIn: (part: string) => WrittenPath | undefined,
+  rename: (text: string) => string | undefined
+): string {
+  return parts
+    .map((part) => {
+      const written = pathIn(part);
+      const renamed = written && rename(written.text);
+      return written && renamed !== undefined ? `${part.slice(0, written.at)}${renamed}${part.slice(written.at + written.text.length)}` : part;
+    })
+    .join(";");
+}
+
 /** Every file reference of the requirement: its Related Docs files and its Trace Link paths. */
 export function fileReferences(record: RequirementRecord): FileReference[] {
   const related = relatedDocsDestinations(record).flatMap((destination) => {

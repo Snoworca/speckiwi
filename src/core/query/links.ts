@@ -4,7 +4,7 @@ import { fileReferences, relatedDocsDestinations, relatedDocsPath, traceLinkPath
 import { findMarkdownLinksInDocument } from "../parser/markdown-links.js";
 import { checkPrdReferenceFiles } from "../prd/files.js";
 import { judgeDiscardedTraceTargets } from "../discarded-trace-target.js";
-import type { ParsedWorkspace } from "../types.js";
+import type { ParsedWorkspace, TraceLink } from "../types.js";
 
 /** Every file reference `links check` verifies: each requirement's Related Docs files and Trace Link paths. */
 export function listFileReferences(workspace: ParsedWorkspace): FileReference[] {
@@ -37,6 +37,13 @@ async function exists(filePath: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** The paths a Trace Link names that resolve to nothing, as SRS-W074 reports them. @req FR-NODE-335 AC-1 */
+export async function missingTracePaths(root: string, trace: TraceLink): Promise<string[]> {
+  const missing: string[] = [];
+  for (const referenced of traceLinkPaths(trace)) if (!(await exists(path.resolve(root, referenced)))) missing.push(referenced);
+  return missing;
 }
 
 export async function checkLinks(workspace: ParsedWorkspace): Promise<LinkCheckResult> {
@@ -72,16 +79,14 @@ export async function checkLinks(workspace: ParsedWorkspace): Promise<LinkCheckR
         if (discarded) broken.push({ requirementId: record.id, reference: trace.reference, reason: discarded.summary, code: "SRS-W081" });
         continue;
       }
-      for (const referenced of traceLinkPaths(trace)) {
-        checked += 1;
-        if (!(await exists(path.resolve(workspace.root.root, referenced)))) {
-          broken.push({
-            requirementId: record.id,
-            reference: trace.reference,
-            reason: `${trace.type} trace path missing: ${referenced}`,
-            code: "SRS-W074"
-          });
-        }
+      checked += traceLinkPaths(trace).length;
+      for (const referenced of await missingTracePaths(workspace.root.root, trace)) {
+        broken.push({
+          requirementId: record.id,
+          reference: trace.reference,
+          reason: `${trace.type} trace path missing: ${referenced}`,
+          code: "SRS-W074"
+        });
       }
     }
   }

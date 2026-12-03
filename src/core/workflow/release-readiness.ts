@@ -12,7 +12,7 @@ import type {
   RequirementRecord,
   ValidationResult
 } from "../types.js";
-import { LOCAL_REFERENCE_FORMS, withoutEnclosingBackticks, withoutLineDesignation } from "../parser/file-references.js";
+import { LOCAL_REFERENCE_FORMS, withoutEnclosingBackticks, withoutLineDesignation, type WrittenPath } from "../parser/file-references.js";
 import { findHeadingMatching, RELEASE_RESIDUE_HEADING, TARGET_MAP_HEADING } from "../parser/index-parser.js";
 import { resolveTargetSelection } from "../query/summary.js";
 import { validateWorkspace } from "../validator/validate-workspace.js";
@@ -106,15 +106,21 @@ function isPathShaped(part: string): boolean {
  * a test title as the anchor, and a title holding `;` was split before the anchor was removed.
  */
 function splitEvidenceReferences(row: EvidenceRow): string[] {
-  const reference = row.reference.trim();
-  if (reference === "") return [];
+  return evidenceReferenceParts(row.reference)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** The same references as written, so that joining them with `;` gives the cell back. @req FR-NODE-335 AC-4 */
+export function evidenceReferenceParts(cell: string): string[] {
+  const reference = cell.trim();
   const parts: string[] = [];
   for (const piece of reference.split(";")) {
     const previous = parts.length - 1;
     if (previous >= 0 && (parts[previous] as string).includes("#") && !isPathShaped(piece)) parts[previous] += `;${piece}`;
     else parts.push(piece);
   }
-  return parts.map((part) => part.trim()).filter(Boolean);
+  return parts;
 }
 
 function evidenceType(row: EvidenceRow): string {
@@ -161,12 +167,25 @@ function isPathLikeReference(row: EvidenceRow, reference: string): boolean {
   );
 }
 
+/** The path text a local reference holds, without its anchor and line designation. */
+function evidencePathText(reference: string): string {
+  const candidate = evidenceTarget(reference).replace(/#.*$/, "");
+  return path.isAbsolute(candidate) ? candidate : withoutLineDesignation(candidate);
+}
+
 function localEvidencePath(root: string, reference: string): string {
-  let candidate = evidenceTarget(reference).replace(/#.*$/, "");
-  if (!path.isAbsolute(candidate)) {
-    candidate = withoutLineDesignation(candidate);
-  }
-  return path.resolve(root, candidate);
+  return path.resolve(root, evidencePathText(reference));
+}
+
+/** {@link evidencePathText} with its place in the part. A link's path is its target, never its label. @req FR-NODE-335 AC-4 */
+export function writtenEvidencePath(part: string): WrittenPath {
+  return { text: evidencePathText(part), at: part.lastIndexOf(evidenceTarget(part)) };
+}
+
+/** The file a local reference was looked for at, relative to the project root. */
+export function lookedForEvidencePath(projectRoot: string, reference: string): string {
+  const root = evidenceRoot(projectRoot);
+  return path.relative(root, localEvidencePath(root, reference)).split(path.sep).join("/");
 }
 
 /** The root references resolve from: the project root with its symbolic links resolved. */
@@ -265,7 +284,6 @@ const EVIDENCE_ISSUE_CAUSE: Record<string, string> = {
  * @req FR-NODE-295 AC-1 AC-2 AC-3
  */
 export function describeEvidenceIssues(issues: readonly EvidenceReferenceIssue[], projectRoot: string): string {
-  const root = evidenceRoot(projectRoot);
   const clauses = issues
     .map((issue) => {
       const row = issue.evidenceId ? `${issue.evidenceId} ` : "";
@@ -275,7 +293,7 @@ export function describeEvidenceIssues(issues: readonly EvidenceReferenceIssue[]
       // through the root's own name reads as the file it names, and a backslash stays what POSIX saw.
       const lookedFor =
         kind === "missing"
-          ? ` (looked for ${path.relative(root, localEvidencePath(root, issue.reference)).split(path.sep).join("/")} from the project root, and a local reference is written as a path from the project root)`
+          ? ` (looked for ${lookedForEvidencePath(projectRoot, issue.reference)} from the project root, and a local reference is written as a path from the project root)`
           : "";
       return `${row}${label} [${kind}] ${EVIDENCE_ISSUE_CAUSE[kind] ?? `fails the ${kind} check`}${lookedFor}`;
     })

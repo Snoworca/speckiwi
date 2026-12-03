@@ -59,6 +59,7 @@ describe("IR-CLI-124 AC-3 — apply has to be told what to repair", () => {
     expect(code).toBe(5);
     expect(body.error?.code).toBe("USAGE");
     expect(body.error?.message).toContain("--drop-traces-to");
+    expect(body.error?.message).toContain("--moved-files");
     expect((await readFile(path.join(rootPath, SPEC_FILE))).equals(before)).toBe(true);
   });
 });

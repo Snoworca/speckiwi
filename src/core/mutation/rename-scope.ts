@@ -13,7 +13,7 @@ import {
   type MarkdownLink,
   type TextSpan
 } from "../parser/markdown-links.js";
-import { relatedDocsPath, sameRepositoryPath, traceLinkPaths, traceReferencePath } from "../parser/file-references.js";
+import { relatedDocsPath, renameReferencePaths, sameRepositoryPath, traceLinkPaths, writtenTracePath } from "../parser/file-references.js";
 import { renderRowByHeader, splitTableRow } from "../parser/table.js";
 import { parseWorkspace } from "../parser/workspace-parser.js";
 import type { MutationResult, ProjectRoot, RequirementRecord, TextFile, TraceLink } from "../types.js";
@@ -244,6 +244,8 @@ function rewriteOtherFile(
   const documentLinks = findMarkdownLinksInDocument(file.lines);
   const directory = path.posix.dirname(file.relativePath);
   const reference = DocumentReference.forDocument(file.lines, (destination) => resolveRepositoryLink(destination, directory), fromPath, fromFile, toFile);
+  // The path ends in the file name; the directory before it stays as written.
+  const renamePath = (text: string): string | undefined => (sameRepositoryPath(text, fromPath) ? `${text.slice(0, -fromFile.length)}${toFile}` : undefined);
   const tracesByLine = new Map<number, TraceLink[]>();
   for (const record of records) {
     for (const trace of record.traceLinks) {
@@ -256,25 +258,11 @@ function rewriteOtherFile(
     const resolve = RELATED_DOCS_ROW.test(before) ? relatedDocsPath : undefined;
     let after = reference.rewriteLinks(before, documentLinks[index] ?? [], resolve);
     for (const trace of tracesByLine.get(index + 1) ?? []) {
-      after = after.replace(trace.reference, () => renameTraceReference(trace.reference, fromPath, fromFile, toFile));
+      after = after.replace(trace.reference, () => renameReferencePaths(trace.reference.split(";"), writtenTracePath, renamePath));
     }
     if (after !== before) rewrites.push({ line: index + 1, before, after });
   });
   return rewrites;
-}
-
-/** The Trace Link reference with each `;`-separated part that names the document renamed, suffixes kept. */
-function renameTraceReference(reference: string, fromPath: string, fromFile: string, toFile: string): string {
-  return reference
-    .split(";")
-    .map((part) => {
-      const target = traceReferencePath(part);
-      if (target === undefined || !sameRepositoryPath(target, fromPath)) return part;
-      // The path ends in the file name; an anchor or line suffix after it is left as written.
-      const at = part.indexOf(target) + target.length - fromFile.length;
-      return `${part.slice(0, at)}${toFile}${part.slice(at + fromFile.length)}`;
-    })
-    .join(";");
 }
 
 /**

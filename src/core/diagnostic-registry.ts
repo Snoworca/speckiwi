@@ -826,7 +826,7 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
     sourceRule: "FR-NODE-206",
     since: "v3.1.0",
     remediation:
-      "Point the trace link at a path the repository holds, or remove the row. The path is resolved from the workspace root and never by basename, so a designation that names a directory is judged as written."
+      "When the file moved, correct the path with `speckiwi repair references apply --moved-files`, which also works on a `verified` requirement. Otherwise point the trace link at a path the repository holds, or remove the row. The path is resolved from the workspace root and never by basename, so a designation that names a directory is judged as written."
   },
   {
     code: "SRS-W079",
