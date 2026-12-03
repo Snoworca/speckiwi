@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -115,6 +115,21 @@ describe("package runtime contract", () => {
     expect(files).toContain("skills/etc/kiwi-commit-auto-pr/SKILL.md");
     expect(files).toContain("skills/etc/kiwi-hot-fix/SKILL.md");
     expect(files).toContain("skills/etc/kiwi-review-fix-loop/SKILL.md");
+  }, 120000);
+
+  it("OPS-NODE-004 AC-1: npm pack leaves out a dist file whose source is gone", async () => {
+    const orphan = path.join("dist", "core", "zz-ops-node-004-orphan.js");
+    await mkdir(path.dirname(orphan), { recursive: true });
+    await writeFile(orphan, "export {};\n");
+    try {
+      const { stdout } = await runNpm(["pack", "--dry-run", "--json"], { cwd: process.cwd(), timeout: 120000 });
+      const [packed] = JSON.parse(stdout) as Array<{ files?: Array<{ path: string }> }>;
+      const files = packed?.files?.map((file) => file.path) ?? [];
+      expect(files).toContain("dist/cli/index.js");
+      expect(files).not.toContain("dist/core/zz-ops-node-004-orphan.js");
+    } finally {
+      await rm(orphan, { force: true });
+    }
   }, 120000);
 
   it("runs installed CLI init from an external cwd with full bundled rules", async () => {
