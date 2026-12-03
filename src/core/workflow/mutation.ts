@@ -462,6 +462,18 @@ function runIdRefusal(kind: WorkflowMutationKind, event: WorkflowJsonlEvent, run
   return null;
 }
 
+/**
+ * Why a pipeline event's supplied `schema_version` cannot be written, or null when it can. Only an
+ * exact 1.0.0 is written: a line naming anything else would block compact for good, and the shorthand
+ * compact reads as 1.0.0 is a reading of lines already written, not a spelling to write. @req FR-NODE-330 AC-2
+ */
+function schemaVersionRefusal(kind: WorkflowMutationKind, event: WorkflowJsonlEvent): string | null {
+  if (kind !== "pipeline_event_append" || event.schema_version === undefined) return null;
+  if (event.schema_version === workflowJsonl.PIPELINE_EVENT_SCHEMA_VERSION) return null;
+  const version = workflowJsonl.PIPELINE_EVENT_SCHEMA_VERSION;
+  return `Workflow pipeline event schema_version must be "${version}" when given, not ${JSON.stringify(event.schema_version)}; leave the field out and the tool fills ${version}`;
+}
+
 /** A line missing skill or run_id names no run, so it is never the duplicate of an event. @req FR-NODE-309 AC-3 */
 function keyedByRun(event: WorkflowJsonlEvent): boolean {
   return nonBlankString(event.skill) && nonBlankString(event.run_id);
@@ -501,7 +513,7 @@ async function applyJsonlAppendMutation(root: ProjectRoot, input: WorkflowMutati
     }
   }
   const pipeline = input.kind === "pipeline_event_append";
-  const refusal = runIdRefusal(input.kind, input.event, input.runId);
+  const refusal = runIdRefusal(input.kind, input.event, input.runId) ?? schemaVersionRefusal(input.kind, input.event);
   if (refusal) return failWithEnvelope(input, filePath, identity, [usageDiagnostic(input.kind, refusal)], refusal, null);
   const event: WorkflowJsonlEvent = {
     // @req FR-NODE-309 AC-1 — an event without run_id is keyed, and written, by the call's runId.

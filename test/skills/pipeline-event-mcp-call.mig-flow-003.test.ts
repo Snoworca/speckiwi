@@ -10,7 +10,10 @@ const HEADING = "### 5.0 MCP 호출 (정상 경로)";
 const SCHEMA_FIRST = "도구 스키마를 먼저 불러온 뒤 부른다 — 스키마 없이 인자를 짐작하면 인자 검증에서 실패한다.";
 const SHAPE_RULE = "인자는 `runId` 와 `event` 둘이다. §2 의 필드는 `event` 객체 안에 넣고, 최상위 인자로 넘기지 않는다.";
 const CALL = 'workflow_pipeline_emit { "runId": "<rid>", "event": { "skill": "kiwi-<name>", "run_id": "<rid>", "target": "<t>", "status": "TASK_DONE", "summary": "<one-liner>", "next_hint": "kiwi-<next>", "artifacts": {"spec_files":[],"sds_files":[],"analysis_dir":null}, "dry_run": false } }';
-const FILL_RULE = "`ts` · `schema_version` 이 없으면 도구가 자기 시각과 `1.0.0` 으로 채우고, 준 값은 그대로 둔다.";
+// FR-NODE-330 AC-2: the tool fills what is missing, keeps a supplied ts and 1.0.0, and refuses any other
+// schema_version before writing, so the agent is told to leave the field out when unsure.
+const FILL_RULE =
+  "`ts` · `schema_version` 이 없으면 도구가 자기 시각과 `1.0.0` 으로 채우고, 준 `ts` 와 `1.0.0` 은 그대로 둔다. `schema_version` 은 `1.0.0` 만 받는다. `1.0` 같은 축약을 포함해 다른 값을 주면 아무것도 쓰지 않고 거부하므로, 확신이 없으면 이 필드를 빼고 보낸다.";
 const CLI_FORM = "CLI 는 `speckiwi workflow pipeline-emit --run-id <rid> --event '<event JSON>'` 이다.";
 
 /** One `###` subsection of the document: from its heading to the next heading of level 2 or 3. */

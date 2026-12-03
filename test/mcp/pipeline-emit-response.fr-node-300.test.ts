@@ -88,16 +88,15 @@ describe("FR-NODE-300 AC-1 — the appended line's diagnostics in full, the rest
     expect(text.length).toBeLessThan(4000);
   });
 
+  // The append the emit tools share: since FR-NODE-330 AC-2 pipeline emit refuses a schema_version
+  // other than 1.0.0 before this point, so a line of its own that warns is reached through the core.
   it("keeps the appended line's own warning in diagnostics, and it is not counted as an existing line's", async () => {
     const root = await workspace(noisyJournal());
-    const answer = (await createMcpServer({ root }).callTool("workflow_pipeline_emit", {
-      runId: "run-new",
-      event: event("run-new", { schema_version: "0.0.9" })
-    })) as Answer;
-    expect(answer.ok).toBe(true);
-    expect(answer.diagnostics?.map((entry) => entry.code)).toEqual(["SRS-W055"]);
-    expect(answer.value?.existingLineDiagnostics).toEqual(EXISTING);
-    expect(answer.diagnosticsSummary?.warnings).toBe(140);
+    const result = await appendWorkflowJsonl(await resolveProjectRoot(root), JOURNAL, event("run-new", { schema_version: "0.0.9" }));
+    expect(result.ok).toBe(true);
+    expect(result.diagnostics.map((entry) => entry.code)).toEqual(["SRS-W055"]);
+    expect((result.value as Answer["value"])?.existingLineDiagnostics).toEqual(EXISTING);
+    expect(result.diagnosticsSummary?.warnings).toBe(140);
   });
 
   it("the core append carries the counts on its value", async () => {

@@ -106,12 +106,27 @@ const DEFAULT_SCHEMA_VERSIONS = [PIPELINE_EVENT_SCHEMA_VERSION];
 
 /**
  * A line this tool wrote before it filled the version: no `schema_version` field at all, and the 1.0.0
- * identity fields `skill`, `run_id` and `status`. Read as 1.0.0; a named unsupported version is not
- * this. @req FR-NODE-330 AC-4
+ * identity fields `skill`, `status` and `run_id`. Before it filled `run_id` (2.3.0 to 5.5.1) the tool
+ * wrote the call's runId only as `workflow_run_id`, so with no `run_id` field that value names the run
+ * here, and nowhere else: the event key stays `skill|run_id`. Read as 1.0.0; a named unsupported version
+ * is not this. @req FR-NODE-330 AC-4
  */
 export function isVersionlessLegacyPipelineLine(event: WorkflowJsonlEvent): boolean {
   if (Object.prototype.hasOwnProperty.call(event, "schema_version")) return false;
-  return ["skill", "run_id", "status"].every((field) => typeof event[field] === "string" && (event[field] as string).length > 0);
+  const present = (field: string) => typeof event[field] === "string" && (event[field] as string).trim().length > 0;
+  const namesRun = present("run_id") || (!Object.prototype.hasOwnProperty.call(event, "run_id") && present("workflow_run_id"));
+  return present("skill") && present("status") && namesRun;
+}
+
+/** The values that are exactly 1.0.0 once their zeros are filled in; any other version is unreadable. */
+const SHORTHAND_PIPELINE_SCHEMA_VERSIONS: readonly string[] = ["1", "1.0"];
+
+/**
+ * A line whose `schema_version` spells 1.0.0 short, as `1` or `1.0`. Read as 1.0.0 without a rewrite;
+ * emit still refuses to write one. @req FR-NODE-330 AC-5
+ */
+export function isShorthandPipelineSchemaLine(event: WorkflowJsonlEvent): boolean {
+  return typeof event.schema_version === "string" && SHORTHAND_PIPELINE_SCHEMA_VERSIONS.includes(event.schema_version);
 }
 const CONTROL_CHAR_RE = new RegExp(
   `[${String.fromCharCode(0)}-${String.fromCharCode(8)}${String.fromCharCode(11)}${String.fromCharCode(12)}${String.fromCharCode(14)}-${String.fromCharCode(31)}]`,

@@ -4,7 +4,7 @@ import { summarizeDiagnostics } from "../diagnostic.js";
 import { parseWorkspace } from "../parser/workspace-parser.js";
 import type { Diagnostic, DiagnosticsSummary, ProjectRoot } from "../types.js";
 import { resolveWorkflowArtifacts, type WorkflowArtifactCandidate, type WorkflowArtifactKind } from "./artifacts.js";
-import { isVersionlessLegacyPipelineLine, parseWorkflowJsonl, type WorkflowJsonlEntry } from "./jsonl.js";
+import { isShorthandPipelineSchemaLine, isVersionlessLegacyPipelineLine, parseWorkflowJsonl, type WorkflowJsonlEntry } from "./jsonl.js";
 
 export interface WorkflowArtifactRef {
   relativePath: string;
@@ -68,7 +68,7 @@ interface PmState {
 export type WorkflowProjectionKind = "pipeline_compact";
 
 /** @req REL-NODE-006 AC-2 */
-export type WorkflowProjectionOutcomeCode = "unsupported_schema_version" | "invalid_artifact" | "deleted_record_filtered" | "no_actionable_drift" | "legacy_schema_version_absent";
+export type WorkflowProjectionOutcomeCode = "unsupported_schema_version" | "invalid_artifact" | "deleted_record_filtered" | "no_actionable_drift" | "legacy_schema_version_absent" | "schema_version_shorthand";
 
 export interface WorkflowProjectionValue {
   projectionKind: WorkflowProjectionKind;
@@ -208,10 +208,14 @@ export async function workflowPipelineCompact(root: ProjectRoot, options: Workfl
   // @req FR-NODE-330 AC-4 — a line this tool wrote before it filled the version is read as 1.0.0: its
   // SRS-W055 is still reported, but it no longer blocks, and the journal is not rewritten.
   const legacyLines = new Set((withDeleted?.entries ?? []).filter((entry) => isVersionlessLegacyPipelineLine(entry.event)).map((entry) => entry.line));
+  // @req FR-NODE-330 AC-5 — `1` and `1.0` are read as 1.0.0 the same way; any other version still blocks.
+  const shorthandLines = new Set((withDeleted?.entries ?? []).filter((entry) => isShorthandPipelineSchemaLine(entry.event)).map((entry) => entry.line));
   const selectedPath = resolved.selected?.relativePath;
-  const judged = diagnostics.filter((item) => !(item.code === "SRS-W055" && item.filePath === selectedPath && typeof item.line === "number" && legacyLines.has(item.line)));
+  const readAsCurrent = (line: number) => legacyLines.has(line) || shorthandLines.has(line);
+  const judged = diagnostics.filter((item) => !(item.code === "SRS-W055" && item.filePath === selectedPath && typeof item.line === "number" && readAsCurrent(item.line)));
   const outcomeCodes = new Set<WorkflowProjectionOutcomeCode>(outcomeCodesFromDiagnostics(judged));
   if (legacyLines.size > 0) outcomeCodes.add("legacy_schema_version_absent");
+  if (shorthandLines.size > 0) outcomeCodes.add("schema_version_shorthand");
   if (deletedFiltered > 0) outcomeCodes.add("deleted_record_filtered");
   if (outcomeCodes.size === 0 && !stopped) outcomeCodes.add("no_actionable_drift");
   const latestEvent = parsed?.latestEntries.at(-1) ?? null;
@@ -235,6 +239,7 @@ export async function workflowPipelineCompact(root: ProjectRoot, options: Workfl
       active: parsed?.latestEntries.length ?? 0,
       deletedFiltered,
       ...(legacyLines.size > 0 ? { legacyLinesWithoutVersion: legacyLines.size } : {}),
+      ...(shorthandLines.size > 0 ? { linesWithShorthandVersion: shorthandLines.size } : {}),
       invalidLines: parsed?.invalidLines ?? []
     },
     diagnostics,

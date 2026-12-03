@@ -129,7 +129,7 @@ emit 의 정상 경로는 MCP `workflow_pipeline_emit` 이다. 도구 스키마�
 workflow_pipeline_emit { "runId": "<rid>", "event": { "skill": "kiwi-<name>", "run_id": "<rid>", "target": "<t>", "status": "TASK_DONE", "summary": "<one-liner>", "next_hint": "kiwi-<next>", "artifacts": {"spec_files":[],"sds_files":[],"analysis_dir":null}, "dry_run": false } }
 ```
 
-`ts` · `schema_version` 이 없으면 도구가 자기 시각과 `1.0.0` 으로 채우고, 준 값은 그대로 둔다. CLI 는 `speckiwi workflow pipeline-emit --run-id <rid> --event '<event JSON>'` 이다. MCP 와 CLI 를 모두 쓸 수 없을 때만 §5.1 을 쓴다.
+`ts` · `schema_version` 이 없으면 도구가 자기 시각과 `1.0.0` 으로 채우고, 준 `ts` 와 `1.0.0` 은 그대로 둔다. `schema_version` 은 `1.0.0` 만 받는다. `1.0` 같은 축약을 포함해 다른 값을 주면 아무것도 쓰지 않고 거부하므로, 확신이 없으면 이 필드를 빼고 보낸다. CLI 는 `speckiwi workflow pipeline-emit --run-id <rid> --event '<event JSON>'` 이다. MCP 와 CLI 를 모두 쓸 수 없을 때만 §5.1 을 쓴다.
 
 ### 5.1 Cross-platform append pattern (MCP·CLI 를 쓸 수 없을 때의 폴백)
 
