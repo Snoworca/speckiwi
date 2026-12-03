@@ -792,10 +792,14 @@ The other `orchestrate` and `workflow` subcommands are driven by the skills, not
 ```sh
 speckiwi repair rules-references diagnose   # requirements whose Related Docs name a rules document no longer shipped
 speckiwi repair rules-references apply      # rewrite those references; there is no --dry-run
+speckiwi repair references diagnose         # Trace Link rows left pointing at a discarded requirement (SRS-W081)
+speckiwi repair references apply --drop-traces-to <discarded id>   # remove those rows; repeatable
 speckiwi commands --json                    # every command, with its arguments and options
 ```
 
 `diagnose` changes nothing. It lists each requirement, file and line, and the replacement `apply` would write. `apply` has no `--dry-run`, so read `diagnose` and commit before running it. `apply` also adds a Change Notes row to each requirement it repairs. `upgrade` neither repairs nor reports references inside requirement bodies, so this pair is the only tool that finds them.
+
+`repair references` corrects references that went stale because something outside the requirement changed. It works at any Status, `verified` included, and leaves the Status as it is. `diagnose` changes nothing. `apply` has no `--dry-run`, changes only what you name, and adds one Change Notes row to each requirement it repairs. `--drop-traces-to` removes only the rows that `links check` reports as SRS-W081, so `supersedes` rows stay. To keep the relation, add a row to the successor with `add-trace` first.
 
 <a id="en-lifecycle"></a>
 
@@ -1803,10 +1807,14 @@ speckiwi orchestrate run status --json                      # 실행 잠금을 �
 ```sh
 speckiwi repair rules-references diagnose   # 더는 배포되지 않는 규칙 문서를 Related Docs에서 가리키는 요구사항
 speckiwi repair rules-references apply      # 그 참조를 고쳐 씀. --dry-run 없음
+speckiwi repair references diagnose         # 폐기된 요구사항을 가리키는 채로 남은 Trace Links 행 (SRS-W081)
+speckiwi repair references apply --drop-traces-to <폐기된 ID>   # 그 행을 지움. 여러 번 쓸 수 있음
 speckiwi commands --json                    # 모든 명령과 그 인수, 옵션
 ```
 
 `diagnose`는 아무것도 바꾸지 않습니다. 해당 요구사항, 파일과 줄, `apply`가 쓸 대체 값을 나열합니다. `apply`에는 `--dry-run`이 없으므로 `diagnose` 결과를 읽고 커밋한 뒤에 실행하십시오. `apply`는 고친 요구사항마다 Change Notes 행도 하나씩 추가합니다. `upgrade`는 요구사항 본문 안의 참조를 고치지도 보고하지도 않습니다. 그래서 그런 참조를 찾는 도구는 이 두 명령뿐입니다.
+
+`repair references`는 요구사항 밖의 변화 때문에 낡은 참조를 고칩니다. `verified`를 포함한 모든 Status에서 쓸 수 있고, Status는 바꾸지 않습니다. `diagnose`는 아무것도 바꾸지 않습니다. `apply`에는 `--dry-run`이 없습니다. `apply`는 지정한 것만 고치고, 고친 요구사항마다 Change Notes 행을 하나씩 추가합니다. `--drop-traces-to`는 `links check`가 SRS-W081로 보고하는 행만 지우므로 `supersedes` 행은 남습니다. 관계를 유지하려면 먼저 `add-trace`로 후속 요구사항을 가리키는 행을 추가하십시오.
 
 <a id="ko-lifecycle"></a>
 

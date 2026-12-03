@@ -876,7 +876,7 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
     sourceRule: "FR-PARSE-049",
     since: "v5.3.2",
     remediation:
-      "Point the row at the requirement that supersedes the target, which the message names, or remove the row with edit_requirement_table_rows. A row whose relation is supersedes or superseded_by records the supersede and is not reported, nor is a checked_compatible row."
+      "Point the row at the requirement that supersedes the target, which the message names, or remove the row with `speckiwi repair references apply --drop-traces-to <discarded id>`, which also works on a `verified` requirement. A row whose relation is supersedes or superseded_by records the supersede and is not reported, nor is a checked_compatible row."
   },
   {
     code: "SRS-W082",

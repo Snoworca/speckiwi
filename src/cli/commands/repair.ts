@@ -16,6 +16,7 @@ import {
   type RequirementReferenceEdit,
   type RequirementOccurrenceIdentity
 } from "../../core/mutation/repair-requirement-id.js";
+import { diagnoseReferences, repairReferences } from "../../core/mutation/repair-references.js";
 import { repairRulesReferences } from "../../core/mutation/repair-rules-references.js";
 import type { CliContext } from "../command.js";
 import { writeHuman, writeJson } from "../formatters.js";
@@ -102,6 +103,27 @@ export function registerRepairCommands(command: Command, context: CliContext): v
         if (!result.ok) command.setOptionValue("exitCode", 5);
       });
   }
+
+  // @req IR-CLI-124 — references made stale outside the requirement that holds them.
+  const references = repair.command("references");
+  references.command("diagnose").option("--json").action(async (options) => {
+    const result = await diagnoseReferences(await resolveProjectRoot(process.cwd(), command.opts().root));
+    output(context, { json: options.json || command.opts().json }, result);
+    if (!result.ok) command.setOptionValue("exitCode", 5);
+  });
+  references
+    .command("apply")
+    .option("--drop-traces-to <id>", "remove the Trace Link rows to this discarded requirement that SRS-W081 reports; repeatable", (id: string, previous: string[]) => [...previous, id], [])
+    .option("--ignore-lock", SAFETY_BYPASS_OPTION_HELP.mutationLock)
+    .option("--json")
+    .action(async (options) => {
+      const result = await repairReferences(await resolveProjectRoot(process.cwd(), command.opts().root), {
+        dropTracesTo: options.dropTracesTo,
+        ...(options.ignoreLock ? { ignoreLock: true } : {})
+      });
+      output(context, { json: options.json || command.opts().json }, result);
+      if (!result.ok) command.setOptionValue("exitCode", 5);
+    });
 
   collisions.command("diagnose").option("--json").action(async (options) => {
     const result = await diagnoseRequirementIdCollisions(await resolveProjectRoot(process.cwd(), command.opts().root));

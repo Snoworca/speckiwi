@@ -15,6 +15,7 @@ import { claimStep } from "../../src/core/mutation/claim-step.js";
 import { editRequirementTableRows } from "../../src/core/mutation/edit-requirement.js";
 import { renderRequirementBlock } from "../../src/core/mutation/render-requirement.js";
 import { normalizeSeedRows } from "../../src/core/mutation/seed-rows.js";
+import { repairReferences } from "../../src/core/mutation/repair-references.js";
 import { repairRulesReferences } from "../../src/core/mutation/repair-rules-references.js";
 import { retarget } from "../../src/core/mutation/retarget.js";
 import { expireAcceptanceCriterion } from "../../src/core/mutation/expire-ac.js";
@@ -351,7 +352,7 @@ type Destination = FileDestination | CallerDestination;
 const FILE_DESTINATIONS: readonly Destination[] = ["srs-file", "step-state-file"];
 
 /** The seeds a row may name. The code behind each name belongs to the framework, never to a row. */
-type SeedName = "none" | "dangling-rules" | "empty-state" | "seeded-state" | "evidence-row";
+type SeedName = "none" | "dangling-rules" | "discarded-trace" | "empty-state" | "seeded-state" | "evidence-row";
 
 interface StampSite {
   /** Repository-relative path of the module that produces the stamp. */
@@ -409,6 +410,18 @@ async function seedDanglingRulesReference(rootPath: string): Promise<void> {
   );
 }
 
+/** A workspace whose requirement still points at a discarded one. */
+async function seedDiscardedTrace(rootPath: string): Promise<void> {
+  const specPath = path.join(rootPath, ARCH_FILE);
+  const spec = await readFile(specPath, "utf8");
+  const start = spec.indexOf("### FR-ARCH-001 ");
+  const end = spec.indexOf("\n## ", start);
+  const block = spec.slice(start, end);
+  const pointing = block.replace(/(\| Type \| Reference \| Relation \| Notes \|\r?\n[^\n]*\n)/, "$1| Requirement | FR-ARCH-002 | extends | - |\n");
+  const discarded = block.replaceAll("FR-ARCH-001", "FR-ARCH-002").replace(/\| Status \| \w+ \|/, "| Status | discarded |");
+  await writeFile(specPath, `${spec.slice(0, start)}${pointing}\n${discarded}${spec.slice(end)}`, "utf8");
+}
+
 /** The seeded step row carries 2026-06 dates so the Updated cell a site writes cannot be confused
  *  with the Created cell it leaves alone. */
 const SEEDED_STEP_ROW = "| probe-step | active | - | ARCH | FR-ARCH-001 | 2026-06-01 | 2026-06-02 |";
@@ -420,6 +433,7 @@ const SEEDED_STEP_ROW = "| probe-step | active | - | ARCH | FR-ARCH-001 | 2026-0
 const SEEDS: Readonly<Record<SeedName, (rootPath: string) => Promise<void>>> = {
   none: async () => {},
   "dangling-rules": seedDanglingRulesReference,
+  "discarded-trace": seedDiscardedTrace,
   "empty-state": async (rootPath) => writeStateMd(rootPath, []),
   "seeded-state": async (rootPath) => writeStateMd(rootPath, [SEEDED_STEP_ROW]),
   "evidence-row": async (rootPath) => {
@@ -512,6 +526,15 @@ const FILE_SITE_DECLARATIONS: readonly StampSite[] = [
     fn: repairRulesReferences as (...args: never[]) => unknown,
     seed: "dangling-rules",
     args: [ROOT_SLOT, { apply: true }]
+  },
+  {
+    file: "src/core/mutation/repair-references.ts",
+    destination: "srs-file",
+    // The Change Notes row a reference repair appends.
+    pattern: String.raw`\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*Trace Link removed[^|]*\|`,
+    fn: repairReferences as (...args: never[]) => unknown,
+    seed: "discarded-trace",
+    args: [ROOT_SLOT, { dropTracesTo: ["FR-ARCH-002"] }]
   },
   {
     file: "src/core/mutation/claim-step.ts",
@@ -618,6 +641,7 @@ const PRODUCTION_EXPORTS: Readonly<Record<string, unknown>> = {
   "src/core/mutation/retarget.ts": retarget,
   "src/core/mutation/expire-ac.ts": expireAcceptanceCriterion,
   "src/core/mutation/non-test-ac.ts": markAcceptanceCriterionNonTest,
+  "src/core/mutation/repair-references.ts": repairReferences,
   "src/core/mutation/repair-rules-references.ts": repairRulesReferences,
   "src/core/mutation/claim-step.ts": claimStep,
   "src/core/mutation/update-step-state.ts": updateStepState,
@@ -675,7 +699,7 @@ function classifyReturn(value: unknown): { kind: CallerDestination; text: string
   throw new Error(`unclassifiable return value: ${Object.prototype.toString.call(value)}`);
 }
 
-/** Files whose probe actually ran a checked production call. `AC-5` asserts this covers all fifteen. */
+/** Files whose probe actually ran a checked production call. `AC-5` asserts this covers all sixteen. */
 const observedSites = new Set<string>();
 
 /**
@@ -850,7 +874,7 @@ function expectCallSucceeded(file: string, returned: unknown): void {
 /**
  * Runs ONE site at ONE instant and returns the stamp it produced.
  *
- * The same path serves all fifteen. The row contributes a production reference, static data, a seed
+ * The same path serves all sixteen. The row contributes a production reference, static data, a seed
  * name, a destination and a pattern; the workspace, the arguments' final values, the call, the success
  * check and the reading all belong to the framework.
  */
@@ -998,7 +1022,7 @@ describe("FR-NODE-205 — every stamp site is EXECUTED, not merely scanned", () 
       // catches by walking `Reflect.ownKeys`.
       expect(() => structuredClone(inert)).not.toThrow();
     }
-    expect(ALL_SITES).toHaveLength(15);
+    expect(ALL_SITES).toHaveLength(16);
     // Judged when the snapshots were taken, against the DECLARATIONS — the only place reading them.
     expect(rowDefects, "a declared row is not inert data").toEqual([]);
   });
@@ -1026,13 +1050,13 @@ describe("FR-NODE-205 — every stamp site is EXECUTED, not merely scanned", () 
       const dated = stringsIn(ARGS_SNAPSHOT.get(site.file)).filter((text) => /\d{4}-\d{2}-\d{2}/.test(text));
       expect(dated, `${site.file} declares a date-shaped argument`).toEqual([]);
     }
-    expect(ARGS_SNAPSHOT.size).toBe(15);
+    expect(ARGS_SNAPSHOT.size).toBe(16);
   });
 
-  it("AC-5: the fifteen sites are all of them, and no file appears twice", () => {
-    expect(ALL_SITE_FILES).toHaveLength(15);
-    expect(new Set(ALL_SITE_FILES).size).toBe(15);
-    expect(FILE_SITES).toHaveLength(10);
+  it("AC-5: the sixteen sites are all of them, and no file appears twice", () => {
+    expect(ALL_SITE_FILES).toHaveLength(16);
+    expect(new Set(ALL_SITE_FILES).size).toBe(16);
+    expect(FILE_SITES).toHaveLength(11);
     expect(CALLER_SITES).toHaveLength(5);
   });
 
@@ -1068,11 +1092,11 @@ describe("FR-NODE-205 — every stamp site is EXECUTED, not merely scanned", () 
 });
 
 describe("FR-NODE-205 — the probes actually ran", () => {
-  it("AC-5: all fifteen probes executed — declaring the table is not measuring it", () => {
-    // Emptying the `it.each` argument leaves the table at fifteen rows and the census untouched, so
+  it("AC-5: all sixteen probes executed — declaring the table is not measuring it", () => {
+    // Emptying the `it.each` argument leaves the table at sixteen rows and the census untouched, so
     // nothing else in this file notices that no probe ever ran. This counts the runs.
     expect([...observedSites].sort()).toEqual([...ALL_SITE_FILES].sort());
-    expect(observedSites.size).toBe(15);
+    expect(observedSites.size).toBe(16);
   });
 });
 
