@@ -165,13 +165,14 @@ describe("FR-FLOW-234 AC-6 — how the setting is changed", () => {
   });
 });
 
-describe("FR-FLOW-234 AC-4 — the root instruction block 1.15", () => {
+describe("FR-FLOW-234 AC-4 — the root instruction block, 1.15 or later", () => {
   const OFF_LINE =
     "When `get_work_mode` reports `codeComments: off`, write no explanatory comment in code you write or change: keep the trace tags with the AC numbers the code implements (`@req <REQ-ID> AC-<n>`, or `@step <task-name>: AC-<n>` for step work; the tag alone on its line), the `<REQ-ID> AC-<n>` citations on test lines and the directive comments a language or tool needs, and leave existing comments in place. Trace tags carry those AC numbers whatever the setting. Change the setting only when the user asks, with MCP `set_code_comments` (CLI `speckiwi comments on|off` when MCP is unavailable).";
 
   // @req FR-FLOW-234 AC-4
-  it("is block 1.15 and carries the off rule with the tool the setting is changed with", () => {
-    expect(AGENT_INSTRUCTION_VERSION).toBe("1.15");
+  it("is block 1.15 or later and carries the off rule with the tool the setting is changed with", () => {
+    const [major, minor] = AGENT_INSTRUCTION_VERSION.split(".").map(Number) as [number, number];
+    expect(major > 1 || (major === 1 && minor >= 15), AGENT_INSTRUCTION_VERSION).toBe(true);
     expect(renderAgentInstructionSnippet().split("\n")).toContain(OFF_LINE);
   });
 
@@ -190,7 +191,7 @@ describe("FR-FLOW-234 AC-4 — the root instruction block 1.15", () => {
     const cliOnly = renderAgentInstructionSnippet().split("\n").find((line) => line.includes("may use the CLI:")) ?? "";
     expect(cliOnly).toContain("`speckiwi rename-target`");
     expect(cliOnly).not.toContain("speckiwi comments");
-    expect(cliOnly).toContain("the CLI forms this block gives for work-mode, code-comment, step and repair commands are for when MCP is unavailable");
+    expect(cliOnly).toContain("the CLI forms this block gives for work-mode, code-comment, step and ID-collision repair commands are for when MCP is unavailable");
   });
 
   // @req FR-FLOW-234 AC-4

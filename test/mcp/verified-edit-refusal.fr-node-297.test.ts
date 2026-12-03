@@ -80,6 +80,8 @@ function expectSteps(message: string): void {
   ].map((needle) => message.indexOf(needle));
   expect(order.every((at) => at >= 0), message).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
+  expect(message).toContain(`speckiwi update-status ${ID} verified --dry-run`);
+  expect(message).toContain("speckiwi repair references diagnose");
 }
 
 async function cli(root: string, args: readonly string[]): Promise<{ code: number; body: { ok: boolean; error?: { code: string; message: string } } }> {
@@ -144,6 +146,20 @@ describe("FR-NODE-297 AC-2 — an edit that adds an unchecked criterion follows 
     expect(covered, JSON.stringify(covered)).toMatchObject({ ok: true });
     const promoted = await server.callTool("update_status", { id: ID, status: "verified", reason: "criterion added and met" });
     expect(promoted, JSON.stringify(promoted)).toMatchObject({ ok: true });
+  });
+});
+
+describe("FR-NODE-297 AC-1 — the preview the refusal names answers for a verified requirement", () => {
+  it("succeeds while the evidence resolves, refuses once it does not, and writes nothing", async () => {
+    const root = await verifiedWorkspace();
+    const preview = () => cli(root, ["update-status", ID, "verified", "--dry-run"]);
+    expect((await preview()).body.ok).toBe(true);
+    await rawGit(root, "mv", "docs/spec/90.appendix.md", "docs/spec/91.appendix.md");
+    const before = readFileSync(path.join(root, SPEC));
+    const refused = await preview();
+    expect(refused.body.ok).toBe(false);
+    expect(refused.body.error?.message).toContain("docs/spec/90.appendix.md");
+    expect(readFileSync(path.join(root, SPEC)).equals(before)).toBe(true);
   });
 });
 

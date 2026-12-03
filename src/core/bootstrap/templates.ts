@@ -41,7 +41,8 @@ export interface AgentInstructionOptions {
 // @req FR-NODE-327 — v1.14 says the MCP binding does not follow a session into a worktree and names the
 // worktree CLI as the write path when no session can start there.
 // @req FR-FLOW-234 — v1.15 names set_code_comments, so the code-comment setting is no longer CLI-only.
-export const AGENT_INSTRUCTION_VERSION = "1.15";
+// @req IR-MCP-012 AC-2 — v1.16 lists `speckiwi repair references` among the CLI-only SRS mutations.
+export const AGENT_INSTRUCTION_VERSION = "1.16";
 /**
  * The one exception to "the CLI is for diagnostics only", as every skill sentence that states that rule
  * follows it. @req FR-NODE-327 AC-5
@@ -603,7 +604,7 @@ export function renderAgentInstructionSnippet(options: AgentInstructionOptions =
     // @req FR-FLOW-179 AC-6 — this block is installed into a consumer's own instructions, so a
     // blanket "if MCP is unavailable, use the CLI" shipped every consumer the opposite of what the
     // bundled skills say three lines into their own banner. Reads stay; mutations do not.
-    "When SpecKiwi MCP tools are available, agents MUST use them for requirement lookup and safe SRS updates. Normal target-scoped SRS mutations go through MCP only: the `speckiwi` CLI diagnoses installation, version and configuration (see the tool check above) and is not a normal replacement for an MCP mutation. Three target-scoped SRS mutations may use the CLI: registering an unregistered target, which the target workflow below names, and renaming a target (`speckiwi rename-target`) or setting a target's status (`speckiwi set-target-status`), which have no MCP tool; a worktree where no agent session can start is written with the CLI run from that worktree (Per-call workspace root item 4); the CLI forms this block gives for work-mode, code-comment, step and repair commands are for when MCP is unavailable. CLI reads remain available for lookup while MCP is being repaired.",
+    "When SpecKiwi MCP tools are available, agents MUST use them for requirement lookup and safe SRS updates. Normal target-scoped SRS mutations go through MCP only: the `speckiwi` CLI diagnoses installation, version and configuration (see the tool check above) and is not a normal replacement for an MCP mutation. Four target-scoped SRS mutations may use the CLI: registering an unregistered target, which the target workflow below names, and renaming a target (`speckiwi rename-target`), setting a target's status (`speckiwi set-target-status`) or repairing references that a moved file or a discarded requirement left stale (`speckiwi repair references`), which have no MCP tool; a worktree where no agent session can start is written with the CLI run from that worktree (Per-call workspace root item 4); the CLI forms this block gives for work-mode, code-comment, step and ID-collision repair commands are for when MCP is unavailable. CLI reads remain available for lookup while MCP is being repaired.",
     "",
     // @req REL-MCP-005 AC-8 — the argument is useless to an agent that is never told which families
     // take it, and dangerous to one that assumes the answer came from the root it meant.
