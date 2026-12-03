@@ -717,6 +717,7 @@ speckiwi add-completed-work --date 2026-07-13 --target v0.1.0 --scope APP --summ
 - A local reference in `add-trace` or `add-evidence` is a path relative to the project root, optionally followed by a line designation (`:N`, `:N-M`, a comma list `:N,M,...` such as `:7,79,231` or `:3,5-7`, or `:N:M`) and then `#` and an anchor such as a test title. The tools check that the path exists and never check the lines: `links check` reports a missing trace path, and a missing evidence path draws `SRS-W082` when written and is refused when the requirement moves to `verified`.
 - `set-active-target` without `--create` only switches to a target that is already registered. Its `--description` applies only when it creates the target; for a registered target it is refused, and `set-target-description` (MCP `set_target_description`) changes the description.
 - `append-ac` (MCP `append_acceptance_criterion`) appends one unchecked criterion, numbered one above the highest number the requirement ever used, expired ones included. MCP `edit_acceptance_criterion` rewrites the text of one criterion. Both refuse a `verified` requirement, like `replace_acceptance_criteria`.
+- The tools that write criteria (`add-requirement --ac`, `replace-acceptance-criteria`, `append-ac`, `edit-ac`) put the `AC-<n>:` head on the line themselves, so send the text without it. A text that starts with the head of the number it gets has that head removed, with an `SRS-W085` note; a head with another number is refused. `validate` warns `SRS-W084` about a line that already repeats its head, so `validate --fail-on-warning` fails; reword that line with `edit-ac` (MCP `edit_acceptance_criterion`).
 - `set-target-status` refuses any status other than `active` for the Active Target. Move the Active Target first, as above.
 - Most mutation commands accept `--json`, `--dry-run` and `--ignore-lock`. A failed mutation exits with `5`.
 - Discarding a protected requirement is refused unless `update-status` also gets `--confirm-discard-verified`. Protected means Status `verified`, Stability `stable` or `frozen`, or `implemented` with verification evidence.
@@ -991,6 +992,8 @@ npm run value-sites:diff
 ```
 
 `release:check` reads the **Active Target**, not the version in `package.json`. A target that still holds planned requirements is not release-ready, and the command says so.
+
+`npm pack` and `npm publish` empty `dist` before they build. `npm publish` from the checkout stops before the build unless HEAD carries the tag named by the `package.json` version and no tracked file has an uncommitted change. `npm pack` is not checked, and `npm publish <tarball>` runs no package scripts, so a tarball packed from the tag can still be published.
 
 `.agents/skills/**` is a generated copy of `skills/codex/**`. Never edit it by hand:
 
@@ -1725,6 +1728,7 @@ speckiwi add-completed-work --date 2026-07-13 --target v0.1.0 --scope APP --summ
 - `add-trace`·`add-evidence`의 로컬 참조는 프로젝트 루트 기준 경로입니다. 경로 뒤에 줄 표기(`:N`, `:N-M`, `:7,79,231`·`:3,5-7` 같은 쉼표 목록 `:N,M,...`, `:N:M`)를 붙이고, 그 뒤에 `#`과 시험 제목 같은 앵커를 붙일 수 있습니다. 도구는 경로가 있는지만 확인하고 줄은 확인하지 않습니다. 없는 추적 링크 경로는 `links check`가 보고하고, 없는 증거 경로는 쓸 때 `SRS-W082` 경고를 받고 요구사항을 `verified`로 올릴 때 거부됩니다.
 - `set-active-target`은 `--create`가 없으면 이미 등록된 대상으로만 전환합니다. `--description`은 대상을 새로 만들 때만 적용되고, 이미 등록된 대상에 주면 거부됩니다. 설명을 바꾸려면 `set-target-description`(MCP `set_target_description`)을 쓰십시오.
 - `append-ac`(MCP `append_acceptance_criterion`)는 체크되지 않은 수용 기준 하나를 덧붙이며, 번호는 그 요구사항이 지금까지 쓴 가장 큰 번호(만료된 것 포함)보다 하나 큽니다. MCP `edit_acceptance_criterion`은 수용 기준 하나의 텍스트를 다시 씁니다. 둘 다 `replace_acceptance_criteria`처럼 `verified` 요구사항은 거부합니다.
+- 수용 기준을 쓰는 도구(`add-requirement --ac`, `replace-acceptance-criteria`, `append-ac`, `edit-ac`)는 줄 앞의 `AC-<n>:` 머리를 직접 붙이므로, 텍스트는 머리 없이 보냅니다. 보낸 텍스트가 그 수용 기준이 받을 번호의 머리로 시작하면 도구가 그 머리를 떼고 `SRS-W085` 알림을 냅니다. 다른 번호의 머리로 시작하면 거부합니다. 이미 머리가 겹친 줄에는 `validate`가 `SRS-W084` 경고를 내므로, `--fail-on-warning`을 주면 `validate`가 실패합니다. 그런 줄은 `edit-ac`(MCP `edit_acceptance_criterion`)로 고쳐 쓰십시오.
 - `set-target-status`는 Active Target에 `active`가 아닌 상태를 주면 거부합니다. 위의 예처럼 먼저 Active Target을 옮기십시오.
 - 대부분의 변경 명령은 `--json`, `--dry-run`, `--ignore-lock`을 받습니다. 변경이 실패하면 종료 코드 `5`로 끝납니다.
 - 보호된 요구사항을 폐기하려 하면, `update-status`에 `--confirm-discard-verified`를 함께 주지 않는 한 거부됩니다. 보호된 요구사항이란 Status가 `verified`이거나, Stability가 `stable` 또는 `frozen`이거나, 검증 증거가 있는 `implemented` 요구사항입니다.
@@ -1999,6 +2003,8 @@ npm run value-sites:diff
 ```
 
 `release:check`는 `package.json`의 버전이 아니라 **Active Target**을 읽습니다. 아직 `planned` 요구사항이 남은 대상은 릴리스할 준비가 되지 않은 것이며, 명령이 그렇게 알려 줍니다.
+
+`npm pack`과 `npm publish`는 빌드하기 전에 `dist`를 비웁니다. 체크아웃에서 실행한 `npm publish`는 HEAD에 `package.json`의 `version`과 같은 이름의 태그가 없거나 추적 파일에 커밋하지 않은 변경이 있으면 빌드 전에 멈춥니다. `npm pack`에는 이 검사가 없고 `npm publish <tarball>`은 패키지 스크립트를 실행하지 않으므로, 태그에서 만든 tarball은 `npm publish <tarball>`로 올릴 수 있습니다.
 
 `.agents/skills/**`는 `skills/codex/**`에서 생성한 사본입니다. 직접 고치지 마십시오.
 
