@@ -150,6 +150,7 @@ speckiwi `apply-patch.ts` 또는 `stability-transition.js` 가 mutation 을 거�
 | "비용 경고 자동 skip" (부모 전달) | `--auto-cost-warning` | off — 명시 입력만 kiwi-coder 로 pass-through (§3.2) |
 | "통합 테스트 자동 동의" (부모 전달) | `--auto-integration` | off — 명시 입력만 kiwi-coder 로 pass-through (§3.2) |
 | "무인 완주" (부모 전달) | `--drive` | off — 명시 입력만 kiwi-coder 로 pass-through (§3.2, FR-FLOW-119) |
+| "현재 동작 고정" (부모 전달) | `--test-kind characterization` | off — 명시 입력만 kiwi-coder 로 pass-through. 없으면 실패하는 시험 먼저 (kiwi-coder §4.5) |
 | "doculight 끄고" | `--no-doculight` | doculight 자동 표시 |
 | "레인 세션", "세션 분리" (오케스트레이터 전달) | `--session-suffix <lane>` (세션 디렉터리 재배치, §1.5) | off (평면 배치) |
 | "T-final 승급 생략" (오케스트레이터 전달) | `--no-final` (T-final 요구 승급 skip, §1.5) | off |
@@ -172,6 +173,7 @@ $kiwi-pm [--req-filter <REQ-ID,...>]      # 기본 입력 — 없으면 열린 �
          [--auto-integration]             # 명시 입력 시에만 kiwi-coder 로 pass-through (§3.2)
          [--drive]                        # 명시 입력 시에만 kiwi-coder 로 pass-through (§3.2, FR-FLOW-119)
          [--regression-baseline <path>]   # 부모가 pin 한 회귀 기준선을 kiwi-coder 로 pass-through
+         [--test-kind characterization]   # kiwi-coder 로 pass-through — 지금 동작을 고정하는 시험 (kiwi-coder §4.5)
          [--resume]                       # .kiwi/sessions/{run_id}/pm-state.json 이어가기
          [--force]                        # stale lock 강제 해제 (주의 경고 후 진행)
          [--skip-lifecycle-gate]          # §4 게이트 우회 (사용자 책임, --auto 와 함께 사용 불가)
@@ -433,7 +435,7 @@ FUNCTION HALT_ON_MISSING_IDS(ids):               # §1.1 · §7.1 — 처음 실
 - CODE_PATH={args.code_path}
 - AUTO={true if args.auto else false}
 - LOOP_FLAGS={forward --mini / --loops N round-cap to the kiwi-coder child}
-- PASS_THROUGH_FLAGS={부모에게서 명시 입력으로 받은 --auto-cost-warning / --auto-integration / --regression-baseline / --drive / --defer-srs-mutation 을 그대로 재현}
+- PASS_THROUGH_FLAGS={부모에게서 명시 입력으로 받은 --auto-cost-warning / --auto-integration / --regression-baseline / --drive / --test-kind / --defer-srs-mutation 을 그대로 재현}
 - LIFECYCLE_BLOCKED_REQS={state.lifecycle_gate_state.blocked_req_ids}
 - SPAWN_CONTEXT=pm-child   # 이 자식 호출이 PM 자식임을 식별 — args 에도 싣는다. coder 는 이 값으로 §8.4 자동 시작 게이트를 건너뛰고 §3.3 에서 부모의 lifecycle override 를 승계한다
 - 이전 NEEDS_USER 답변 (재spawn 시):
@@ -455,6 +457,8 @@ Use $kiwi-coder with --req-filter {state.req_ids 를 쉼표로 이음}{(' --sds 
 **pass-through 전파**: `--max` 와 `--mini` / `--loops N` (loop-option.md §6), 그리고 부모(`$kiwi-pipeline` / `$kiwi-wave-master`)에게서 **명시 입력으로 받은** `--auto-cost-warning` / `--auto-integration` / `--drive` 는 자식 args 에 그대로 전달한다 — `kiwi-pipeline → kiwi-pm → kiwi-coder` 사슬과 `kiwi-wave-master`/`kiwi-orchestrator` → 워커(`_shared/kiwi/parallel-waves.md` PW-6) → `kiwi-pm` → `kiwi-coder` 사슬에서 중간 홉이 옵션을 떨어뜨리면 kiwi-coder 의 비용 경고 · 통합 테스트 동의 게이트가 무인 실행을 멈춘다. 위 §0.16 원칙은 그대로다 — 본 스킬은 그 3종을 `--auto` 만으로 **스스로 만들어내지 않으며**, 명시 입력을 중계할 뿐이다.
 
 부모가 pin 한 `--regression-baseline <path>` 도 같은 방식으로 자식 args 에 그대로 전달한다 — 중간 홉이 이 값을 떨어뜨리면 kiwi-coder 가 자기 시점 기준선을 다시 캡처해, 앞 실행이 만든 실패가 "원래 있던 실패"로 분류된다.
+
+`--test-kind characterization` 도 같은 방식으로 자식 args 에 그대로 전달한다 — 중간 홉이 이 값을 떨어뜨리면 kiwi-coder 가 실패하는 시험 먼저로 돌아, 지금 동작을 고정하는 시험이 red 확인에서 막힌다(kiwi-coder §4.5).
 
 **2단계: 이 요구 집합을 구현** (`--sds` 면 이 SDS 하나)
 `--sds` 면 SDS 의 Files 밖 파일을 고치지 않고, SDS 자체도 고치지 않는다 — 설계가 틀렸으면 NEEDS_USER 로 올린다. SDS 없이 구현하면 바꾼 경로를 모두 보고한다.

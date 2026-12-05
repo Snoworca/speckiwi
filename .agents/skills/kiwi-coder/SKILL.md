@@ -70,6 +70,7 @@ For covered workflow artifact flows, use official SpecKiwi workflow tools before
 |---|---|
 | `--sds` 실행: SDS 의 SDS-AC 에 Test Plan 행이 없음 (`speckiwi sds check` 가 이미 SDS-E064 로 거부) | 차단 + 사용자 보고 ("`$kiwi-sds` 로 Test Plan 을 채우십시오") |
 | 시니어 코더가 테스트 작성 단계 skip 시도 | 차단 + Phase 1 재진입 강제 |
+| characterization 실행(§4.5): 기록한 뮤테이션 확인 없이 Phase 2 로 가려 함 | 차단 + 뮤테이션 확인 재실행 (`tdd-bypass-attempt`) |
 | Phase 1 검증(검증 서브에이전트 + 스크립트 판정 2종)에서 kept finding 이 1개라도 남음 | Phase 2 (구현) 진입 차단, Phase 1.3 개선 루프 |
 | green 확인 실패 (구현 후에도 test 가 fail) | Phase 2.g 개선 루프 편입 (라운드 1 소모) |
 
@@ -123,7 +124,7 @@ For covered workflow artifact flows, use official SpecKiwi workflow tools before
 | `external-module-impact` | SDS Files 또는 실제 변경이 cwd 외부 path 진입 (§0.9 / §0.G2) | §0.G2 |
 | `zero-tolerance-sds-code-mismatch` | SDS Interfaces 의 Files · 심볼 선언 · `← caller` 연결 ↔ 실제 코드 불일치 (§0.7) — SDS 가 있는 run 에서만 발동한다 | §0.7 / §5.1.(d′) |
 | `mock-detection` | Mock regex 자동 탐지 (§0.6) | §0.6 / §5.1.(b) |
-| `tdd-bypass-attempt` | TDD 우회 시도 (§0.G1 — 시니어가 테스트 작성 단계 skip 시도 / SDS-AC 에 Test Plan 행 부재 — 이 SDS-AC 경우는 SDS 가 있는 run 에서만 발동한다) | §0.G1 |
+| `tdd-bypass-attempt` | TDD 우회 시도 (§0.G1 — 시니어가 테스트 작성 단계 skip 시도 / SDS-AC 에 Test Plan 행 부재 — 이 SDS-AC 경우는 SDS 가 있는 run 에서만 발동한다 / characterization 시험의 뮤테이션 확인 생략(§4.5)) | §0.G1 |
 | `improvement-loop-divergence-4opt` | §0.G4 4옵션 게이트 발동 (시니어/TDD 검증자/까칠 누적 + 회귀 2회 연속 fail) | §0.G4 / §7.3 |
 | `mcp-mutation-backward-status` | `update_status` backward 전이 시도 (§0.G5 Rule 1) | §0.G5 |
 | `mcp-mutation-batch-large` | MCP mutation ≥10건 batch (§0.8) | §0.8 |
@@ -164,6 +165,7 @@ For covered workflow artifact flows, use official SpecKiwi workflow tools before
 | "리뷰어 off" | `--reviewer-off` | off (까칠 리뷰어 유지) |
 | "회귀 skip" | `--skip-regression` | off (회귀 의무) |
 | "기준선 받아서", "부모 기준선" | `--regression-baseline <path>` | off (자기 시점 캡처) |
+| "현재 동작 고정", "characterization", "리팩토링 고정 시험" | `--test-kind characterization` (§4.5) | `red-first` (실패하는 시험 먼저) |
 | "자동 진행" | `--yes-all` | off |
 | "통합 테스트 skip" | `--skip-integration` | off |
 | "통합 테스트 자동 동의" | `--auto-integration` | off (사용자 동의 게이트 유지) |
@@ -234,7 +236,7 @@ Phase 1 : TDD 작성·검증
   1.1 : 시니어 코더가 요구 AC(--sds 면 SDS Test Plan 도)로 테스트 파일 작성
   1.2 : TDD 검증 (기본 서브에이전트 1, --max 2 병렬, 2축, §4.2) + 스크립트 판정 2종
   1.3 : 개선 루프 (kept finding 이 남으면 1.1 재진입)
-  1.4 : red 확인 (테스트 실행 → 의도된 fail)
+  1.4 : red 확인 (테스트 실행 → 의도된 fail, §4.5 면 기록한 뮤테이션의 fail)
   1.5 : red_evidence 기록 (state.json)
 Phase 2 : 구현 (snoworca-coder 차용)
   2.a : SDS 재검사 (--sds 만 — sha256 대조, 실행 중 SDS 가 바뀌지 않았는가)
@@ -326,7 +328,7 @@ Phase 4 : (선택) 통합 테스트 + 최종 보고서
 
 **4.1.1 실행 시작**: worklog append `run_start`.
 
-**4.1.2 테스트 분모 확인**: 요구 집합의 모든 요구의 SRS AC 가 분모다 — AC 마다 그것을 인용하는 실패 테스트가 하나 이상 있어야 한다. `--sds` 면 SDS 의 SDS-AC 마다 Test Plan 행이 하나 이상 있어야 하며 (`speckiwi sds check` 가 SDS-E064 로 보장), 행이 없는 SDS-AC 가 남아 있으면 §0.G1 차단.
+**4.1.2 테스트 분모 확인**: 요구 집합의 모든 요구의 SRS AC 가 분모다 — AC 마다 그것을 인용하는 실패 테스트(§4.5 면 characterization 시험)가 하나 이상 있어야 한다. `--sds` 면 SDS 의 SDS-AC 마다 Test Plan 행이 하나 이상 있어야 하며 (`speckiwi sds check` 가 SDS-E064 로 보장), 행이 없는 SDS-AC 가 남아 있으면 §0.G1 차단.
 
 **4.1.3 시니어 코더 (high-reasoning×1) 테스트 작성**:
 
@@ -362,7 +364,7 @@ Phase 4 : (선택) 통합 테스트 + 최종 보고서
 | 판정 | 실행 주체 | 규칙 | 결과 |
 |---|---|---|---|
 | req-mapping | SDS 없으면 `speckiwi coverage --tests --ids <요구 집합>`, `--sds` 면 `speckiwi sds check` 와 `speckiwi coverage --tests --ids <@req 집합> --sds <SDS_PATH>` 를 그대로 재사용 | SDS 없으면 집합의 모든 AC 가 테스트 줄에 인용되는가. `--sds` 면 `@req` 와 `(<REQ-ID> AC-m)` 이 SRS 에 실재하고 SDS-AC 마다 Test Plan 행이 있는가 (sds check), Test Plan 이 지명한 테스트 파일이 실재하고 그 SDS-AC 를 인용하는가 (coverage --tests) — 두 도구가 이미 내리는 판정이며 **재구현하지 않는다**. 요구 AC 별 인용 공백은 테스트 충분성 확인(`../_shared/kiwi/test-sufficiency.md`)의 몫이며 이 축을 가르지 않는다 | 위반은 kept finding(도구 출력이 증거), Phase 2 진입 차단 |
-| red-verification | 테스트 러너 직접 실행 (Test Plan 파일에 대한 프로젝트 테스트 명령) | `exit_code` 와 `captured_failure` 를 `red_evidence_meta.expected_failures` 의 기대 실패 신호와 테스트마다 **동등비교** (신호를 적지 않은 테스트는 0 이 아닌 `exit_code` 와 그 테스트의 실패 보고, §4.1.3). 근사 일치는 실패로 본다 — 판단자보다 엄격하다 | red 미발생·신호 불일치는 kept finding(러너 출력이 증거), Phase 2 진입 차단 |
+| red-verification | 테스트 러너 직접 실행 (Test Plan 파일에 대한 프로젝트 테스트 명령) | `exit_code` 와 `captured_failure` 를 `red_evidence_meta.expected_failures` 의 기대 실패 신호와 테스트마다 **동등비교** (신호를 적지 않은 테스트는 0 이 아닌 `exit_code` 와 그 테스트의 실패 보고, §4.1.3). 근사 일치는 실패로 본다 — 판단자보다 엄격하다. `--test-kind characterization` 이면 §4.5 의 두 확인(시작 커밋에서 통과, 기록한 뮤테이션마다 red)으로 판정한다 | red 미발생·신호 불일치는 kept finding(러너 출력이 증거), Phase 2 진입 차단 |
 
 **두 도구는 이 자리에서 직접 실행하며, 입력도 이 자리에서 정한다** — SDS 없는 실행에서 `coverage --tests` 는 kiwi-pm 이 기록한 `req_ids`(부모가 넘긴 `REQ_IDS`, 단독이면 §1.1 의 집합)를 받는다. `--sds` 면 `sds check` 는 `SDS_PATH` 를, `coverage --tests` 는 `SDS_PATH` 와 SDS `@req` 집합을 받고, 입력은 둘 다 이 실행이 받은 SDS 에서 나온다. 상위 `$kiwi-sds` 가 이미 `sds check` 를 돌렸다고 가정하지 않는다. 본 스킬은 다른 곳에서 작성된 SDS 로도 진입할 수 있고, 선행 단계가 일어났음을 전제한 보증은 보증이 아니다.
 
@@ -386,19 +388,31 @@ Round 1 결과 분석
 
 ### 4.4 red 확정 + red_evidence 기록
 
-red 증거를 `state.json` 의 `red_evidence` 에 기록한다 (`command` / `exit_code` / `captured_failure` / `timestamp` 4필드):
+red 증거를 `state.json` 의 `red_evidence` 에 기록한다 (`command` / `exit_code` / `captured_failure` / `timestamp` / `kind` 5필드):
 ```json
 {
   "command": "npm test -- --testPathPattern=src/__tests__/x.test.ts",
   "exit_code": 1,
   "captured_failure": "FAIL src/__tests__/x.test.ts > FR-X-001 AC-1 rejects invalid input\n  Expected: throw 'InvalidInputError'\n  Received: nothing was thrown",
-  "timestamp": "2026-05-19T03:54:41Z"
+  "timestamp": "2026-05-19T03:54:41Z",
+  "kind": "failing-test"
 }
 ```
+
+`kind` 는 기본 실행이면 `"failing-test"` 이고, §4.5 면 `"mutation"` 이며 `red_evidence` 는 뮤테이션마다 한 항목인 배열이 되고 항목마다 `mutation` 을 더한다.
 
 부가 정보 (matched_signatures, 테스트 이름 목록, stderr 별도 분리 등) 는 `state.json` 의 `red_evidence_meta` 에 따로 둔다. SDS 파일에는 쓰지 않는다 — SDS 는 입력이다.
 
 worklog append `tdd_red_confirmed { sds_id, exit_code, test_names[] }`.
+
+### 4.5 characterization 시험 (`--test-kind characterization`)
+
+리팩토링처럼 동작을 바꾸지 않는 작업은 지금 동작을 고정하는 시험을 쓴다. 이 시험은 시작 커밋에서 처음부터 통과하므로, §4.1.3 의 실패 테스트와 §4.2 red-verification 의 red 를 아래 두 확인으로 바꾼다. 나머지 — AC 마다 그것을 검증하는 시험, 테스트 줄의 `<REQ-ID> AC-<n>` 인용, req-mapping, S1 · S2, §0.G1 의 `tdd-bypass-attempt` — 는 그대로다.
+
+1. **시작 커밋에서 통과** — 시험을 쓴 뒤 구현하기 전에 같은 테스트 명령이 exit 0 으로 끝난다.
+2. **기록한 뮤테이션으로 red** — 시니어는 시험마다 그 시험이 지키는 동작을 깨는 소스 변경 하나를 `state.json` 의 `red_evidence_meta.mutations` (테스트 이름 → `{file, from, to}`, `from` 은 그 파일에 정확히 한 번 있는 문자열) 에 적는다. red-verification 스크립트는 뮤테이션을 하나씩 적용해 테스트 명령을 돌리고 그 시험이 실패하는지 본다. 돌릴 때마다 파일을 원래 바이트로 되돌리고, 되돌린 파일의 바이트가 적용 전에 읽어 둔 바이트와 같은지 비교해 되돌림을 확인한다 — `git diff` 는 index 와 비교하므로 커밋하지 않은 변경이 있는 파일에서 틀린다.
+
+시작 커밋에서 통과하지 않거나, 뮤테이션을 적용해도 시험이 통과하거나, 되돌림이 확인되지 않으면 kept finding 이고 Phase 2 진입을 막는다. red 증거는 §4.4 의 네 필드에 `kind: "mutation"` 과 `mutation` (`{file, description}`) 을 더해 뮤테이션마다 기록한다. 실패하는 시험 먼저인 기본 실행의 증거는 `kind: "failing-test"` 다. 뮤테이션 확인을 건너뛰는 것은 `tdd-bypass-attempt` 다 — 이 모드가 받는 증거는 뮤테이션 red 이고, 그 증거 없이 Phase 2 로 가는 것은 우회다. 시작 커밋에서 실패하는 시험은 위의 kept finding 으로 §4.3 개선 루프가 다룬다. 동작을 바꾸는 요구는 이 모드로 돌리지 않는다 — 그 요구의 시험은 실패하는 시험 먼저다.
 
 ---
 

@@ -252,6 +252,8 @@ export function waveShowNode(input: WaveShowInput, wave: string): Record<string,
     sds: node.sds ?? [],
     // @req FR-NODE-289 AC-3 — null means the run's pinned command is the only one the wave runs.
     verification_cmd: node.verificationCmd ?? null,
+    // @req FR-NODE-342 AC-3 — the dispatch card carries this to kiwi-pm --test-kind.
+    test_kind: node.testKind,
     requirements: node.requirements,
     prd_items: input.prdItems(node.requirements),
     acs: derived.acs.map((ac) => {

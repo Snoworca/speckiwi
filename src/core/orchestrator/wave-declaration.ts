@@ -270,7 +270,13 @@ export interface WorkGraphNode {
   readonly sds?: readonly string[];
   /** A quick check inside the wave; landing and promotion still run the run's pinned command. @req FR-NODE-289 */
   readonly verificationCmd?: string;
+  /** How the node's tests show red: failing first, or pinning present behaviour and failing under a recorded mutation. @req FR-NODE-342 */
+  readonly testKind: TestKind;
 }
+
+/** @req FR-NODE-342 AC-1 — `red-first` unless the node declares otherwise. */
+export const TEST_KINDS = ["red-first", "characterization"] as const;
+export type TestKind = (typeof TEST_KINDS)[number];
 
 export interface WorkGraphEdge {
   readonly from: string;
@@ -301,7 +307,7 @@ export type WorkGraphParse = { readonly ok: true; readonly graph: WorkGraph } | 
 const GRAPH_REQUIRED_KEYS = ["schema_version", "run_id", "title", "scope", "nodes", "edges"] as const;
 const GRAPH_KEYS = [...GRAPH_REQUIRED_KEYS, "engine", "prd", "defaults"] as const;
 const NODE_REQUIRED_KEYS = ["wave", "title", "purpose", "acs", "done_when", "files"] as const;
-const NODE_KEYS = [...NODE_REQUIRED_KEYS, "description", "github_issues", "cautions", "on_complete", "sds", "verification_cmd"] as const;
+const NODE_KEYS = [...NODE_REQUIRED_KEYS, "description", "github_issues", "cautions", "on_complete", "sds", "verification_cmd", "test_kind"] as const;
 const EDGE_KEYS = ["from", "to", "reason"] as const;
 const NOTIFY_KEYS = ["id", "kind", "channel", "message", "blocking"] as const;
 const INSTRUCTION_KEYS = ["id", "kind", "text", "blocking"] as const;
@@ -423,6 +429,8 @@ function readNode(value: unknown, index: number): { readonly node: WorkGraphNode
   if (value.verification_cmd !== undefined && !(boundedText(value.verification_cmd, 1, 500) && !/[\r\n]/.test(value.verification_cmd))) {
     return `${wave}.verification_cmd must be one line of 1 to 500 characters`;
   }
+  const testKind = value.test_kind === undefined ? "red-first" : value.test_kind;
+  if (!(TEST_KINDS as readonly unknown[]).includes(testKind)) return `${wave}.test_kind must be ${TEST_KINDS.join(" or ")}, not ${JSON.stringify(value.test_kind)}`;
   const requirements = requirementsOfAcs(value.acs, wave);
   if (typeof requirements === "string") return requirements;
   const doneWhen = readDoneWhen(value.done_when, wave);
@@ -451,7 +459,8 @@ function readNode(value: unknown, index: number): { readonly node: WorkGraphNode
     files,
     ...(newFiles.length === 0 ? {} : { newFiles }),
     ...(sds === undefined ? {} : { sds }),
-    ...(value.verification_cmd === undefined ? {} : { verificationCmd: value.verification_cmd as string })
+    ...(value.verification_cmd === undefined ? {} : { verificationCmd: value.verification_cmd as string }),
+    testKind: testKind as TestKind
   };
   return { node, entry: { wave, order, dependsOn: undefined, files, newFiles, requirements, sds } };
 }

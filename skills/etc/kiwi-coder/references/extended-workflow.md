@@ -164,7 +164,7 @@ state.json 쓰기는 atomic (tmp → rename). 쓰기 실패 시 `.kiwi/logs/appe
     "phase2": {"kept": 0, "dropped": 1, "rounds": 0}
   },
 
-  "red_evidence": { "command": "...", "exit_code": 1, "captured_failure": "...", "timestamp": "ISO-8601" },
+  "red_evidence": { "command": "...", "exit_code": 1, "captured_failure": "...", "timestamp": "ISO-8601", "kind": "failing-test" },
   "green_evidence": { "command": "...", "exit_code": 0, "timestamp": "ISO-8601" },
 
   "regression_baseline": {
