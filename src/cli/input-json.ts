@@ -60,7 +60,8 @@ const INPUT_JSON_HELP_NOTE = [
   "  the camelCase payload keys, not the flag spellings (dryRun, not dry-run); a key the command does",
   "  not know is refused. speckiwi commands --json lists each option's flag with its payload key. A",
   "  command line run through cmd.exe (the npm .cmd shim, cmd /c, a shell: true spawn) loses",
-  "  everything after the value's first newline, including flags written after it such as --dry-run."
+  "  everything after the value's first newline, including flags written after it such as --dry-run.",
+  "  A positional argument goes either on the command line or as its JSON key, not both."
 ].join("\n");
 
 /**
@@ -279,16 +280,16 @@ export async function expandInputJsonArgv(argv: string[], program: Command): Pro
   // positionals come from the command's real commander declaration (registeredArguments), so a
   // variadic positional (e.g. check-ac's [acIds...]) spreads each array element as its own token
   // and a command with no positionals (all-option commands) injects none.
-  const positionals: string[] = [];
-  for (const positional of positionalsDeclared) {
+  // @req IR-CLI-125 AC-1 AC-2 — each positional comes from one place: the command line or its JSON
+  // key. The same value in both is taken once; different values are refused rather than one chosen.
+  const onLine = positionalIndices(after, command, program);
+  const fromJson = positionalsDeclared.map((positional) => {
     const value = parsed[positional.name];
-    if (value === undefined) continue;
-    if (positional.variadic && Array.isArray(value)) {
-      for (const item of value) positionals.push(textToken(positional.name, item, undefined));
-    } else {
-      positionals.push(textToken(positional.name, value, undefined));
-    }
-  }
+    if (value === undefined) return [];
+    return positional.variadic && Array.isArray(value) ? value.map((item) => textToken(positional.name, item, undefined)) : [textToken(positional.name, value, undefined)];
+  });
+  const positionals = mergePositionals(positionalsDeclared, fromJson, onLine.map((index) => after[index] as string));
+  const rest = after.filter((_, index) => !onLine.includes(index));
 
   const optionTokens: string[] = [];
   for (const option of options) {
@@ -316,7 +317,67 @@ export async function expandInputJsonArgv(argv: string[], program: Command): Pro
     }
   }
 
-  return [...before, ...positionals, ...optionTokens, ...after];
+  return [...before, ...positionals, ...optionTokens, ...rest];
+}
+
+/**
+ * The command's positionals in declared order, each from the command line or its JSON key
+ * (`fromJson[i]`, empty when the key is absent). The line tokens fill the slots in order, starting at
+ * the first slot or after leading slots the JSON gives (`update-status implemented` with `{"id": …}`);
+ * the first start where every fixed slot both places give holds the same value wins, and that value is
+ * taken once. A variadic slot both places give takes the values of both, each once, as the channel
+ * always did. When no start fits, the call is refused, naming the line tokens and the JSON keys with
+ * their values, rather than one side chosen. @req IR-CLI-125 AC-1 AC-2
+ */
+function mergePositionals(declared: readonly DeclaredPositional[], fromJson: readonly string[][], line: readonly string[]): string[] {
+  const given = (index: number) => (fromJson[index] ?? []).length > 0;
+  for (let start = 0; start <= declared.length && (start === 0 || given(start - 1)); start += 1) {
+    const slots = declared.map((positional, index) => {
+      if (index < start) return [];
+      return positional.variadic ? line.slice(index - start) : line.slice(index - start, index - start + 1);
+    });
+    const overflow = line.slice(slots.reduce((count, tokens) => count + tokens.length, 0));
+    // Only the first start passes extra tokens on, so commander refuses them as it always did.
+    if (start > 0 && overflow.length > 0) continue;
+    const fixedDiffers = (tokens: string[], index: number) => !declared[index]!.variadic && tokens.length > 0 && given(index) && tokens.join("\0") !== fromJson[index]!.join("\0");
+    if (slots.some(fixedDiffers)) continue;
+    return [...declared.flatMap((_, index) => [...new Set([...(fromJson[index] ?? []), ...slots[index]!])]), ...overflow];
+  }
+  const keys = declared.flatMap((positional, index) => (given(index) ? [`"${positional.name}" (${fromJson[index]!.join(" ")})`] : [])).join(", ");
+  throw new Error(
+    `the command line gives the positional arguments ${line.join(" ")}, which do not match the input-json keys ${keys}; ` +
+      "give each positional argument in one place only, on the command line or as its JSON key"
+  );
+}
+
+/**
+ * The indexes of the positional tokens in `tokens`, the argv after the command token. A token that is
+ * an option's value is not one: the option is looked up on the command and the program (so the global
+ * `--root` value is skipped too), and a value-taking option consumes the token after it unless it was
+ * written `--flag=value`. Everything after `--` is positional. @req IR-CLI-125 AC-3
+ */
+function positionalIndices(tokens: readonly string[], command: Command | undefined, program: Command): number[] {
+  const declared = [...(command?.options ?? []), ...program.options];
+  const indices: number[] = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index] as string;
+    if (token === "--") {
+      for (let rest = index + 1; rest < tokens.length; rest += 1) indices.push(rest);
+      break;
+    }
+    if (!token.startsWith("-") || token === "-") {
+      indices.push(index);
+      continue;
+    }
+    if (token.includes("=")) continue;
+    const option = declared.find((candidate) => candidate.long === token || candidate.short === token);
+    if (!option || !(option.required || option.optional)) continue;
+    const next = tokens[index + 1];
+    if (next === undefined || (option.optional && next.startsWith("-"))) continue;
+    index += 1;
+    while (option.variadic && tokens[index + 1] !== undefined && !(tokens[index + 1] as string).startsWith("-")) index += 1;
+  }
+  return indices;
 }
 
 /**
