@@ -339,8 +339,10 @@ describe("FR-NODE-122 gate-id parity", () => {
     // that keep a wave-route reproduction test from being committed red or left skipped.
     // @req FR-NODE-247 AC-4, AC-12 — 72 in 5.3.0: `requirement-cycle-over-cap` and
     // `requirement-without-live-ac`, the two refusals `wave propose` computes, joined.
-    expect(GATE_IDS).toHaveLength(72);
-    expect(new Set(GATE_IDS).size).toBe(72);
+    // @req FR-NODE-339 AC-1 — 73 in 5.11.1: `route-gate-fastpath-withheld`, the refusal `route freeze`
+    // gives a recommended-fastpath the classifier withheld, joined.
+    expect(GATE_IDS).toHaveLength(73);
+    expect(new Set(GATE_IDS).size).toBe(73);
   });
 
   it("AC-1 — extracts gate ids from the three-column critical_gates[] table and from the severity rows", () => {

@@ -148,6 +148,41 @@ export function freezeRoute(probe: RouteProbe, decision: RouteDecision, gate: Ro
   };
 }
 
+/** The refusal `route freeze` gives a gate record that took the fast path the classifier did not open. */
+export const ROUTE_GATE_FASTPATH_WITHHELD = "route-gate-fastpath-withheld";
+
+export interface RouteGateFastpathViolation {
+  gate_id: string;
+  selected: "proposed" | "alternative";
+  rule: string;
+  recommended: boolean;
+  withheld_because: string[];
+  remedy: string;
+}
+
+/**
+ * @req FR-NODE-339 AC-1 — recommended-fastpath adopts the recommended option with no deliberation, so it
+ * stands only where the classifier recommended the proposal and the record selected it. Anything else is
+ * an undeliberated choice written into the lock as though it had been recommended.
+ */
+export function routeGateFastpathViolations(decision: RouteDecision, gate: RouteGateRecord): RouteGateFastpathViolation[] {
+  return gate.gates
+    // The user's own answer is a decision, not the undeliberated fast path, whatever rule it carries.
+    .filter((row) => row.gate_id === ROUTE_PROPOSAL_GATE && row.resolution?.rule === "recommended-fastpath" && row.decided_by !== "user")
+    .filter((row) => !decision.recommended || row.selected === "alternative")
+    .map((row) => ({
+      gate_id: row.gate_id,
+      selected: row.selected,
+      rule: row.resolution.rule,
+      recommended: decision.recommended,
+      withheld_because: decision.withheld_because,
+      remedy:
+        "recommended-fastpath applies only to a recommended proposal that is selected. Decide this gate by the user's answer " +
+        '(decided_by "user"), or under --auto by the decision committee (resolution.rule "majority", decided_by "committee"), ' +
+        "then write the gate record again and freeze."
+    }));
+}
+
 /** The lock's bytes. One function, so the digest and the file can never be taken over different text. */
 export function serializeRouteLock(lock: RouteLock): string {
   return `${JSON.stringify(lock, null, 2)}\n`;

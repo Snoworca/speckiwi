@@ -37,7 +37,17 @@ import { RequirementNotReadyError, assertRequirementsReady, parseRequirementSnap
 import { computeInvariantDigest, readCard, stampCard, validateCard, writeCard, resumeCardPath, type ResumeCard } from "../../core/orchestrator/resume-card.js";
 import { computeResumeState, reconciliationLanes, retiredRunMarkers, type DriftInputs, type GitFacts } from "../../core/orchestrator/resume.js";
 import { computeRoute } from "../../core/orchestrator/route.js";
-import { freezeRoute, frozenRouteEntry, resumeRung, routeLockDigest, serializeRouteLock, type RouteGateRecord, type RouteLock } from "../../core/orchestrator/route-lock.js";
+import {
+  ROUTE_GATE_FASTPATH_WITHHELD,
+  freezeRoute,
+  frozenRouteEntry,
+  resumeRung,
+  routeGateFastpathViolations,
+  routeLockDigest,
+  serializeRouteLock,
+  type RouteGateRecord,
+  type RouteLock
+} from "../../core/orchestrator/route-lock.js";
 import { parseRouteProbe } from "../../core/orchestrator/route-probe.js";
 import {
   acquire,
@@ -314,8 +324,8 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
       o("--lane-plan", "lanePlan")
     ]
   },
-  { tool: "orchestrate_route_probe", description: "Records one routing probe — the facts a rung classifier reads — and refuses a schema-invalid probe instead of substituting defaults. Writes the probe file the routing decision later consumes.", path: ["route", "probe"], kind: "mutation", options: [o("--probe", "probe"), o("--payload", "payload", "json"), o("--out", "out"), DRY_RUN_OPTION] },
-  { tool: "orchestrate_route_freeze", description: "Commits the run to one routing rung and records the gate ballot behind it. Writes the route lock together with the resume card's frozen route entry and invariant digest, so a later byte change to the lock surfaces as drift on resume; re-freezing over a different probe rewrites both rather than refusing.", path: ["route", "freeze"], kind: "mutation", options: [o("--probe", "probe"), o("--gate", "gate"), o("--out", "out"), o("--auto", "auto", "boolean"), DRY_RUN_OPTION] },
+  { tool: "orchestrate_route_probe", description: "Records one routing probe — the facts a rung classifier reads — and refuses a schema-invalid probe instead of substituting defaults. Its answer carries the proposal — rung, alternative, recommended, withheld_because — to read before the gate record is written. Writes the probe file the routing decision later consumes.", path: ["route", "probe"], kind: "mutation", options: [o("--probe", "probe"), o("--payload", "payload", "json"), o("--out", "out"), DRY_RUN_OPTION] },
+  { tool: "orchestrate_route_freeze", description: "Commits the run to one routing rung and records the gate ballot behind it. Writes the route lock together with the resume card's frozen route entry and invariant digest, so a later byte change to the lock surfaces as drift on resume; re-freezing over a different probe rewrites both rather than refusing. A route-proposal resolved by recommended-fastpath where the classifier withheld its recommendation, or that selects the alternative, is refused with route-gate-fastpath-withheld and nothing is written.", path: ["route", "freeze"], kind: "mutation", options: [o("--probe", "probe"), o("--gate", "gate"), o("--out", "out"), o("--auto", "auto", "boolean"), DRY_RUN_OPTION] },
   { tool: "orchestrate_route_show", description: "Reads the frozen routing lock and reports the rung this run is committed to. Read-only.", path: ["route", "show"], kind: "read", options: [o("--lock", "lock")] },
   {
     tool: "orchestrate_run_lock", description: "Takes, releases or reports this checkout's orchestrator run lock, keyed on the worktree's own git directory so two runs in one worktree contend for one lock while linked worktrees each hold their own. Writes the lock file under that directory when taking it and removes that file when releasing it; the status action changes nothing at all. While the session that took the lock is alive, only that session can release it (unlock here, or orchestrate_run_abort); any other caller is refused and nothing is removed. A refusal and the status answer name the lease, the fence state and the release step that can work.",
@@ -1962,7 +1972,11 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           return refuse("route-probe-unreadable", probe.unreadable.map((field) => ({ field })));
         }
         if (options.dryRun !== true) await writeUnderRoot(root, options.out as string, `${JSON.stringify(document, null, 2)}\n`);
-        return { probe, out: options.out };
+        // @req FR-NODE-339 AC-3 — read-only: the host learns whether the proposal is recommended before
+        // it writes the gate record, so it never takes a fast path the classifier withheld.
+        const decision = computeRoute(probe, { auto: false });
+        const proposal = { rung: decision.rung, alternative: decision.alternative, recommended: decision.recommended, withheld_because: decision.withheld_because };
+        return { probe, out: options.out, proposal };
       });
     });
 
@@ -1982,6 +1996,8 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         }
         const gate = (await readJsonFile(path.resolve(root, options.gate as string), "--gate")) as RouteGateRecord;
         const decision = computeRoute(probe, { auto: options.auto === true });
+        const fastpath = routeGateFastpathViolations(decision, gate);
+        if (fastpath.length > 0) return refuse(ROUTE_GATE_FASTPATH_WITHHELD, fastpath);
         const lock = freezeRoute(probe, decision, gate);
         const digest = routeLockDigest(lock);
         const existing = await readFile(path.resolve(root, options.out as string), "utf8").catch(() => null);

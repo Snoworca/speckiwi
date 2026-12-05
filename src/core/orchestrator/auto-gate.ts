@@ -41,6 +41,8 @@ export const GATE_IDS = [
   // instead of a concurrent writer. `run abort` is the verb that carried it most often.
   "journal-artifact-lock-held",
   "route-probe-unreadable",
+  // @req FR-NODE-339 — a route-proposal resolved by recommended-fastpath that the classifier withheld.
+  "route-gate-fastpath-withheld",
   "route-escalation-after-landed-state",
   "route-deescalation-refused",
   "partition-review-unrecorded",

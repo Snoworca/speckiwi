@@ -1073,7 +1073,8 @@ recovery class **idempotent-by-key**. Phase 1.c′, `routing/probe.json` 을 키
 recovery class **idempotent-by-key**. 게이트 뒤 `routing/route.lock.json` 을 쓴다. 내용 주소화되어 digest 가 같으면 다시 해도 no-op 다.
 lock 은 MCP `orchestrate_route_freeze` 에 `probe`·`gate`·`out` 을 주어 쓰고, MCP 가 없으면 CLI `speckiwi orchestrate route freeze --probe <path> --gate <path> --out <path> --json` 이며 세 경로는 차례로 `routing/probe.json` 과 `routing/route-gate.json` 과 `routing/route.lock.json` 이다. 재개 카드의 경로는 이 도구의 MCP 인자가 아니다 — run id 에서 파생된 기본 경로를 쓰며, 그 경로를 지정하는 플래그는 CLI 에만 있다. 이 호출은 probe 를 다시 파싱하므로 `unreadable[]` 이 비지 않으면 여기서도 거절한다. 응답의 `noop` 이 참이면 digest 가 같아 lock 이 다시 쓰이지 않은 것이고, `card` 가 null 이 아니면 재개 카드가 같은 호출에서 함께 갱신된 것이다 — 카드 갱신은 `noop` 과 무관하다. lock 을 손으로 쓰지 않는다.
 복구: 다시 실행하면 분류기의 제안이 아니라 **override 를 재현한다** — 게이트 결과가 `routing/route-gate.json` 에 영속되어 세 번째 인자로 다시 읽히기 때문이다.
-게이트: `route-probe-unreadable`.
+gate 기록을 쓰기 전에 probe 응답의 `proposal.recommended` 를 읽는다 — `false` 면 `route-proposal` 을 `recommended-fastpath` 로 정하지 않고 사용자 답이나 위원회 다수결로 정한다.
+게이트: `route-probe-unreadable` · `route-gate-fastpath-withheld`.
 
 ### §V.dispatch-route
 
