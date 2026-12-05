@@ -23,6 +23,7 @@ export type MoveAnswer = { moved: true; to: string; moves: FileMove[] } | { move
 export type MoveFinder = (missingPath: string) => Promise<MoveAnswer>;
 
 const STAGED = "staged";
+const PATHSPEC_VARIABLES = ["GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"];
 const UNREADABLE_HISTORY = "git could not read the history of the path";
 
 /** `-l0` lifts the limit past which git stops pairing files in a large commit. */
@@ -79,6 +80,9 @@ function renameIn(entries: readonly DiffEntry[], missing: string, commit: string
 /** A finder for one project, which may be a directory below the top level of its repository. */
 export async function createMoveFinder(root: string): Promise<MoveFinder> {
   const env = environmentWithoutRepositoryLocation();
+  // These would make git read `:(top,literal)` as a plain name, and every per-path lookup would answer
+  // "no removal" while the whole-history index still answered.
+  for (const name of PATHSPEC_VARIABLES) delete env[name];
   const run = (...args: string[]): Promise<GitAnswer> => git(root, args, env);
   const unconfirmed = (reason: string): MoveAnswer => ({ moved: false, reason });
 
@@ -116,9 +120,16 @@ export async function createMoveFinder(root: string): Promise<MoveFinder> {
     });
   }
 
+  const index = once(() => readHistoryIndex((timeoutMs, ...args) => git(root, args, env, undefined, timeoutMs)));
+
+  /** `removals("HEAD", file)`, answered from the index when git could build it. */
+  async function removalsInHistory(file: string): Promise<string[] | undefined> {
+    return (await index())?.removalsAt(file) ?? removals("HEAD", file);
+  }
+
   /** The commit that removed the last file committed at `file`, or why there is not exactly one. */
   async function lastRemoval(file: string): Promise<{ commit: string } | { reason: string }> {
-    const all = await removals("HEAD", file);
+    const all = await removalsInHistory(file);
     if (!all) return { reason: UNREADABLE_HISTORY };
     const [commit, ...earlier] = all;
     if (commit === undefined) return { reason: `git has no record of a file at this path${shallow ? " (the clone is shallow, so its older history is missing)" : ""}` };
@@ -129,7 +140,7 @@ export async function createMoveFinder(root: string): Promise<MoveFinder> {
   }
 
   async function inHead(file: string): Promise<boolean> {
-    return (await run("rev-parse", "--verify", "--quiet", `HEAD:${file}`)).code === 0;
+    return (await index())?.inHead(file) ?? (await run("rev-parse", "--verify", "--quiet", `HEAD:${file}`)).code === 0;
   }
 
   async function follow(missingPath: string): Promise<MoveAnswer> {
@@ -161,6 +172,114 @@ export async function createMoveFinder(root: string): Promise<MoveFinder> {
   return remembered(async (missingPath) =>
     path.isAbsolute(missingPath) || missingPath.split("/").includes("..") ? unconfirmed("the path is outside the project") : follow(missingPath)
   );
+}
+
+/** A whole-history read may walk far more than one path lookup, so it gets more time than one git call. */
+const HISTORY_INDEX_TIMEOUT_MS = 120_000;
+
+/** A full commit name, SHA-1 or SHA-256. */
+const COMMIT_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+/** What HEAD holds and what the history removed, read once instead of once for each path. */
+interface HistoryIndex {
+  /** Whether `HEAD:<file>` names something; undefined sends the caller to git. */
+  inHead(file: string): boolean | undefined;
+  /** What `removals("HEAD", file)` answers, in the same order; undefined sends the caller to git. */
+  removalsAt(file: string): string[] | undefined;
+}
+
+/**
+ * A path the index answers exactly as git answers `HEAD:<path>` and `:(top,literal)<path>`. Any other
+ * spelling — `./`, a doubled or trailing `/` — is left to git, whose reading of it the index would
+ * have to copy.
+ */
+function plainPath(file: string): boolean {
+  return file !== "" && file.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+/**
+ * @req FR-NODE-336 AC-1 AC-2
+ *
+ * Two git processes in all: the HEAD tree and the removals of the whole history, both NUL-separated so
+ * any file name reads back. The removal listing uses the flags of the per-path one, so for each path
+ * it holds the same commits in the same order. Undefined when either read fails, times out or
+ * overflows its buffer: the caller then asks git path by path, as it did before the index.
+ */
+async function readHistoryIndex(run: (timeoutMs: number, ...args: string[]) => Promise<GitAnswer>): Promise<HistoryIndex | undefined> {
+  const tree = await run(HISTORY_INDEX_TIMEOUT_MS, "ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD");
+  if (tree.code !== 0) return undefined;
+  // Without a pathspec, `diff.relative` would print paths from the project directory, not the top level.
+  const pinned = ["-c", "log.follow=false", "-c", "log.showSignature=false", "-c", "diff.relative=false"];
+  const listing = ["log", "-c", "--full-history", "--topo-order", "--no-renames", "--diff-filter=D", "--name-only", "-z", "--format=%x00%H"];
+  const history = await run(HISTORY_INDEX_TIMEOUT_MS, ...pinned, ...listing, "HEAD");
+  if (history.code !== 0) return undefined;
+
+  // `HEAD:<path>` names a directory as well as a file, so every directory of a tracked file is in HEAD.
+  const head = new Set<string>();
+  for (const file of tree.stdout.split("\0")) {
+    for (let end = file.length; end > 0; end = file.lastIndexOf("/", end - 1)) head.add(file.slice(0, end));
+  }
+
+  const listed = parseRemovalListing(history.stdout);
+  if (!listed) return undefined;
+
+  // `:(top,literal)<path>` matches the file at the path and every file below it, so each removed file
+  // counts for itself and for each of its directories. Commits are numbered in listing order.
+  const commits = listed.map((entry) => entry.commit);
+  const removedAt = new Map<string, number[]>();
+  const note = (key: string, commit: number): void => {
+    const list = removedAt.get(key) ?? [];
+    if (list[list.length - 1] !== commit) list.push(commit);
+    removedAt.set(key, list);
+  };
+  for (const [commit, entry] of listed.entries()) {
+    for (const file of entry.files) {
+      note(file, commit);
+      for (let end = file.lastIndexOf("/"); end > 0; end = file.lastIndexOf("/", end - 1)) note(`${file.slice(0, end)}/`, commit);
+    }
+  }
+
+  return {
+    inHead: (file) => (plainPath(file) ? head.has(file) : undefined),
+    removalsAt: (file) => {
+      if (!plainPath(file)) return undefined;
+      const numbers = [...new Set([...(removedAt.get(file) ?? []), ...(removedAt.get(`${file}/`) ?? [])])].sort((a, b) => a - b);
+      return numbers.map((number) => commits[number] ?? "");
+    }
+  };
+}
+
+/**
+ * The commits and removed files of a `log -c --name-only -z --format=%x00%H` listing, or undefined for
+ * output in any other shape. Each commit is an empty field and its hash. Only a commit with a file
+ * under it is listed, except a merge, so what follows tells them apart: an ordinary commit's first
+ * file comes after a newline; a merge gives one more empty field, then its files, if any, as they are.
+ * A file name is never empty, so the next empty field starts the next commit.
+ */
+function parseRemovalListing(output: string): Array<{ commit: string; files: string[] }> | undefined {
+  const fields = output.split("\0");
+  const listed: Array<{ commit: string; files: string[] }> = [];
+  let at = 0;
+  while (at + 1 < fields.length) {
+    const commit = fields[at + 1] ?? "";
+    if (fields[at] !== "" || !COMMIT_HASH.test(commit)) return undefined;
+    at += 2;
+    const opening = fields[at];
+    if (opening === undefined) return undefined;
+    const files: string[] = [];
+    if (opening.startsWith("\n")) files.push(opening.slice(1));
+    else if (opening !== "") return undefined;
+    at += 1;
+    while (at < fields.length && fields[at] !== "") files.push(fields[at++] ?? "");
+    listed.push({ commit, files });
+  }
+  return listed;
+}
+
+/** `ask`, asked once, when first needed. */
+function once<T>(ask: () => Promise<T>): () => Promise<T> {
+  let answer: Promise<T> | undefined;
+  return () => (answer ??= ask());
 }
 
 /** `ask`, asked once for each argument. */
