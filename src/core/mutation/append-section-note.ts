@@ -91,6 +91,19 @@ function readItems(lines: readonly string[]): string[][] {
   return items;
 }
 
+/**
+ * The body lines of a section that holds nothing but placeholders, which the first note replaces; a
+ * section with any other line is appended to as before. @req FR-MCP-077 AC-1 AC-2
+ */
+function placeholderOnlyBody(
+  lines: readonly string[],
+  range: ReturnType<typeof findSectionBodyRange>
+): { startLine: number; endLine: number } | undefined {
+  if (!range || range.empty) return undefined;
+  const body = lines.slice(range.startLine - 1, range.endLine).map((line) => line.trim());
+  return body.every((line) => line === "" || PLACEHOLDER_LINES.has(line)) ? { startLine: range.startLine, endLine: range.endLine } : undefined;
+}
+
 function itemKey(item: readonly string[]): string {
   return item.map((line) => line.trimEnd()).join("\n");
 }
@@ -212,7 +225,10 @@ async function appendSectionNoteUnlocked(
     if (!insertion) return mutationFail("MUTATION_DENIED", `cannot locate insertion point for section '${heading}'`);
     const stamp = todayStamp();
     const noteLine = `- [${stamp}] ${withoutLeadingStamp(input.text, stamp)}`;
-    if (insertion.mode === "append") {
+    const placeholders = placeholderOnlyBody(loaded.file.lines, findSectionBodyRange(loaded.file, loaded.record, heading));
+    if (placeholders) {
+      operations.push({ type: "replaceRange", startLine: placeholders.startLine, endLine: placeholders.endLine, lines: [noteLine] });
+    } else if (insertion.mode === "append") {
       operations.push({ type: "insertLines", line: insertion.line, lines: [noteLine] });
     } else {
       operations.push({
