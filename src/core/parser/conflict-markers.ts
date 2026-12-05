@@ -1,4 +1,6 @@
 import type { ParsedWorkspace, TextFile } from "../types.js";
+import { classifyDocumentLines, SRS_RECORD_LINES, type DocumentLine } from "./document-lines.js";
+import { closingFenceAt, fenceAt } from "./fence.js";
 
 /** One line git wrote for an unresolved merge. */
 export interface ConflictMarker {
@@ -14,22 +16,50 @@ const SPLIT = /^={7,}(?=\s|$)/;
 const CLOSE = /^>{7,}(?=\s|$)/;
 
 /**
- * @req FR-NODE-343 AC-1 AC-2 — the one reading of merge conflict markers in an SRS document.
+ * Whether lines `from`..`to` all lie inside one closed fenced code block as the record parsers read the
+ * document (containers, HTML comments, a closing fence followed by spaces only): each is a hidden fence
+ * line of a fence that closes, and none is a fence delimiter, so no fence ends or starts between them.
+ */
+function insideOneClosedFence(lines: readonly string[], classified: readonly DocumentLine[], from: number, to: number): boolean {
+  for (let index = from; index <= to; index += 1) {
+    const line = classified[index];
+    if (line === undefined || line.kind !== "fence" || line.unclosed === true) return false;
+    const text = lines[index] ?? "";
+    if (fenceAt(text) !== undefined || closingFenceAt(text) !== undefined) return false;
+  }
+  return true;
+}
+
+/**
+ * @req FR-NODE-343 AC-1 AC-2 AC-4 — the one reading of merge conflict markers in an SRS document.
  * `<<<<<<<`, `|||||||` and `>>>>>>>` lines are markers wherever they stand; a `=======` line is one only
- * inside an open conflict, because on its own it is a Markdown setext heading underline.
+ * inside an open conflict, because on its own it is a Markdown setext heading underline. A conflict
+ * whose `<<<<<<<` and `>>>>>>>` both lie inside one closed fence is an example a document shows, not
+ * a merge left unresolved; a fence line inside the conflict ends the fence first, so such a conflict
+ * never qualifies.
  */
 export function conflictMarkers(file: { readonly relativePath: string; readonly text: string }): ConflictMarker[] {
+  const lines = file.text.split("\n").map((raw) => raw.replace(/\r$/, ""));
+  const classified = classifyDocumentLines(lines, SRS_RECORD_LINES);
+  const insideOneFence = (from: number, to: number) => insideOneClosedFence(lines, classified, from, to);
   const markers: ConflictMarker[] = [];
-  let open = false;
-  for (const [index, raw] of file.text.split("\n").entries()) {
-    const line = raw.replace(/\r$/, "");
-    const marker = OPEN.test(line) || BASE.test(line) || CLOSE.test(line) || (open && SPLIT.test(line));
-    if (!marker) continue;
-    markers.push({ filePath: file.relativePath, line: index + 1 });
-    if (OPEN.test(line)) open = true;
-    if (CLOSE.test(line)) open = false;
+  let conflict: number[] | undefined;
+  const report = (indexes: readonly number[]) => markers.push(...indexes.map((index) => ({ filePath: file.relativePath, line: index + 1 })));
+  for (const [index, line] of lines.entries()) {
+    if (OPEN.test(line)) {
+      if (conflict !== undefined) report(conflict);
+      conflict = [index];
+    } else if (CLOSE.test(line)) {
+      if (conflict === undefined) report([index]);
+      else if (!insideOneFence(conflict[0] as number, index)) report([...conflict, index]);
+      conflict = undefined;
+    } else if (BASE.test(line) || (conflict !== undefined && SPLIT.test(line))) {
+      if (conflict === undefined) report([index]);
+      else conflict.push(index);
+    }
   }
-  return markers;
+  if (conflict !== undefined) report(conflict);
+  return markers.sort((left, right) => left.line - right.line);
 }
 
 /**

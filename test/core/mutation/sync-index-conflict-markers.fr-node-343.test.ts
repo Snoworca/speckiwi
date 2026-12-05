@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -116,5 +117,97 @@ describe("FR-NODE-343 AC-2 — validate reports every conflict marker line in an
       const codes = validateWorkspace(await parseWorkspace(await resolveProjectRoot(root))).diagnostics.map((item) => item.code);
       expect(codes).not.toContain("SRS-E079");
     }
+  });
+});
+
+describe("FR-NODE-343 AC-4 — a whole conflict inside one closed fence is an example", () => {
+  const EXAMPLE = "<<<<<<< HEAD\n| Status | planned |\n=======\n| Status | verified |\n>>>>>>> topic\n";
+  const DIFF3 = "<<<<<<< HEAD\nours\n||||||| base\nbase\n=======\ntheirs\n>>>>>>> topic\n";
+
+  async function verdict(root: string): Promise<{ e079: number; synced: boolean }> {
+    const projectRoot = await resolveProjectRoot(root);
+    const e079 = validateWorkspace(await parseWorkspace(projectRoot)).diagnostics.filter((item) => item.code === "SRS-E079").length;
+    return { e079, synced: (await syncIndexRollups(projectRoot)).ok };
+  }
+
+  const fenced = (body: string) => `#### Requirement\n\nWhat a merge leaves behind:\n\n\`\`\`text\n${body}\`\`\`\n\n`;
+
+  it.each([
+    ["a two-sided example", EXAMPLE],
+    ["a diff3 example with its base section", DIFF3],
+    ["two examples in one fence", `${EXAMPLE}\n${DIFF3}`]
+  ])("FR-NODE-343 AC-4: %s draws no SRS-E079 and lets sync-index run", async (_name, body) => {
+    const { root } = await workspaceWithConflict(SCOPE, "#### Requirement\n", fenced(body));
+    expect(await verdict(root)).toEqual({ e079: 0, synced: true });
+  });
+
+  it("FR-NODE-343 AC-4: a conflict inside a fence that never closes is still a marker", async () => {
+    const { root } = await workspaceWithConflict(SCOPE, "#### Requirement\n", `#### Requirement\n\n\`\`\`text\n${EXAMPLE}\n`);
+    const result = await verdict(root);
+    expect(result.e079).toBe(3);
+    expect(result.synced).toBe(false);
+  });
+
+  // The fence is read as the parser reads it, so a conflict the parser takes for rollup text is reported.
+  it.each([
+    ["fence lines inside HTML comments", "<!--\n```\n-->\n", "<!--\n```\n-->\n"],
+    ["a fence left open inside a list item", "- item\n  ```text\n", "```\n"],
+    ["fences after a closing line ending in a tab", "```text\nfoo\n```\t\n```\n", "```\n"]
+  ])("FR-NODE-343 AC-4: a rollup-row conflict between %s is still refused", async (_name, above, below) => {
+    const { root, before } = await workspaceWithConflict(INDEX, "| planned | 1 |\n", `${above}${CONFLICT}${below}`);
+    const result = await verdict(root);
+    expect(result.e079).toBeGreaterThan(0);
+    expect(result.synced).toBe(false);
+    expect(await readFile(path.join(root, INDEX), "utf8")).toBe(before);
+  });
+
+  it("FR-NODE-343 AC-4: a conflict across two adjacent fences takes in their delimiters and is still a marker", async () => {
+    const body = "```text\n<<<<<<< HEAD\nx\n```\n```text\n=======\ny\n>>>>>>> topic\n```\n";
+    const { root } = await workspaceWithConflict(SCOPE, "#### Requirement\n", `#### Requirement\n\n${body}\n`);
+    expect((await verdict(root)).e079).toBe(3);
+  });
+
+  it("FR-NODE-343 AC-2: a lone ||||||| line outside a conflict is a marker", async () => {
+    const { root } = await workspaceWithConflict(SCOPE, "#### Requirement\n", "||||||| base\n#### Requirement\n");
+    expect((await verdict(root)).e079).toBe(1);
+  });
+
+  it("FR-NODE-343 AC-4: an unpaired marker inside a fence is still a marker", async () => {
+    const { root } = await workspaceWithConflict(SCOPE, "#### Requirement\n", fenced("<<<<<<< HEAD\nours\n=======\ntheirs\n"));
+    const result = await verdict(root);
+    expect(result.e079).toBeGreaterThan(0);
+    expect(result.synced).toBe(false);
+  });
+
+  it("FR-NODE-343 AC-4: a real merge conflict over a fence's opening line is still refused", async () => {
+    const root = await copyFixtureWorkspace("valid-basic");
+    const run = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false", ...args], { cwd: root, stdio: "pipe" });
+    const full = path.join(root, SCOPE);
+    const base = (await readFile(full, "utf8")).replace(/\r\n/g, "\n");
+    const withFence = (info: string) => base.replace("#### Requirement\n", `#### Requirement\n\n\`\`\`${info}\nexample();\n\`\`\`\n\n`);
+    run("init", "-q", "-b", "main");
+    await writeFile(full, withFence("text"), "utf8");
+    run("add", "-A");
+    run("commit", "-q", "-m", "base");
+    run("checkout", "-q", "-b", "topic");
+    await writeFile(full, withFence("ts"), "utf8");
+    run("commit", "-q", "-am", "topic");
+    run("checkout", "-q", "main");
+    await writeFile(full, withFence("js"), "utf8");
+    run("commit", "-q", "-am", "main");
+    expect(() => run("merge", "-q", "topic")).toThrow();
+    expect(await readFile(full, "utf8")).toContain("<<<<<<< HEAD\n```js");
+    const result = await verdict(root);
+    expect(result.e079).toBeGreaterThan(0);
+    expect(result.synced).toBe(false);
+  });
+});
+
+describe("FR-NODE-343 AC-2 — markers outside any fence", () => {
+  it("FR-NODE-343 AC-2: a conflict outside a fence stays an error next to a fenced example", async () => {
+    const { root } = await workspaceWithConflict(SCOPE, "#### Requirement\n", "<<<<<<< HEAD\n#### Requirement\n=======\n#### Requirement \n>>>>>>> topic\n\n```text\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> topic\n```\n");
+    const diagnostics = validateWorkspace(await parseWorkspace(await resolveProjectRoot(root))).diagnostics.filter((item) => item.code === "SRS-E079");
+    // The three outside markers only; the fenced example below them is not reported.
+    expect(diagnostics).toHaveLength(3);
   });
 });
