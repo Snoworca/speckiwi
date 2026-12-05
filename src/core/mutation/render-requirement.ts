@@ -79,7 +79,7 @@ function numberOfCriterion(acId: string): number {
 }
 
 /** The text with a leading head naming `acId` removed once; any other text is returned as it is. */
-function withoutOwnHead(acId: string, text: string): string {
+export function withoutOwnHead(acId: string, text: string): string {
   const head = LEADING_CRITERION_HEAD.exec(text);
   return head !== null && Number(head[1]) === numberOfCriterion(acId) ? text.slice(head[0].length) : text;
 }

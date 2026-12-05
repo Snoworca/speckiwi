@@ -1013,7 +1013,7 @@ Acceptance Criteria must be written as a task list.
 3. Where possible, include the condition, the input, and the expected result.
 4. A non-functional requirement includes a measurable criterion.
 5. In the `verified` status, every AC must be `- [x]`.
-6. Deleting an AC in order to meet the `verified` conditions is forbidden. When the criterion has changed, record the reason in `Change Notes`. Expiring an AC for that purpose is forbidden as well: expire a criterion only when it no longer describes intended behaviour.
+6. Deleting an AC in order to meet the `verified` conditions is forbidden. When the criterion has changed, record the reason in `Change Notes`. Rewording a checked AC with `edit_acceptance_criterion` keeps its tick and reports `SRS-W086`: check that the evidence covers the new sentence, and untick the AC until it does. Expiring an AC for that purpose is forbidden as well: expire a criterion only when it no longer describes intended behaviour.
 7. A live AC longer than 4,000 characters is reported as `SRS-W083`: it usually carries design prose or several conditions. Split it into atomic conditions with `edit_acceptance_criterion` and `append_acceptance_criterion`, and move design prose to Implementation Notes. The warning never blocks a write, and no write route refuses an AC for its length.
 8. An AC judges a result this repository produces. Another system's behaviour belongs to that system's requirement: move it there and expire the original criterion naming that requirement as successor (§21.7).
 9. A declared limitation or a scope statement is not an AC: write it in `Rationale` or `Implementation Notes`, or in the scope document's `Out of Scope`.
@@ -1771,6 +1771,7 @@ Validation items:
 | `SRS-W083` | warning | Acceptance criterion is longer than the threshold |
 | `SRS-W084` | warning | Acceptance criterion repeats its line head |
 | `SRS-W085` | info | Acceptance criterion head removed from the written text |
+| `SRS-W086` | warning | Checked acceptance criterion reworded |
 
 This table lists every code `validate-spec` can emit, and only those. A code the runtime cannot produce is not listed, because a listed code reads as an enforced check.
 

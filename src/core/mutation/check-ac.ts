@@ -2,12 +2,13 @@ import { nonTestCriterionText } from "../parser/ac-parser.js";
 import { applyPatchPlan } from "../patch/apply-patch.js";
 import { createPatchPlan, type PatchOperation } from "../patch/patch-plan.js";
 import { summarizePatch } from "../patch/hunk-summary.js";
-import type { MutationResult, ProjectRoot, RequirementRecord } from "../types.js";
+import { diagnostic } from "../diagnostic.js";
+import type { AcceptanceCriterion, Diagnostic, MutationResult, ProjectRoot, RequirementRecord } from "../types.js";
 import { mutationEnvelopeFromPlan, withMutationEnvelope } from "./envelope.js";
 import { mutationFail, mutationOk } from "./guards.js";
 import { assertEditable } from "./edit-requirement.js";
 import { loadRecord } from "./internal.js";
-import { acceptanceCriterionLine, criterionTextsWithoutHead, headRemovedDiagnostics, refuseToolOnlyMarkers } from "./render-requirement.js";
+import { acceptanceCriterionLine, criterionTextsWithoutHead, headRemovedDiagnostics, refuseToolOnlyMarkers, withoutOwnHead } from "./render-requirement.js";
 import { withSrsMutationLock } from "./srs-lock.js";
 
 /** @req FR-NODE-243 AC-4 — the refusal for a named expired criterion, or undefined when none is named. */
@@ -88,6 +89,31 @@ function textForCriterion(acId: string, text: string): { ok: true; text: string;
   return forged ? { ok: false, failure: forged } : { ok: true, text: written, headRemoved: withoutHead.headRemoved };
 }
 
+/** The sentence as a reader compares it: outer spacing dropped, every run of spacing one space. */
+function sentenceOf(text: string): string {
+  return text.trim().replace(/\s+/g, " ");
+}
+
+/**
+ * @req FR-NODE-337 AC-1 AC-2 — a checked criterion keeps its tick when its sentence changes, so the
+ * evidence that ticked it may not cover the new sentence; the caller is told which steps settle that.
+ */
+function rewordedCheckedDiagnostics(requirementId: string, criterion: AcceptanceCriterion, written: string): Diagnostic[] {
+  // Both sides drop the criterion's own head once, so repairing or resending a line that repeats it (SRS-W084) keeps the sentence.
+  if (!criterion.checked || sentenceOf(withoutOwnHead(criterion.id, criterion.text)) === sentenceOf(withoutOwnHead(criterion.id, written))) return [];
+  const acId = criterion.id;
+  return [
+    diagnostic(
+      "SRS-W086",
+      "warning",
+      `${requirementId} ${acId} is checked and its sentence changed; the tick stays. Check that the existing evidence covers the new sentence. ` +
+        `If it does not, untick it with speckiwi uncheck-ac ${requirementId} ${acId} or check_acceptance_criteria with checked: false, add evidence that covers it and tick it again; ` +
+        `if the meaning changed, record a Change Note.`,
+      { requirementId }
+    )
+  ];
+}
+
 export interface EditAcceptanceCriteriaInput {
   id: string;
   acId: string;
@@ -131,7 +157,10 @@ async function editAcceptanceCriteriaUnlocked(root: ProjectRoot, input: EditAcce
   const applied = await applyPatchPlan(plan, { dryRun });
   return {
     ...withMutationEnvelope(
-      mutationOk({ id: input.id, acId: input.acId, written: applied.written }, headRemovedDiagnostics(input.id, text.headRemoved)),
+      mutationOk({ id: input.id, acId: input.acId, written: applied.written }, [
+        ...headRemovedDiagnostics(input.id, text.headRemoved),
+        ...rewordedCheckedDiagnostics(input.id, criterion, text.text)
+      ]),
       mutationEnvelopeFromPlan("edit_acceptance_criteria", plan, dryRun, applied.written)
     ),
     patch: summarizePatch(plan, dryRun)

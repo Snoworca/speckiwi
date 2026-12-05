@@ -918,6 +918,16 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
     remediation: "Send acceptance-criterion text without the `AC-<n>:` head; the tool writes it (SRS-MD Rules §21.3 item 10)."
   },
   {
+    code: "SRS-W086",
+    severity: "warning",
+    title: "Checked acceptance criterion reworded",
+    messageTemplate: "{requirementId} {acId} is checked and its sentence changed; the tick stays",
+    sourceRule: "FR-NODE-337",
+    since: "v5.11.1",
+    remediation:
+      "Check that the existing evidence covers the new sentence. If it does not, untick the criterion with speckiwi uncheck-ac <id> <AC-n> or check_acceptance_criteria with checked: false, add evidence that covers it, then tick it again; if the meaning changed, record a Change Note. The warning never blocks the write."
+  },
+  {
     code: "SRS-E077",
     severity: "error",
     title: "MCP server unbound",
