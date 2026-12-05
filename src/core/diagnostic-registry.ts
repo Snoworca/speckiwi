@@ -947,6 +947,16 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
     remediation: "Give each acceptance criterion in the block its own number; never reuse a number an expired criterion holds."
   },
   {
+    code: "SRS-E079",
+    severity: "error",
+    title: "Unresolved Git conflict marker",
+    messageTemplate: "Unresolved Git conflict marker",
+    sourceRule: "FR-NODE-343",
+    since: "v5.11.1",
+    remediation:
+      "Finish the merge: keep the right side of each conflict and delete the <<<<<<<, |||||||, ======= and >>>>>>> lines. In the index rollup tables either side will do; run speckiwi sync-index afterwards, which refuses to write while a marker remains."
+  },
+  {
     code: "SRS-W076",
     severity: "warning",
     title: "SRS mutation lock left after its mutation",

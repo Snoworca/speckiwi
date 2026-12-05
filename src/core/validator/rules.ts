@@ -18,6 +18,7 @@ import {
 } from "../types.js";
 import { successorProblem } from "../parser/ac-parser.js";
 import { judgeDiscardedTraceTargets } from "../discarded-trace-target.js";
+import { workspaceConflictMarkers } from "../parser/conflict-markers.js";
 import { REQUIREMENT_ID_SOURCE } from "../testing/test-citations.js";
 import { isDependsOnRelation, isRequirementDependency, requirementDependencyIds } from "../requirement-dependency.js";
 import { LONG_CRITERION_THRESHOLD } from "./criterion-length.js";
@@ -655,6 +656,11 @@ export function registerDefaultRules(): void {
           }
         )
       );
+    }
+
+    // @req FR-NODE-343 AC-2 — a half-merged document parses into rows from both sides without complaint.
+    for (const marker of workspaceConflictMarkers(workspace)) {
+      diagnostics.push(diagnostic("SRS-E079", "error", "Unresolved Git conflict marker", location(marker.filePath, marker.line)));
     }
 
     const discoveredScopeDocuments = new Set(workspace.files.map((file) => file.relativePath).filter((filePath) => filePath.endsWith(".srs.md")));

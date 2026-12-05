@@ -7,6 +7,7 @@ import { parseWorkspace } from "../parser/workspace-parser.js";
 import { REQUIREMENT_STATUSES, REQUIREMENT_TYPES, TYPE_PREFIX, type Diagnostic, type MutationResult, type ProjectRoot, type RequirementType, type RollupSyncFailure, type TextFile } from "../types.js";
 import { withSrsMutationLock } from "./srs-lock.js";
 import { findHeadingMatching } from "../parser/index-parser.js";
+import { workspaceConflictMarkers } from "../parser/conflict-markers.js";
 import path from "node:path";
 import { readUtf8File } from "../fs/read-text.js";
 import { parseMarkdownTable, type ParsedTable } from "../parser/table.js";
@@ -161,6 +162,17 @@ async function syncIndexRollupsUnlocked(root: ProjectRoot, input: SyncIndexRollu
   if (!file) return mutationFail("NOT_FOUND", "SRS index not found: docs/spec/00.index.md");
   if (input.expectedSha256 && file.snapshot?.sha256 && input.expectedSha256 !== file.snapshot.sha256) {
     return staleFailure(file.relativePath, input.expectedSha256, file.snapshot.sha256);
+  }
+  // @req FR-NODE-343 AC-1 — counted over a half-merged document, the rollups would be written over the
+  // markers and leave both sides of a row behind.
+  const markers = workspaceConflictMarkers(workspace);
+  if (markers.length > 0) {
+    const shown = markers.slice(0, 5).map((marker) => `${marker.filePath}:${marker.line}`).join(", ");
+    const more = markers.length > 5 ? ` and ${markers.length - 5} more` : "";
+    return mutationFail(
+      "MUTATION_DENIED",
+      `Resolve the Git conflict in the SRS documents first: conflict markers at ${shown}${more}. In a rollup table keep either side of the conflicted rows, since sync-index recomputes the counts; in the completed-work history keep the rows of both sides. Then run speckiwi sync-index again.`
+    );
   }
   const statusCounts = countBy(workspace.records.map((record) => record.status));
   const typeCounts = countBy(workspace.records.map((record) => record.type));

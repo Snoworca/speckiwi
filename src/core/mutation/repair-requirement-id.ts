@@ -6,6 +6,7 @@ import { isStalePatchError } from "../patch/apply-patch.js";
 import { applyPatchPlans } from "../patch/apply-patch-plans.js";
 import { createPatchPlan, renderPatchedLines, type PatchOperation, type PatchPlan } from "../patch/patch-plan.js";
 import { scanRequirementBlocks } from "../parser/block-scanner.js";
+import { workspaceConflictMarkers } from "../parser/conflict-markers.js";
 import { parseWorkspace } from "../parser/workspace-parser.js";
 import { validateWorkspace } from "../validator/validate-workspace.js";
 import type { Diagnostic, MutationEnvelope, MutationResult, ParsedWorkspace, ProjectRoot, RequirementRecord, TextFile } from "../types.js";
@@ -165,7 +166,7 @@ function findFile(workspace: ParsedWorkspace, relativePath: string): TextFile | 
 }
 
 function hasConflictMarkers(workspace: ParsedWorkspace): boolean {
-  return workspace.files.some((file) => /^(<<<<<<<|=======|>>>>>>>)($|\s)/m.test(file.text));
+  return workspaceConflictMarkers(workspace).length > 0;
 }
 
 function prefixBase(id: string): string | null {
