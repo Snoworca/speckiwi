@@ -578,7 +578,9 @@ function replaceAgentInstructionBlock(existing: string, block: AgentInstructionB
   const bom = existing.startsWith("\uFEFF") ? "\uFEFF" : "";
   const before = existing.slice(bom.length, block.start).trimEnd();
   const after = existing.slice(block.end).trimStart();
-  return bom + [before, snippet, after].filter(Boolean).join("\n\n") + "\n";
+  const joined = bom + [before, snippet, after].filter(Boolean).join("\n\n");
+  // @req FR-NODE-089 AC-5 — content after the block keeps its own ending, so a rewrite adds no blank line.
+  return joined.endsWith("\n") ? joined : `${joined}\n`;
 }
 
 /**

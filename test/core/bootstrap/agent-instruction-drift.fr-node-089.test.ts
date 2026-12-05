@@ -153,3 +153,63 @@ describe("FR-NODE-089 AC-5 — both agent files carry exactly the shipped block"
     }
   });
 });
+
+describe("FR-NODE-089 AC-5, FR-NODE-086 AC-6 — content after the block survives a rewrite byte for byte", () => {
+  const VERSION_LINE = /^Written by speckiwi \S+\.$/m;
+
+  /** Makes the block look written by an older release, so the next init rewrites it. */
+  async function ageBlock(filePath: string): Promise<void> {
+    const content = await readFile(filePath, "utf8");
+    expect(content).toMatch(VERSION_LINE);
+    await writeFile(filePath, content.replace(VERSION_LINE, "Written by speckiwi 0.0.1."), "utf8");
+  }
+
+  function afterBlock(content: string): string {
+    const end = content.indexOf(AGENT_INSTRUCTION_END_MARKER);
+    expect(end).toBeGreaterThan(-1);
+    return content.slice(end + AGENT_INSTRUCTION_END_MARKER.length);
+  }
+
+  it("keeps the trailing newlines of the content after the block on every rewrite", async () => {
+    const rootPath = await emptyRepo();
+    await initOnce(rootPath);
+    const filePath = path.join(rootPath, "AGENTS.md");
+    const tail = "\nSession state lives under .codexus/session/.\n\n\n\n";
+    await writeFile(filePath, `${(await readFile(filePath, "utf8")).trimEnd()}${tail}`, "utf8");
+
+    await ageBlock(filePath);
+    const first = await initOnce(rootPath);
+    expect(first.updated).toContain(filePath);
+    const once = await readFile(filePath, "utf8");
+
+    await ageBlock(filePath);
+    await initOnce(rootPath);
+    const twice = await readFile(filePath, "utf8");
+
+    expect(twice).toBe(once);
+    expect(afterBlock(once)).toBe(`\n\n${tail.trimStart()}`);
+  });
+
+  it("ends a file whose block is last with exactly one newline", async () => {
+    const rootPath = await emptyRepo();
+    await initOnce(rootPath);
+    const filePath = path.join(rootPath, "CLAUDE.md");
+
+    await ageBlock(filePath);
+    await initOnce(rootPath);
+
+    expect((await readFile(filePath, "utf8")).endsWith(`${AGENT_INSTRUCTION_END_MARKER}\n`)).toBe(true);
+  });
+
+  it("adds one newline to content after the block that ends without one", async () => {
+    const rootPath = await emptyRepo();
+    await initOnce(rootPath);
+    const filePath = path.join(rootPath, "CLAUDE.md");
+    await writeFile(filePath, `${(await readFile(filePath, "utf8")).trimEnd()}\n\nTail line.`, "utf8");
+
+    await ageBlock(filePath);
+    await initOnce(rootPath);
+
+    expect(afterBlock(await readFile(filePath, "utf8"))).toBe("\n\nTail line.\n");
+  });
+});
