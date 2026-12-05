@@ -327,7 +327,7 @@ git diff -U0 <범위> -- <path> | awk '
   { sub(/\r$/, "") }
   /^@@/ { done(); inh = 1; h = ""; next }
   !inh { next }
-  /^[+-]/ { s = substr($0, 2); gsub(/^[ \t]+|[ \t]+$/, "", s); if (s != "") h = h substr($0, 1, 1) s "\037" }
+  /^[+-]/ { s = substr($(0), 2); gsub(/^[ \t]+|[ \t]+$/, "", s); if (s != "") h = h substr($(0), 1, 1) s "\037" }
   END { done(); print distinct + 0, raw + 0, blank + 0 }'
 ```
 
