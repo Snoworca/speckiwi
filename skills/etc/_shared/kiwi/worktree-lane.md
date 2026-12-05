@@ -35,6 +35,8 @@ lane holding an MCP handle still cannot touch its own worktree through it.
 
 **A run rooted in a worktree is opened by a session started there.** The SRS writes of a worktree and a run whose run root is that worktree are made by an agent session started in that worktree; the session that created the worktree does not write that worktree's SRS. To open it: (1) start a new agent session whose working directory is the worktree, (2) confirm in that session that `mcp_workspace_info` reports the worktree as `workspaceRoot`, (3) start the run in that session. Passing the worktree as the git root from a main-tree session makes `orchestrate preflight` refuse with `run-root-preflight-mismatch` (`roots-differ`) and carry the same steps in its `recovery`.
 
+**When no new session can be started, use this session's own checkout as the run root.** Two conditions come first: (1) `git status` in that checkout is empty; (2) for a `kiwi-orchestrator` run, you accept that the run moves that checkout onto its integration branch `kiwi/orch/{run_id}/integration` and does not move it back when the run ends. The run creates the lane worktrees itself, so do not create a worktree by hand to pass it as the run root. If either condition does not hold, start a new session.
+
 ---
 
 ## 2. Creating one — never trust the default head

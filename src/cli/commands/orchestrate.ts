@@ -626,12 +626,17 @@ async function readJsonLinesFile(absolutePath: string, label: string): Promise<A
  * fixed for a session (FR-NODE-186 AC-8 passes such a host). The path goes through the server's own
  * `realOrResolved`, so it is the text `mcp_workspace_info` reports there and compares as text.
  * @req IR-CLI-119 AC-1
+ * @req IR-CLI-127 AC-1 — the fallback names its two conditions because no gate checks them: a dirty
+ * tree goes with the run onto its integration branch, and nothing moves that checkout back afterwards.
  */
-async function checkoutSessionRecovery(gitRoot: string): Promise<string> {
+async function checkoutSessionRecovery(mcpRoot: string, gitRoot: string): Promise<string> {
   const checkout = await realOrResolved(gitRoot);
+  const own = await realOrResolved(mcpRoot);
   return (
     `${checkout} is another checkout of this repository, and a run's root is the checkout its session's MCP server was started in. ` +
-    `Start a new agent session with ${checkout} as its working directory, confirm from mcp_workspace_info that its workspaceRoot is ${checkout}, and start the run there ` +
+    `Start a new agent session with ${checkout} as its working directory, confirm from mcp_workspace_info that its workspaceRoot is ${checkout}, and start the run there. ` +
+    `If you cannot start a new session, start the run from this session's own checkout, ${own}, instead; the run creates the lane worktrees itself. ` +
+    "Do that only when `git status` there is empty, and, for a kiwi-orchestrator run, when you accept that the run moves that checkout onto its integration branch and does not move it back when the run ends " +
     "(kiwi skills: _shared/kiwi/worktree-lane.md §1)."
   );
 }
@@ -699,7 +704,7 @@ async function roleAwarePreflight(
           reason: legacy.reason,
           gitToplevel: legacy.gitToplevel,
           ...legacy.comparison,
-          ...(checkoutOfThisRepository ? { recovery: await checkoutSessionRecovery(gitRoot) } : {})
+          ...(checkoutOfThisRepository ? { recovery: await checkoutSessionRecovery(mcpRoot, gitRoot) } : {})
         }
       ]);
     }

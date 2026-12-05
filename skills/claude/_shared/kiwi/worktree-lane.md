@@ -21,6 +21,8 @@
 
 **워크트리를 run root 로 쓰는 run 은 그 워크트리에서 시작한 세션이 연다.** 그 워크트리의 SRS 쓰기와 그 워크트리를 run root 로 하는 run 은 그 워크트리에서 시작한 에이전트 세션이 하고, 워크트리를 만든 세션은 그 워크트리의 SRS 를 쓰지 않는다. 여는 절차: (1) 그 워크트리를 작업 디렉터리로 새 에이전트 세션을 연다, (2) 그 세션에서 `mcp_workspace_info` 의 `workspaceRoot` 가 그 워크트리인지 확인한다, (3) 그 세션에서 run 을 시작한다. 메인 트리 세션에서 그 워크트리를 git root 로 넘기면 `orchestrate preflight` 가 `run-root-preflight-mismatch`(`roots-differ`)로 거절하고 `recovery` 에 같은 절차를 싣는다.
 
+**새 세션을 열 수 없으면 지금 세션의 체크아웃을 run root 로 쓴다.** 먼저 두 조건을 확인한다: (1) 그 체크아웃의 `git status` 가 비어 있다, (2) `kiwi-orchestrator` run 이면 run 동안 그 체크아웃의 브랜치가 통합 브랜치 `kiwi/orch/{run_id}/integration` 으로 바뀌고 run 이 끝나도 원래 브랜치로 돌아가지 않는 것을 받아들일 수 있다. 레인 워크트리는 run 이 만든다 — 워크트리를 손으로 만들어 run root 로 넘기지 않는다. 둘 중 하나라도 맞지 않으면 새 세션을 연다.
+
 ---
 
 ## 2. 만들기 — 기본 HEAD 를 믿지 않는다
