@@ -115,11 +115,30 @@ function parseFinding(value: unknown, at: string): RoundFinding | string {
   return { tier: value.tier, introducedByRound: value.introduced_by_round };
 }
 
+const RECEIVED_HEAD = 80;
+
+/**
+ * @req FR-NODE-341 AC-1 AC-2 — names the refused value without repairing it: a caller that captured
+ * `git write-tree` together with a warning line sees that line instead of guessing.
+ */
+function receivedTreeSha(value: unknown): string {
+  if (typeof value !== "string") {
+    const characters = [...(JSON.stringify(value) ?? String(value))];
+    return `received ${characters.length > RECEIVED_HEAD ? `${characters.slice(0, RECEIVED_HEAD).join("")}…` : characters.join("")}`;
+  }
+  const characters = [...value];
+  const head = characters.length > RECEIVED_HEAD ? `${JSON.stringify(characters.slice(0, RECEIVED_HEAD).join("")).slice(0, -1)}…"` : JSON.stringify(value);
+  // A lone CR counts: `$(git write-tree)` drops only the LF of a CRLF ending.
+  const lines = value.split(/\r\n|\r|\n/).length;
+  if (lines < 2) return `received ${head}`;
+  return `received ${head} (${lines} lines); record only the one-line object ID that git write-tree prints, without any warning line`;
+}
+
 function parseRound(value: unknown, index: number): RoundEntry | string {
   const at = `rounds[${index}]`;
   if (!isObject(value)) return `${at} must be an object`;
   if (value.round !== index + 1) return `${at}.round must be ${index + 1}: round numbers run 1, 2, … in order`;
-  if (typeof value.tree_sha !== "string" || !TREE_SHA.test(value.tree_sha)) return `${at}.tree_sha must be a git tree object ID`;
+  if (typeof value.tree_sha !== "string" || !TREE_SHA.test(value.tree_sha)) return `${at}.tree_sha must be a git tree object ID; ${receivedTreeSha(value.tree_sha)}`;
   if (!isOneOf(value.scope, SCOPES)) return `${at}.scope must be "since-prev" or "full"`;
   if (value.scope_widen_reason !== null && typeof value.scope_widen_reason !== "string") return `${at}.scope_widen_reason must be a string or null`;
   if (!Array.isArray(value.files) || !value.files.every((file) => typeof file === "string")) return `${at}.files must be an array of paths`;
