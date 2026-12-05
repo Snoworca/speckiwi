@@ -336,6 +336,8 @@ export function registerMutationCommands(command: Command, context: CliContext):
 
   command
     .command("edit-requirement")
+    // @req IR-CLI-126 AC-1 — the options are scalar fields only; the description names the route for a prose section.
+    .description("edit the scalar fields of a requirement; rewrite a prose section such as the Rationale with append-note --section <section> --mode replace")
     .argument("<id>")
     .option("--title <title>")
     .option("--statement <statement>")
