@@ -302,13 +302,14 @@ describe("FR-FLOW-143 AC-2 — the authored test is run, and its exit status and
 });
 
 describe("FR-FLOW-143 AC-5 — the evidence fields and the blocking verdicts, on the lines that carry them", () => {
-  it.each(COPIES)("FR-FLOW-143 AC-5: %s records all four red-evidence fields on §4.4's recording line", (_label, relPath) => {
+  // FR-FLOW-239 (5.11.1) added `kind` to the record; the four fields AC-5 keeps stay with it.
+  it.each(COPIES)("FR-FLOW-143 AC-5: %s records all five red-evidence fields on §4.4's recording line", (_label, relPath) => {
     const line = section(body(relPath), "### 4.4 ")
       .split(/\r?\n/)
       .find((entry) => /`red_evidence` 에 기록한다/.test(entry)) ?? "";
     expect(line, "§4.4 has no line recording the red evidence").not.toBe("");
-    expect(line, "the recording line does not keep the four fields").toMatch(
-      /\(`command` \/ `exit_code` \/ `captured_failure` \/ `timestamp` 4필드\)/
+    expect(line, "the recording line does not keep the five fields").toMatch(
+      /\(`command` \/ `exit_code` \/ `captured_failure` \/ `timestamp` \/ `kind` 5필드\)/
     );
   });
 
