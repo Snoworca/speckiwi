@@ -30,14 +30,14 @@ import { pathMissingFromMessage } from "../fs/error-path.js";
 
 const INDEX_RELATIVE_PATH = "docs/spec/00.index.md";
 
-/** The hook files init manages, reported as they stood *before* the refresh. */
+/** The hook files init manages, reported as they stood before the refresh and as the run leaves them. */
 const MANAGED_HOOKS: readonly string[] = [".git/hooks/pre-commit", ".claude/settings.json", ".codex/hooks.json"];
 
 /** What this command will not do, stated so a reader never assumes more than it performs. */
 const BOUNDARIES: readonly string[] = [
   "Scope SRS documents are never renumbered; an existing numbering scheme is left as it is.",
   "No requirement body is edited — changing one is a governance mutation, not a migration. Under docs/spec/ this writes only the rules pointers — the metadata Rules row of every SRS document at any depth (the index included) and the index's Reference Documents entry for the rules, each linked from that document's own directory — plus the tool-owned scaffolds the refresh creates when they are missing (90.appendix.md, steps/state.md).",
-  "A hook that already exists is never overwritten; each one is reported as pre-existing so you can see what was left alone."
+  "A hook that is missing is installed; .git/hooks lies outside the working tree and is shared by every worktree of the repository. A hook that already exists is never overwritten, except a pre-commit hook byte-identical to the one an older speckiwi release rendered, which is replaced with the current one; each hook is reported with its state before the run and after it."
 ];
 
 export interface UpgradeProjectInput {
@@ -90,8 +90,10 @@ export interface UpgradeProjectOutput {
   /** Present only when the index metadata table had no Rules row. */
   rulesRowInsertion?: { filePath: string; line: number; row: string };
   references: RulesReferenceFinding[];
-  /** Hook state before the refresh: a `pre-existing` file is one init leaves alone. */
-  hooks: Array<{ filePath: string; state: "pre-existing" | "absent" }>;
+  /**
+   * Hook state before the refresh, and `after` it — under a plan, as the run would leave it. @req FR-NODE-338 AC-4
+   */
+  hooks: Array<{ filePath: string; state: "pre-existing" | "absent"; after: "created" | "updated" | "unchanged" | "absent" }>;
   boundaries: readonly string[];
   /**
    * What the migration off project copies removed (FR-NODE-224), or under a plan would remove. Init's
@@ -183,7 +185,7 @@ async function upgradeUnlocked(root: ProjectRoot, input: UpgradeProjectInput, ap
     init: initResult.value,
     ...(insertion ? { rulesRowInsertion: insertion } : {}),
     references: repairs.findings,
-    hooks,
+    hooks: hooksAfter(root.root, hooks, initResult.value),
     boundaries: BOUNDARIES,
     removed,
     warnings
@@ -409,4 +411,21 @@ async function reportHooks(rootPath: string): Promise<Array<{ filePath: string; 
     reported.push({ filePath: relativePath, state: present ? "pre-existing" : "absent" });
   }
   return reported;
+}
+
+/**
+ * @req FR-NODE-338 AC-4 — each hook as the run leaves it, read from what init reported writing rather
+ * than from disk, so a plan answers the same as the apply it describes.
+ */
+function hooksAfter(
+  rootPath: string,
+  before: ReadonlyArray<{ filePath: string; state: "pre-existing" | "absent" }>,
+  init: InitProjectOutput
+): UpgradeProjectOutput["hooks"] {
+  return before.map((entry) => {
+    const absolute = path.join(rootPath, ...entry.filePath.split("/"));
+    if (init.created.includes(absolute)) return { ...entry, after: "created" };
+    if (init.updated.includes(absolute)) return { ...entry, after: "updated" };
+    return { ...entry, after: entry.state === "pre-existing" ? "unchanged" : "absent" };
+  });
 }

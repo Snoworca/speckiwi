@@ -17,6 +17,7 @@ import { unregisterSpeckiwiMcp } from "./mcp-registration.js";
 import { removeStatusCacheIgnore } from "./status-cache-gitignore.js";
 import {
   GIT_PRE_COMMIT_RUNNER,
+  LEGACY_GIT_PRE_COMMIT_HOOK,
   SKILL_PROVISION_AGENTS,
   TRACE_HOOK_RUNNER,
   findAgentInstructionBlock,
@@ -26,6 +27,7 @@ import {
   renderCodexHooks,
   renderGitPreCommitHook,
   resolveGlobalSkillContext,
+  sameExceptLineEndings,
   type GlobalSkillContext,
   type AgentFileMode
 } from "./init-project.js";
@@ -509,7 +511,9 @@ async function removeGitHook(rootPath: string, apply: boolean, state: RemoveProj
   if (existing === undefined) return;
   // Not ours at all: no delegation line, so init never wrote it and never claimed it.
   if (!existing.includes(GIT_PRE_COMMIT_RUNNER)) return;
-  await removeIfRendered(hookPath, renderGitPreCommitHook(), apply, state);
+  // @req FR-NODE-338 AC-5 — an older release's render is as much ours as the current one.
+  const rendered = sameExceptLineEndings(existing, LEGACY_GIT_PRE_COMMIT_HOOK) ? LEGACY_GIT_PRE_COMMIT_HOOK : renderGitPreCommitHook();
+  await removeIfRendered(hookPath, rendered, apply, state);
 }
 
 async function removeHookRunners(rootPath: string, apply: boolean, state: RemoveProjectOutput): Promise<void> {

@@ -4,8 +4,8 @@
 // pre-commit.mjs — local best-effort gate for unsynthesized vibe trace.
 //
 // .git/hooks/pre-commit invokes this script as
-//   node "$CLAUDE_PROJECT_DIR/docs/.kiwi/hooks/pre-commit.mjs"
-// against the repository root. It reads the work mode from
+//   node "docs/.kiwi/hooks/pre-commit.mjs"
+// from the top of the worktree that commits. It reads the work mode from
 // docs/spec/steps/state.md and blocks the commit (non-zero exit) only when Mode
 // is vibe and an Active Task is set but the matching per-task step SRS directory
 // docs/spec/steps/<ActiveTask>/ does not yet exist (unsynthesized). On a block it
@@ -19,8 +19,15 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-/** Resolves the project root the hook runs against. */
+/**
+ * Resolves the project root the hook runs against. @req FR-NODE-055 AC-6 — git runs a hook from the top
+ * of the worktree that commits and exports GIT_INDEX_FILE to it, so under git that directory wins:
+ * CLAUDE_PROJECT_DIR may name another checkout of the same repository.
+ */
 function resolveProjectRoot() {
+  if (process.env.GIT_INDEX_FILE) {
+    return process.cwd();
+  }
   return (
     process.env.CLAUDE_PROJECT_DIR ||
     process.env.CODEX_PROJECT_DIR ||

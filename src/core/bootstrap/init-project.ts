@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { mkdir, readFile, readdir, stat } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { withFilePath } from "../fs/read-text.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -7,6 +7,7 @@ import type { MutationResult, ProjectRoot } from "../types.js";
 import { mutationOk } from "../mutation/guards.js";
 import { withSrsMutationLock } from "../mutation/srs-lock.js";
 import { runFileTransaction, type FileTransaction } from "../patch/file-transaction.js";
+import { environmentWithoutRepositoryLocation, git } from "../root-facts.js";
 import { ensureStatusCacheIgnored } from "./status-cache-gitignore.js";
 import {
   AGENT_INSTRUCTION_END_MARKER,
@@ -167,13 +168,37 @@ export const GIT_PRE_COMMIT_RUNNER = "docs/.kiwi/hooks/pre-commit.mjs";
 /** The trace runner the agent hook entries invoke; the token that identifies a speckiwi hook entry. */
 export const TRACE_HOOK_RUNNER = "docs/.kiwi/hooks/trace.mjs";
 
+/**
+ * @req FR-NODE-055 AC-5 AC-6 — .git/hooks is shared by every worktree, and git runs the hook from the top
+ * of the worktree that commits, so the relative runner path is that worktree's own. A worktree where the
+ * runner is absent (an ignored docs/.kiwi) or a machine without node passes instead of refusing the commit.
+ */
 export function renderGitPreCommitHook(): string {
   return [
     "#!/bin/sh",
     "# speckiwi managed pre-commit hook — delegates to the docs/.kiwi runner.",
-    `node "\${CLAUDE_PROJECT_DIR:-.}/${GIT_PRE_COMMIT_RUNNER}" "$@"`,
+    `runner="${GIT_PRE_COMMIT_RUNNER}"`,
+    '[ -f "$runner" ] || exit 0',
+    "command -v node >/dev/null 2>&1 || exit 0",
+    'exec node "$runner" "$@"',
     ""
   ].join("\n");
+}
+
+/** @req FR-NODE-338 AC-1 AC-5 — the hook every release before 5.11.1 rendered, byte for byte. */
+export const LEGACY_GIT_PRE_COMMIT_HOOK = [
+  "#!/bin/sh",
+  "# speckiwi managed pre-commit hook — delegates to the docs/.kiwi runner.",
+  `node "\${CLAUDE_PROJECT_DIR:-.}/${GIT_PRE_COMMIT_RUNNER}" "$@"`,
+  ""
+].join("\n");
+
+/** @req FR-NODE-338 AC-2 — what a package without its bundled runners wrote in their place (FR-NODE-183). */
+const LEGACY_RUNNER_STUB = "#!/usr/bin/env node\nprocess.exit(0);\n";
+
+/** A CRLF checkout of a file speckiwi wrote differs from it in line endings only. */
+export function sameExceptLineEndings(left: string, right: string): boolean {
+  return left.split("\r\n").join("\n") === right.split("\r\n").join("\n");
 }
 
 export function renderClaudeSettings(): string {
@@ -242,10 +267,24 @@ async function installHooks(
   }
   for (const runner of ["pre-commit.mjs", "trace.mjs"] as const) {
     const bundled = await loadBundledHookRunner(runner);
-    await writeIfMissing(path.join(kiwiHooksDir, runner), bundled ?? "#!/usr/bin/env node\nprocess.exit(0);\n", output, transaction, force, dryRun);
+    const runnerPath = path.join(kiwiHooksDir, runner);
+    // @req FR-NODE-338 AC-3 — a stand-in would switch the gate off without a word, as the stub did.
+    if (bundled === undefined) {
+      warnings.push(`docs/.kiwi/hooks/${runner} is missing from this speckiwi package, so it was not installed; reinstall speckiwi to get it.`);
+      continue;
+    }
+    // @req FR-NODE-338 AC-2 — the stub is replaced; any other runner is the project's and stays.
+    const existing = await readFile(runnerPath, "utf8").catch(() => undefined);
+    if (existing !== undefined && sameExceptLineEndings(existing, LEGACY_RUNNER_STUB)) {
+      if (!dryRun) await transaction.write(runnerPath, bundled);
+      output.updated.push(runnerPath);
+      continue;
+    }
+    await writeIfMissing(runnerPath, bundled, output, transaction, force, dryRun);
   }
 
   await installGitPreCommitHook(root, output, warnings, transaction, dryRun);
+  await warnAboutHookReach(root, warnings);
   await installClaudeSettings(root, output, warnings, transaction, force, dryRun);
   await installCodexHooks(root, output, warnings, transaction, force, dryRun);
 }
@@ -282,22 +321,93 @@ async function installGitPreCommitHook(
   } catch {
     existing = undefined;
   }
+  const rendered = renderGitPreCommitHook();
+  // @req FR-NODE-338 AC-1 — git runs only an executable hook, and the atomic replace drops the mode.
+  const writeHook = async (): Promise<void> => {
+    if (dryRun) return;
+    await mkdir(path.dirname(hookPath), { recursive: true });
+    await transaction.write(hookPath, rendered);
+    await chmod(hookPath, 0o755);
+  };
   if (existing === undefined) {
-    if (!dryRun) {
-      await mkdir(path.dirname(hookPath), { recursive: true });
-      await transaction.write(hookPath, renderGitPreCommitHook());
-    }
+    await writeHook();
     output.created.push(hookPath);
+    return;
+  }
+  if (sameExceptLineEndings(existing, rendered)) {
+    output.skipped.push(hookPath);
+    return;
+  }
+  // @req FR-NODE-338 AC-1 — only a byte-identical older render is ours to replace; one with an edit is the operator's.
+  if (sameExceptLineEndings(existing, LEGACY_GIT_PRE_COMMIT_HOOK)) {
+    await writeHook();
+    output.updated.push(hookPath);
     return;
   }
   if (existing.includes(GIT_PRE_COMMIT_RUNNER)) {
     output.skipped.push(hookPath);
+    warnings.push(
+      `${hookPath} runs ${GIT_PRE_COMMIT_RUNNER} but differs from the hook this release installs, so it was left unchanged. ` +
+        `If it calls node "\${CLAUDE_PROJECT_DIR:-.}/${GIT_PRE_COMMIT_RUNNER}" as older releases did, a commit in a worktree without the runner fails; ` +
+        "make it exit 0 when the runner or node is missing, as the hook speckiwi init writes to a new repository does."
+    );
     return;
   }
   warnings.push(
     "Existing .git/hooks/pre-commit hook left unchanged; speckiwi did not overwrite it. " +
       `Delegate to node ${GIT_PRE_COMMIT_RUNNER} manually to enable the pre-commit gate.`
   );
+}
+
+/**
+ * @req IR-CLI-047 AC-4 AC-5 — two ways the installed gate never runs, told rather than repaired: the
+ * project's ignore rules and its hooks location are its own. A runner git ignores is never committed,
+ * so other worktrees and clones lack it. Outside a git working tree every check answers nothing.
+ */
+async function warnAboutHookReach(root: string, warnings: string[]): Promise<void> {
+  const env = environmentWithoutRepositoryLocation();
+  // `-v` exits 0 for a path a negation re-includes too, so only `-q` decides; `-v -z` then names the
+  // rule with its source unquoted, as fields separated by NUL.
+  if ((await git(root, ["check-ignore", "-q", "--", GIT_PRE_COMMIT_RUNNER], env)).code === 0) {
+    const named = await git(root, ["check-ignore", "-v", "-z", "--stdin"], env, `${GIT_PRE_COMMIT_RUNNER}\0`);
+    const [source = "", line = "", pattern = ""] = named.stdout.split("\0");
+    if (source !== "") warnings.push(ignoredRunnerWarning(source, line, pattern));
+  }
+  // The installer writes into the hooks directory of the common git directory, so the gate runs exactly
+  // when git's own answer for this checkout names that directory, however core.hooksPath spells it.
+  const hooksPath = await git(root, ["config", "--get", "core.hooksPath"], env);
+  const location = hooksPath.code === 0 ? hooksPath.stdout.trim() : "";
+  const runsFrom = await git(root, ["rev-parse", "--git-path", "hooks"], env);
+  const commonDir = await git(root, ["rev-parse", "--git-common-dir"], env);
+  // `config --get` reads the global setting outside any repository too, where there is no hooks
+  // directory to compare and nothing speckiwi installed: either rev-parse failing means no repository.
+  if (runsFrom.code !== 0 || commonDir.code !== 0) return;
+  if (location !== "" && !samePath(path.resolve(root, runsFrom.stdout.trim()), path.resolve(root, commonDir.stdout.trim(), "hooks"))) {
+    warnings.push(
+      `git runs hooks from core.hooksPath (${location}), so it never runs the .git/hooks/pre-commit speckiwi installs; ` +
+        `call node ${GIT_PRE_COMMIT_RUNNER} from the pre-commit hook there to keep the gate.`
+    );
+  }
+}
+
+/**
+ * @req IR-CLI-047 AC-4 — the rule and the file git names, and no lines to add: which lines re-include
+ * the runner depends on every rule above it, in that file and in the others, so the warning hands the
+ * caller git's own check instead of a recipe that holds for some layouts only.
+ */
+function ignoredRunnerWarning(source: string, line: string, pattern: string): string {
+  return (
+    `git ignores ${GIT_PRE_COMMIT_RUNNER} by the rule ${pattern} at ${source}:${line}, so it is never committed and other worktrees and clones lack it; ` +
+    "the pre-commit gate passes there without checking. Change the ignore rules so that git tracks docs/.kiwi/hooks and commit it; " +
+    `\`git check-ignore -v ${GIT_PRE_COMMIT_RUNNER}\` prints the rule that still ignores it. Git cannot re-include a file inside an excluded directory, ` +
+    "so a rule on a directory such as .kiwi/ needs that directory re-included first."
+  );
+}
+
+/** Two paths name the same location; Windows compares them without regard to case. */
+function samePath(left: string, right: string): boolean {
+  const normalise = (value: string): string => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
+  return normalise(left) === normalise(right);
 }
 
 async function installClaudeSettings(

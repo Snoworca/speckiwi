@@ -184,6 +184,12 @@ export const SSOT_LITERAL_REGISTRY: readonly SsotLiteralEntry[] = [
     role: "unshaped",
     reason: "Same as GIT_PRE_COMMIT_RUNNER."
   },
+  {
+    name: "LEGACY_GIT_PRE_COMMIT_HOOK",
+    module: "src/core/bootstrap/init-project.ts",
+    role: "unshaped",
+    reason: "The whole hook an older release wrote, compared byte for byte; it carries no version, and a criterion never quotes it as a value."
+  },
 
   // ── src/core/types.ts ──────────────────────────────────────────────────────────────────────
   {

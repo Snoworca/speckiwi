@@ -92,9 +92,9 @@ describe("FR-NODE-127 AC-5 — validate answers what append answers; the install
     expect(init.exit, JSON.stringify(init.payload)).toBe(0);
 
     const hook = await readFile(path.join(root, ".git", "hooks", "pre-commit"), "utf8");
-    const runnerLine = hook.split("\n").find((line) => line.startsWith("node "));
-    expect(runnerLine, "the installed hook delegates to one node runner").toBeDefined();
-    const runnerPath = /docs\/\.kiwi\/hooks\/[\w.-]+\.mjs/.exec(runnerLine ?? "")?.[0];
+    const runnerLines = hook.split("\n").filter((line) => /^(exec )?node /.test(line));
+    expect(runnerLines, "the installed hook delegates to one node runner").toHaveLength(1);
+    const runnerPath = /docs\/\.kiwi\/hooks\/[\w.-]+\.mjs/.exec(hook)?.[0];
     expect(runnerPath).toBe("docs/.kiwi/hooks/pre-commit.mjs");
     const runner = await readFile(path.join(root, ...(runnerPath as string).split("/")), "utf8");
 
