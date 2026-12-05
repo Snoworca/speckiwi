@@ -4,19 +4,26 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PassThrough } from "node:stream";
 import { main } from "../../../src/cli/index.js";
 import { createMcpServer } from "../../../src/mcp/server.js";
 import { initProject } from "../../../src/core/bootstrap/init-project.js";
 import { removeProject } from "../../../src/core/bootstrap/remove-project.js";
 import { upgradeProject } from "../../../src/core/bootstrap/upgrade-project.js";
+import { RUN_STATE_ENTRIES, RUN_STATE_MARKER, STATUS_CACHE_MARKER } from "../../../src/core/bootstrap/status-cache-gitignore.js";
 import { resolveProjectRoot } from "../../../src/core/project-root.js";
 
 // @req FR-NODE-314 — speckiwi init left kiwi/.status.json, a derived cache every mutation rewrites,
 // untracked in a consumer's repository, so `git add -A` staged it (reproduced 2026-11-17 with 5.5.1).
 
+// init now asks git about three paths instead of one; under load a case passes 5 s.
+vi.setConfig({ testTimeout: 60_000 });
+
 const ENTRY = "kiwi/.status.json";
+/** The two blocks init writes into a .gitignore that decides about none of their paths (FR-NODE-340). */
+const STATUS_BLOCK = `${STATUS_CACHE_MARKER}\n${ENTRY}\n`;
+const RUN_BLOCK = `${RUN_STATE_MARKER}\n${RUN_STATE_ENTRIES.join("\n")}\n`;
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 function git(cwd: string, ...args: string[]): string {
@@ -57,11 +64,9 @@ describe("FR-NODE-314 AC-1 — init and upgrade add the entry", () => {
   it("init writes a marked entry, reports the file, and git then leaves the cache out", async () => {
     const root = await repository();
     const output = await init(root);
-    const lines = (await gitignoreOf(root)).split("\n");
-    expect(lines.at(-1)).toBe("");
-    expect(lines.at(-2)).toBe(ENTRY);
-    expect(lines.at(-3)).toMatch(/^#.*SpecKiwi/);
-    expect(lines.length).toBe(3);
+    // @req FR-NODE-340 AC-1 — the cache block, then the run-state block, and nothing else.
+    expect(await gitignoreOf(root)).toBe(`${STATUS_BLOCK}${RUN_BLOCK}`);
+    expect(STATUS_CACHE_MARKER).toMatch(/^#.*SpecKiwi/);
     expect(reported(output)).toContain(".gitignore");
     await mkdir(path.join(root, "kiwi"), { recursive: true });
     await writeFile(path.join(root, ENTRY), "{}", "utf8");
@@ -75,8 +80,7 @@ describe("FR-NODE-314 AC-1 — init and upgrade add the entry", () => {
     await writeFile(path.join(root, ".gitignore"), "dist/\n", "utf8");
     const result = await upgradeProject(await resolveProjectRoot(root, root), { apply: true, installSkills: false, registerMcp: false });
     expect(result.ok, JSON.stringify(result.error)).toBe(true);
-    expect((await gitignoreOf(root)).split("\n").slice(-2)).toEqual([ENTRY, ""]);
-    expect((await gitignoreOf(root)).startsWith("dist/\n#")).toBe(true);
+    expect(await gitignoreOf(root)).toBe(`dist/\n${STATUS_BLOCK}${RUN_BLOCK}`);
   });
 });
 
@@ -90,18 +94,25 @@ describe("FR-NODE-314 AC-1 — the CLI and MCP surfaces", () => {
     const result = (await createMcpServer({ root: viaMcp }).callTool("init_project", { target: "v0.1.0", scope: "App:APP" })) as { ok: boolean };
     expect(result.ok).toBe(true);
     expect(await gitignoreOf(viaCli)).toBe(await gitignoreOf(viaMcp));
-    expect((await gitignoreOf(viaCli)).split("\n").slice(-2)).toEqual([ENTRY, ""]);
+    expect(await gitignoreOf(viaCli)).toBe(`dist/\n${STATUS_BLOCK}${RUN_BLOCK}`);
   });
 });
 
 describe("FR-NODE-314 AC-2 AC-7 — a rule that already decides is left alone", () => {
-  for (const existing of ["kiwi/\n", "*.json\n", `${ENTRY}\n`, "/kiwi/.status.json\n"]) {
+  // A rule that decides about the cache keeps its block out; the run-state block follows its own rules
+  // (FR-NODE-340), so only `kiwi/`, which decides about all three paths, leaves the file as it was.
+  for (const [existing, after] of [
+    ["kiwi/\n", "kiwi/\n"],
+    ["*.json\n", `*.json\n${RUN_BLOCK}`],
+    [`${ENTRY}\n`, `${ENTRY}\n${RUN_BLOCK}`],
+    ["/kiwi/.status.json\n", `/kiwi/.status.json\n${RUN_BLOCK}`]
+  ]) {
     // @req FR-NODE-314 AC-2
-    it(`leaves a .gitignore holding ${JSON.stringify(existing)} byte-identical`, async () => {
+    it(`adds no cache entry to a .gitignore holding ${JSON.stringify(existing)} and keeps its lines`, async () => {
       const root = await repository(existing);
       const output = await init(root);
-      expect(await gitignoreOf(root)).toBe(existing);
-      expect(reported(output)).not.toContain(".gitignore");
+      expect(await gitignoreOf(root)).toBe(after);
+      expect(reported(output).includes(".gitignore")).toBe(after !== existing);
     });
   }
 
@@ -148,7 +159,7 @@ describe("FR-NODE-314 review round 1 — what the entry and the warnings say", (
     const root = await repository("dist/\n");
     await writeFile(path.join(root, ".git", "info", "exclude"), "kiwi/\n", "utf8");
     await init(root);
-    expect((await gitignoreOf(root)).split("\n").slice(-2)).toEqual([ENTRY, ""]);
+    expect(await gitignoreOf(root)).toBe(`dist/\n${STATUS_BLOCK}${RUN_BLOCK}`);
   });
 
   // @req FR-NODE-314 AC-2
@@ -187,8 +198,7 @@ describe("FR-NODE-314 AC-3 — existing lines, line endings and the dry run", ()
     const root = await repository("node_modules/\r\ndist/\r\n");
     await init(root);
     const text = await gitignoreOf(root);
-    expect(text.startsWith("node_modules/\r\ndist/\r\n#")).toBe(true);
-    expect(text.endsWith(`\r\n${ENTRY}\r\n`)).toBe(true);
+    expect(text).toBe(`node_modules/\r\ndist/\r\n${STATUS_BLOCK}${RUN_BLOCK}`.replace(/\r?\n/g, "\r\n"));
     expect(text.replace(/\r\n/g, "")).not.toContain("\n");
   });
 
@@ -199,7 +209,7 @@ describe("FR-NODE-314 AC-3 — existing lines, line endings and the dry run", ()
     const lines = (await gitignoreOf(root)).split("\n");
     expect(lines[0]).toBe("node_modules/");
     expect(lines[1]).toMatch(/^#.*SpecKiwi/);
-    expect(lines.slice(2)).toEqual([ENTRY, ""]);
+    expect(lines.slice(2)).toEqual([ENTRY, RUN_STATE_MARKER, ...RUN_STATE_ENTRIES, ""]);
   });
 
   // @req FR-NODE-314 AC-3

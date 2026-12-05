@@ -8,7 +8,7 @@ import { mutationOk } from "../mutation/guards.js";
 import { withSrsMutationLock } from "../mutation/srs-lock.js";
 import { runFileTransaction, type FileTransaction } from "../patch/file-transaction.js";
 import { environmentWithoutRepositoryLocation, git } from "../root-facts.js";
-import { ensureStatusCacheIgnored } from "./status-cache-gitignore.js";
+import { ensureStatusCacheIgnored, gitIgnoreRule } from "./status-cache-gitignore.js";
 import {
   AGENT_INSTRUCTION_END_MARKER,
   AGENT_INSTRUCTION_HEADING_PREFIX,
@@ -366,13 +366,9 @@ async function installGitPreCommitHook(
  */
 async function warnAboutHookReach(root: string, warnings: string[]): Promise<void> {
   const env = environmentWithoutRepositoryLocation();
-  // `-v` exits 0 for a path a negation re-includes too, so only `-q` decides; `-v -z` then names the
-  // rule with its source unquoted, as fields separated by NUL.
-  if ((await git(root, ["check-ignore", "-q", "--", GIT_PRE_COMMIT_RUNNER], env)).code === 0) {
-    const named = await git(root, ["check-ignore", "-v", "-z", "--stdin"], env, `${GIT_PRE_COMMIT_RUNNER}\0`);
-    const [source = "", line = "", pattern = ""] = named.stdout.split("\0");
-    if (source !== "") warnings.push(ignoredRunnerWarning(source, line, pattern));
-  }
+  // Asked with the index, so a tracked runner is not ignored; a negation that matches re-includes it.
+  const { rule } = await gitIgnoreRule(root, GIT_PRE_COMMIT_RUNNER, false);
+  if (rule !== null && !rule.pattern.startsWith("!")) warnings.push(ignoredRunnerWarning(rule.source, rule.line, rule.pattern));
   // The installer writes into the hooks directory of the common git directory, so the gate runs exactly
   // when git's own answer for this checkout names that directory, however core.hooksPath spells it.
   const hooksPath = await git(root, ["config", "--get", "core.hooksPath"], env);

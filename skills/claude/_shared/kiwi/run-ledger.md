@@ -289,7 +289,7 @@ verb 마다 세 번 쓴다. **동작 앞에 의도(intent) 1줄, 동작 뒤에 �
 }
 ```
 
-`kiwi/waves.jsonl` 은 `CP-07` 에서 **제외한다** — 정책상 추적되지 않으므로 어느 트리와도 맞을 수 없고, 포함하면 복원 단계 전체가 중단된다.
+`kiwi/waves.jsonl` 은 `CP-07` 에서 **제외한다** — 체크아웃마다 따로 쓰는 run 저널이라 어느 트리와도 맞을 수 없고, 포함하면 복원 단계 전체가 중단된다. `speckiwi init` 과 `upgrade` 가 이 파일과 `kiwi/orchestrator/` 를 `.gitignore` 의 SpecKiwi 표식 블록에 넣는다. 이미 git 이 이 파일을 추적하는 저장소는 `git rm --cached kiwi/waves.jsonl` 로 추적을 풀 수 있다 — 도구는 인덱스를 바꾸지 않는다.
 
 이 기본값은 두 곳이 읽는다: 분해가 wave 항목의 `files[]` 에서 빼는 경로(`--sds` 면 `kiwi-sds` 가 wave SDS 의 Files 에서 빼는 경로도 — SDS 경로가 `orchestrator-only` 인 근거가 `CP-07` 이다), 그리고 호스트가 병합 뒤 처리하는 레시피 어휘. `CP-02` 와 `CP-07` 이 보편 기본값이므로 **모든 저장소에 호스트 처리 경로가 존재한다**.
 
