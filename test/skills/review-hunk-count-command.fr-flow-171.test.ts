@@ -82,6 +82,13 @@ describe("FR-FLOW-171 AC-10 — every shipped copy writes out the same counting 
     for (const [index, command] of commands.entries()) expect(command, COPIES[index]).not.toBe("");
     expect(new Set(commands).size).toBe(1);
   });
+
+  it.each(COPIES)("FR-FLOW-171 AC-1: %s says comparison 2 groups without the + or - prefix, as the command does", (copy) => {
+    const text = readRepoFile(copy);
+    expect(text).toContain("`+`·`-` 접두 없이 순서대로 이은 것이 같으면 같은 묶음이다");
+    expect(text).toContain("옮긴 줄에 그 줄 말고 앵커로 쓸 심볼 이름이 없을 때(`}` 한 줄처럼)");
+    expect(text).not.toContain("`+`·`-` 접두와 함께 순서대로 이은 것");
+  });
 });
 
 describe.each(COPIES)("FR-FLOW-171 AC-1 — the counting command counts distinct hunk bodies (%s)", (copy) => {
@@ -128,6 +135,33 @@ describe.each(COPIES)("FR-FLOW-171 AC-1 — the counting command counts distinct
     const before = "-- note one\nselect 1;\nkeep\nkeep\n-- note two\nselect 2;\n";
     const after = "select 1;\nkeep\nkeep\nselect 2;\n";
     expect(await count(copy, "Q.sql", before, after)).toBe("2 2 0");
+  });
+
+  // GitHub issue 52: comparison 3 drops one leading + or - before comparing anchors, so a moved line's
+  // + hunk and - hunk offer one anchor between them; counted as two bodies, a moved line with no symbol
+  // name besides itself, such as a lone brace, left no honest row able to pass.
+  it("FR-FLOW-171 AC-1: counts a lone brace moved elsewhere as one body", async () => {
+    const before = "}\na\nkeep\nkeep\nb\n";
+    const after = "a\nkeep\nkeep\nb\n}\n";
+    expect(await count(copy, "R.ts", before, after)).toBe("1 2 0");
+  });
+
+  it("FR-FLOW-171 AC-1: counts a line moved elsewhere in the file as one body", async () => {
+    const before = "moved();\na\nkeep\nkeep\nb\n";
+    const after = "a\nkeep\nkeep\nb\nmoved();\n";
+    expect(await count(copy, "M.ts", before, after)).toBe("1 2 0");
+  });
+
+  it("FR-FLOW-171 AC-1: counts a block of lines moved elsewhere as one body", async () => {
+    const before = "first();\nsecond();\na\nkeep\nkeep\nb\n";
+    const after = "a\nkeep\nkeep\nb\nfirst();\nsecond();\n";
+    expect(await count(copy, "N.ts", before, after)).toBe("1 2 0");
+  });
+
+  it("FR-FLOW-171 AC-1: keeps a moved line apart when one side of the move carries another line", async () => {
+    const before = "moved();\na\nkeep\nkeep\nb\n";
+    const after = "a\nkeep\nkeep\nb\nmoved();\nextra();\n";
+    expect(await count(copy, "P.ts", before, after)).toBe("2 2 0");
   });
 
   it("groups the same rename whether its line ends in CRLF or LF", async () => {
