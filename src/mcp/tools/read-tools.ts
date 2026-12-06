@@ -46,6 +46,7 @@ import { resultToMcp } from "../errors.js";
 import { ORCHESTRATE_TOOL_BINDINGS, orchestrateArgv, type OrchestrateToolBinding } from "../../cli/commands/orchestrate.js";
 import { declareSessionProcess } from "../../core/orchestrator/run-lock.js";
 import { registerRoadmapTools } from "./roadmap-tools.js";
+import { withOtherSrsRoots } from "../../core/other-srs-roots.js";
 
 /**
  * The parsed SRS one read answers from. Like {@link projectRoot}, it takes the per-call root from
@@ -383,7 +384,8 @@ export function registerReadTools(server: McpServerHandle, deps: McpDependencies
       const bounded = mcpReadEnvelope(parsed, {}, diagnostics, input);
       return mcpFailure("NOT_FOUND", (error as Error).message, {
         diagnostics: bounded.diagnostics,
-        recovery: { tool: "search_requirements", message: "Search for the requirement ID or title, then retry get_requirement with the exact ID." },
+        // @req FR-NODE-345 AC-1 AC-3 — the other SRS roots of the repository are named, never read.
+        recovery: await withOtherSrsRoots(parsed.root.root, { tool: "search_requirements", message: "Search for the requirement ID or title, then retry get_requirement with the exact ID." }),
         metadata: {
           diagnosticsSummary: bounded.diagnosticsSummary,
           ...(bounded.diagnosticsTruncation ? { diagnosticsTruncation: bounded.diagnosticsTruncation } : {})

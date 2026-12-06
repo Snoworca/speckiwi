@@ -12,6 +12,8 @@ export interface McpRecoveryHint {
   // the caller after a recovery it cannot perform. @req FR-MCP-055
   tool?: string;
   message?: string;
+  /** @req FR-NODE-345 AC-1 — other SRS roots of the repository, named for a requirement not found here. */
+  otherSrsRoots?: string[];
 }
 
 export function toStructuredError(error: { code: string; message: string }): McpStructuredError {

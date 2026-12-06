@@ -42,7 +42,8 @@ import { planCompletedWorkMigration } from "../../core/completed-work/migration.
 import { parseFilter } from "../options.js";
 import { writeHuman, writeJson } from "../formatters.js";
 import { exitCodeFor } from "../exit.js";
-import { readRecoveryForCommand, writeCliStructuredError } from "../errors.js";
+import { readRecoveryForCommand, writeCliStructuredError, type CliRecoveryHint } from "../errors.js";
+import { otherSrsRootsSentence, withOtherSrsRoots } from "../../core/other-srs-roots.js";
 import {
   workflowArtifacts,
   workflowPipelineCompact,
@@ -134,14 +135,23 @@ function outputRead<T extends object>(context: CliContext, options: ReadOutputOp
   else writeHuman(context.io, value);
 }
 
-function readFailure(context: CliContext, command: Command, options: { json?: boolean }, code: string, message: string, recoveryCommand: string): void {
+function readFailure(
+  context: CliContext,
+  command: Command,
+  options: { json?: boolean },
+  code: string,
+  message: string,
+  recoveryCommand: string,
+  recovery: CliRecoveryHint = readRecoveryForCommand(recoveryCommand)
+): void {
   const exitCode = exitCodeFor(code);
   if (options.json) {
-    writeCliStructuredError(context.io, code, message, { recovery: readRecoveryForCommand(recoveryCommand) });
+    writeCliStructuredError(context.io, code, message, { recovery });
     command.setOptionValue("exitCode", exitCode);
     return;
   }
-  command.error(message, { exitCode });
+  // @req FR-NODE-345 AC-1 — a person reading the error learns of the other roots too.
+  command.error(recovery.otherSrsRoots ? `${message}. ${otherSrsRootsSentence(recovery.otherSrsRoots)}` : message, { exitCode });
 }
 
 function targetExists(workspace: ParsedWorkspace, target: string): boolean {
@@ -529,7 +539,9 @@ export function registerReadCommands(command: Command, context: CliContext): voi
       try {
         outputRead(context, { json, diagnosticsLimit: options.diagnosticsLimit }, workspace, getRequirement(workspace, id, { includeMarkdown: options.markdown }));
       } catch (error) {
-        readFailure(context, command, { json }, "NOT_FOUND", (error as Error).message, "show");
+        // @req FR-NODE-345 AC-1 AC-3 — the other SRS roots of the repository are named, never read.
+        const recovery = await withOtherSrsRoots(workspace.root.root, readRecoveryForCommand("show"));
+        readFailure(context, command, { json }, "NOT_FOUND", (error as Error).message, "show", recovery);
       }
     });
 

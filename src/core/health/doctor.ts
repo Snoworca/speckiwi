@@ -16,6 +16,7 @@ import { STATUS_CACHE_ENTRY, trackedStatusCacheWarning } from "../bootstrap/stat
 import { NODE_FLOOR, PACKAGE_VERSION, engineFloorVersion, parseNodeFloor, type NodeFloor, type NodeVersionTuple } from "../package-version.js";
 import { bundledSkillsBaseDir, deprecatedCodexCandidates, removeManagedKiwiSkills, resolveDeprecatedCodexSkillsRoot, resolveSkillDestinationRoot } from "../skills/install-skill.js";
 import type { SkillInstallOptions } from "../skills/types.js";
+import { otherSrsRootsOf, otherSrsRootsSentence } from "../other-srs-roots.js";
 
 // @req IR-CLI-065
 // IR-CLI-065 — `speckiwi doctor` consolidated environment health diagnosis.
@@ -758,6 +759,27 @@ async function checkProjectRootIsGitToplevel(
   };
 }
 
+/**
+ * @req FR-NODE-345 AC-4 — other directories of the repository with their own SRS. One session's MCP
+ * server reads one root, so a requirement under another is NOT_FOUND here; the project learns of the
+ * layout before an agent does. Run from a module root the check above warns as well.
+ */
+async function checkOtherSrsRoots(rootPath: string): Promise<DoctorCheck> {
+  const topic = "other SRS roots in the repository";
+  const label = "Other SRS roots";
+  const roots = await otherSrsRootsOf(rootPath);
+  if (roots.length === 0) {
+    return { topic, label, state: "ok", message: "no other directory of the repository holds docs/spec/00.index.md", remediation: "No action needed; this is the repository's only SRS root." };
+  }
+  return {
+    topic,
+    label,
+    state: "warn",
+    message: `${roots.length} other ${roots.length === 1 ? "directory holds" : "directories hold"} their own SRS: ${roots.join(", ")}`,
+    remediation: `${otherSrsRootsSentence(roots)} The supported layout is one SRS at the git top level.`
+  };
+}
+
 // @req IR-CLI-065
 /** Active Target set: the index must declare a non-empty Active Target. */
 function checkActiveTarget(workspace: ParsedWorkspace): DoctorCheck {
@@ -929,6 +951,7 @@ export async function diagnoseHealth(
     // FR-NODE-179 — the unwritten `SRS root == git top level` invariant, checked where a project
     // reads about what is wrong with it rather than only in the orchestrator gate.
     await checkProjectRootIsGitToplevel(workspace.root.root, options.gitToplevelResolver),
+    await checkOtherSrsRoots(workspace.root.root),
     await checkStatusCacheTracked(workspace.root.root),
     checkActiveTarget(workspace),
     checkScopeTargetConsistency(workspace),

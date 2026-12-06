@@ -6,6 +6,8 @@ import { writeJson } from "./formatters.js";
 export interface CliRecoveryHint {
   command: string;
   message?: string;
+  /** @req FR-NODE-345 AC-1 — other SRS roots of the repository, named for a requirement not found here. */
+  otherSrsRoots?: string[];
 }
 
 export interface CliStructuredError {
