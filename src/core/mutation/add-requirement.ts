@@ -388,7 +388,7 @@ async function addRequirementUnlocked(root: ProjectRoot, input: NormalizedAddReq
     // got `test` (path-like), so `Manual QA on staging` landed at `verified` and release readiness
     // then reported it unresolvable — on a row that can no longer be edited.
     const unresolved = collectEvidenceReferenceIssuesForRecord(root.root, { id: "", verificationEvidence: renderedEvidenceRows(resolvedInput) });
-    if (unresolved.length > 0) return mutationFail("MUTATION_DENIED", describeEvidenceRefusal(unresolved, root.root));
+    if (unresolved.length > 0) return mutationFail("MUTATION_DENIED", describeEvidenceRefusal(unresolved, root.root, "unwritten"));
   }
   const unsafeCell = assertSafeAddRequirementTableCells(resolvedInput);
   if (unsafeCell) return unsafeCell;
@@ -582,7 +582,7 @@ async function promoteStepRequirementUnlocked(root: ProjectRoot, input: PromoteS
     }
     const unresolved = collectEvidenceReferenceIssuesForRecord(root.root, stepRecord);
     if (unresolved.length > 0) {
-      return mutationFail("MUTATION_DENIED", describeEvidenceRefusal(unresolved, root.root)) as MutationResult<AddRequirementOutput>;
+      return mutationFail("MUTATION_DENIED", describeEvidenceRefusal(unresolved, root.root, "unwritten")) as MutationResult<AddRequirementOutput>;
     }
   }
 

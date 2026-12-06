@@ -126,6 +126,8 @@ export function assertEditable(record: RequirementRecord): MutationResult | unde
       `(2) make this edit again, and if it leaves an acceptance criterion unchecked, tick it once it is met with check_acceptance_criteria (CLI: speckiwi check-ac ${id} <AC-n>) and make sure an evidence row covers it (add_verification_evidence); ` +
       `edit_acceptance_criterion keeps a criterion's tick (CLI: speckiwi edit-ac), so make sure the evidence covers its new sentence; ` +
       `(3) update_status ${id} back to verified with a reason saying what changed (CLI: speckiwi update-status ${id} verified --reason "<what changed>"), which checks the acceptance criteria and evidence again. ` +
+      // @req FR-NODE-344 AC-3
+      `Step (3) also refuses an evidence row whose Reference does not resolve: repair such a row in step (2) with edit_requirement_table_rows (CLI: its input object on stdin to speckiwi edit-requirement-table-rows --input-json -), the test file in Reference and the command in Notes. ` +
       `To see first whether step (3) would pass: speckiwi update-status ${id} verified --dry-run. ` +
       `When only a reference went stale, because a file was moved or another requirement was discarded, leave the Status and run speckiwi repair references diagnose.`
   );

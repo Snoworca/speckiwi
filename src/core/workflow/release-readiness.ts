@@ -283,7 +283,7 @@ const EVIDENCE_ISSUE_CAUSE: Record<string, string> = {
  * Clauses are joined by ` | `: `; ` is what separates references inside one cell.
  * @req FR-NODE-295 AC-1 AC-2 AC-3
  */
-export function describeEvidenceIssues(issues: readonly EvidenceReferenceIssue[], projectRoot: string): string {
+export function describeEvidenceIssues(issues: readonly EvidenceReferenceIssue[], projectRoot: string, rows: EvidenceRowsState): string {
   const clauses = issues
     .map((issue) => {
       const row = issue.evidenceId ? `${issue.evidenceId} ` : "";
@@ -299,12 +299,40 @@ export function describeEvidenceIssues(issues: readonly EvidenceReferenceIssue[]
     })
     .join(" | ");
   // @req FR-NODE-293 AC-7 — once per message, so a malformed line list is corrected where it is written.
-  if (!issues.some((issue) => issue.issue === "missing")) return clauses;
-  return `${clauses}. Accepted local forms: ${LOCAL_REFERENCE_FORMS}; several references are separated by \`;\``;
+  const forms = issues.some((issue) => issue.issue === "missing") ? `. Accepted local forms: ${LOCAL_REFERENCE_FORMS}; several references are separated by \`;\`` : "";
+  return `${clauses}${forms}${commandLineRepair(issues, rows)}`;
 }
 
-export function describeEvidenceRefusal(issues: readonly EvidenceReferenceIssue[], projectRoot: string): string {
-  return `Cannot mark verified: ${describeEvidenceIssues(issues, projectRoot)}`;
+/**
+ * Whether the rows a message is about are in the requirement block: a refused write left them out,
+ * and a repair call naming them would name nothing (FR-NODE-344 AC-1).
+ */
+export type EvidenceRowsState = "written" | "unwritten";
+
+/**
+ * @req FR-NODE-344 AC-1 — once per message, for the first reference that holds a space before its
+ * anchor: the rule stays as it is, but a refusal that names no repair sent a session to revert the
+ * SRS file with git (issue #54). The call is given as the tool's own input and, for the CLI, on stdin:
+ * a JSON argument quoted for one shell is mangled by another (PowerShell 5.1 drops its inner quotes).
+ */
+function commandLineRepair(issues: readonly EvidenceReferenceIssue[], rows: EvidenceRowsState): string {
+  const issue = issues.find((candidate) => /\s/.test(evidenceTarget(candidate.reference.trim()).split("#")[0] ?? ""));
+  if (issue === undefined) return "";
+  const rule = `. ${issue.reference.trim()} reads as a command line, not a file: a test row's Reference names the test file and the command that ran it goes in Notes.`;
+  if (rows === "unwritten" || issue.evidenceId === undefined) return `${rule} Write the row that way instead`;
+  const call = JSON.stringify({
+    id: issue.requirementId,
+    section: "verification_evidence",
+    operations: [{ kind: "update", rowId: issue.evidenceId, values: { reference: "<test file>", notes: "<command>" } }]
+  });
+  return (
+    `${rule} Repair row ${issue.evidenceId} while the requirement is not verified with edit_requirement_table_rows ${call} ` +
+    `(CLI: give that object on stdin to speckiwi edit-requirement-table-rows --input-json -; in JSON a backslash is written \\\\)`
+  );
+}
+
+export function describeEvidenceRefusal(issues: readonly EvidenceReferenceIssue[], projectRoot: string, rows: EvidenceRowsState): string {
+  return `Cannot mark verified: ${describeEvidenceIssues(issues, projectRoot, rows)}`;
 }
 
 function commandPolicyViolation(record: RequirementRecord, row: EvidenceRow, reference: string, policy: string): CommandEvidencePolicyViolation {

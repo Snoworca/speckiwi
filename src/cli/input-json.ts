@@ -199,13 +199,17 @@ function payloadOptions(spec: ToolSpec, command: Command | undefined, program: C
   return [...options.values()];
 }
 
-/** Reads all of stdin as a UTF-8 string (used for `--input-json -` and piped input). */
+/**
+ * Reads all of stdin as a UTF-8 string (used for `--input-json -` and piped input).
+ * @req FR-NODE-344 AC-5 — without the one leading byte order mark Windows PowerShell 5.1 writes
+ * before text it pipes to a program; read as text it is the first character of the JSON.
+ */
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string));
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks).toString("utf8").replace(/^\uFEFF/, "");
 }
 
 /** A JSON value is a usable --input-json payload only when it is a plain, non-array object. */

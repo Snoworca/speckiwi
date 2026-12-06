@@ -61,7 +61,7 @@ export function judgeWrittenEvidence(
   const warnings =
     unresolved.length === 0
       ? []
-      : [diagnostic("SRS-W082", "warning", `${record.id} Verification Evidence does not resolve yet: ${describeEvidenceIssues(unresolved, projectRoot)}`, { filePath: record.filePath, requirementId: record.id })];
+      : [diagnostic("SRS-W082", "warning", `${record.id} Verification Evidence does not resolve yet: ${describeEvidenceIssues(unresolved, projectRoot, "written")}`, { filePath: record.filePath, requirementId: record.id })];
   return { unresolved, warnings };
 }
 
@@ -103,7 +103,7 @@ async function addVerificationEvidenceUnlocked(root: ProjectRoot, input: AddEvid
   const row = { id: next, type: input.type, reference: input.reference, covers, notes };
   const { unresolved, warnings } = judgeWrittenEvidence(root.root, loaded.record, [row]);
   if (unresolved.length > 0 && loaded.record.status === "verified") {
-    return mutationFail("MUTATION_DENIED", `${input.id} is verified, so its evidence must resolve: ${describeEvidenceIssues(unresolved, root.root)}`);
+    return mutationFail("MUTATION_DENIED", `${input.id} is verified, so its evidence must resolve: ${describeEvidenceIssues(unresolved, root.root, "unwritten")}`);
   }
   // @req FR-NODE-259 AC-2 @req FR-NODE-278 AC-3 — under the table's own header, the table made when missing.
   const insert = planSectionRowsInsert(loaded.file, loaded.record, "Verification Evidence", [

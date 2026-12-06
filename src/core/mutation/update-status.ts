@@ -19,6 +19,19 @@ import { collectEvidenceReferenceIssuesForRecord, describeEvidenceRefusal, unnam
 import { todayStamp } from "../date-stamp.js";
 import { parseWorkspace } from "../parser/workspace-parser.js";
 import { requirementReferenceRewrites } from "./requirement-references.js";
+import { judgeWrittenEvidence } from "./add-evidence.js";
+import type { Diagnostic } from "../types.js";
+
+/**
+ * @req FR-NODE-344 AC-2 — leaving `verified` is never refused, but a row the way back would refuse is
+ * named now, while it can still be repaired, instead of at the promotion (issue #54).
+ */
+function unresolvedOnLeavingVerified(projectRoot: string, record: RequirementRecord): Diagnostic[] {
+  return judgeWrittenEvidence(projectRoot, record, record.verificationEvidence).warnings.map((warning) => ({
+    ...warning,
+    message: `${warning.message}; update_status back to verified is refused until these rows are repaired`
+  }));
+}
 
 /**
  * SRS-MD-Rules v1.1.0 §30.3 — `reason` 제공 시 Change Notes row 가 동일 atomic transaction 으로 append.
@@ -194,7 +207,7 @@ async function updateStatusUnlocked(root: ProjectRoot, input: UpdateStatusInput,
       );
     }
     const unresolved = collectEvidenceReferenceIssuesForRecord(root.root, nextRecord);
-    if (unresolved.length > 0) return mutationFail("MUTATION_DENIED", describeEvidenceRefusal(unresolved, root.root));
+    if (unresolved.length > 0) return mutationFail("MUTATION_DENIED", describeEvidenceRefusal(unresolved, root.root, "written"));
   }
   const statusWrite = planMetadataWrite(loaded.file, loaded.record, "Status", input.status);
   if (!statusWrite.ok) return mutationFail("MUTATION_DENIED", statusWrite.message);
@@ -238,9 +251,10 @@ async function updateStatusUnlocked(root: ProjectRoot, input: UpdateStatusInput,
   if (rollupRefusal) return mutationFail("MUTATION_DENIED", rollupRefusal);
   const applied = await applyPatchPlans([plan, ...otherPlans], { dryRun });
   const rollup = applied.written ? await syncIndexRollupsAfterWrite(root) : undefined;
+  const leaving = loaded.record.status === "verified" && input.status !== "verified" ? unresolvedOnLeavingVerified(root.root, loaded.record) : [];
   return {
     ...withMutationEnvelope(
-    mutationOk({ id: input.id, status: input.status, written: applied.written }, rollup?.diagnostics),
+    mutationOk({ id: input.id, status: input.status, written: applied.written }, [...leaving, ...(rollup?.diagnostics ?? [])]),
     mutationEnvelopeFromPlan("update_status", plan, dryRun, applied.written)
     ),
     ...rollup?.fields

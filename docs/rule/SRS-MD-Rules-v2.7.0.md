@@ -1101,6 +1101,7 @@ A criterion that this repository's automated tests cannot reproduce, such as a c
 | `Demo` | A demo video, screenshot, or demonstration record |
 | `Monitoring` | An operational log, metric, alert, or dashboard |
 | `Manual` | A manual verification record |
+| `Command` | A command that ran the verification, recorded as the evidence itself |
 
 ### 22.3 Evidence ID Rules
 
@@ -1118,6 +1119,7 @@ A criterion that this repository's automated tests cannot reproduce, such as a c
 4. Do not write a file path that does not exist.
 5. Do not write a false URL.
 6. When evidence does not yet exist, do not change the status to `verified`.
+7. On a `Test` row, the Reference names the test file and the command that ran it goes in Notes: a command written in the Reference, such as `./gradlew test`, is read as a path and refused unless it starts with `$` or a command name the tool knows. A command recorded as the evidence itself goes on a `Command` row, and release readiness reports a command its command evidence policy does not accept.
 
 ---
 
