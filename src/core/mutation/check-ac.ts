@@ -167,9 +167,14 @@ async function editAcceptanceCriteriaUnlocked(root: ProjectRoot, input: EditAcce
   };
 }
 
+/** The note the CLI `--ac-id` help and the MCP `acId` description share. @req FR-MCP-078 AC-5 */
+export const AC_ID_OPTION_NOTE = "The number is checked against this checkout only: other branches and worktrees are not read, so keeping the numbers agreed between branches is the user's to do.";
+
 export interface AppendAcceptanceCriterionInput {
   id: string;
   text: string;
+  /** The number to write instead of the next one, such as one parallel branches reserved. @req FR-MCP-078 */
+  acId?: string;
   dryRun?: boolean;
   ignoreLock?: boolean;
   skipLock?: boolean;
@@ -195,6 +200,26 @@ function endOfListItem(lines: readonly string[], itemLine: number): number {
   return end;
 }
 
+const CRITERION_ID_RE = /^AC-[1-9][0-9]*$/;
+/** A criterion line that writes its own `AC-<n>:` head; the parser numbers any other by position. */
+const NUMBERED_CRITERION_LINE_RE = /^-\s+\[( |x|X)]\s+AC-\d+:/;
+
+function criterionNumber(criterion: AcceptanceCriterion): number {
+  return Number(criterion.id.slice("AC-".length));
+}
+
+/**
+ * @req FR-MCP-078 AC-4 — the line a criterion numbered below the block's highest goes after: the end of
+ * the list item of the highest-numbered criterion below it, or the line before the lowest-numbered
+ * criterion when none is below. Numbers decide, not line order.
+ */
+function lineBeforeInNumberOrder(lines: readonly string[], criteria: readonly AcceptanceCriterion[], number: number): number {
+  const byNumber = [...criteria].sort((left, right) => criterionNumber(left) - criterionNumber(right));
+  const below = byNumber.filter((criterion) => criterionNumber(criterion) < number).at(-1);
+  if (below) return endOfListItem(lines, below.line);
+  return (byNumber[0]?.line ?? 1) - 1;
+}
+
 /**
  * @req FR-MCP-072 AC-2 — appends one unchecked criterion after the last criterion line, numbered one
  * above the highest number the block has ever used, expired criteria included (SRS-MD §21.2-3), so no
@@ -203,6 +228,11 @@ function endOfListItem(lines: readonly string[], itemLine: number): number {
 async function appendAcceptanceCriterionUnlocked(root: ProjectRoot, input: AppendAcceptanceCriterionInput): Promise<MutationResult> {
   const unsafe = refuseUnsafeCriterionText(input.text);
   if (unsafe) return unsafe;
+  // @req FR-MCP-078 AC-3
+  if (input.acId !== undefined && !CRITERION_ID_RE.test(input.acId)) {
+    return mutationFail("USAGE", `acId must be AC-<n>, n a positive integer without a leading zero, such as AC-9; got ${JSON.stringify(input.acId)}`);
+  }
+  const chosen = input.acId === undefined ? undefined : Number(input.acId.slice("AC-".length));
 
   const loaded = await loadRecord(root, input.id);
   if (!loaded) return mutationFail("NOT_FOUND", `Requirement not found: ${input.id}`);
@@ -212,14 +242,30 @@ async function appendAcceptanceCriterionUnlocked(root: ProjectRoot, input: Appen
   if (criteria.length === 0) {
     return mutationFail("MUTATION_DENIED", `${input.id} has no acceptance criterion line to append after; write the list with replace_acceptance_criteria`);
   }
-  const acId = `AC-${Math.max(...criteria.map((criterion) => Number(criterion.id.slice("AC-".length)))) + 1}`;
+  // @req FR-MCP-078 AC-1 AC-2 — a chosen number the block holds, expired included, is never reused.
+  const highest = Math.max(...criteria.map(criterionNumber));
+  const number = chosen ?? highest + 1;
+  const held = criteria.find((criterion) => criterionNumber(criterion) === number);
+  if (held) {
+    const state = loaded.record.acceptanceCriteria.includes(held) ? "a live criterion" : "an expired criterion";
+    return mutationFail("MUTATION_DENIED", `${held.id} is already held by ${state} of ${input.id}; a criterion number is never reused (SRS-MD §21.3), so choose a number the block has not used, or omit acId for the next one`);
+  }
+  const acId = `AC-${number}`;
   const text = textForCriterion(acId, input.text);
   if (!text.ok) return text.failure;
-  const lastLine = endOfListItem(loaded.file.lines, Math.max(...criteria.map((criterion) => criterion.line)));
+  const afterLine = number > highest ? endOfListItem(loaded.file.lines, Math.max(...criteria.map((criterion) => criterion.line))) : lineBeforeInNumberOrder(loaded.file.lines, criteria, number);
+  // @req FR-MCP-078 AC-4 — an unnumbered criterion's number is its position, so a line put before it would renumber it.
+  const shifted = criteria.find((criterion) => criterion.line > afterLine && !NUMBERED_CRITERION_LINE_RE.test(loaded.file.lines[criterion.line - 1] ?? ""));
+  if (shifted) {
+    return mutationFail(
+      "MUTATION_DENIED",
+      `${acId} would go before the unnumbered criterion at line ${shifted.line}, whose number ${shifted.id} is its position in the list, so inserting it would renumber that criterion; write the list with AC-<n>: heads first (replace_acceptance_criteria), or omit acId to append at the end`
+    );
+  }
 
   const dryRun = input.dryRun ?? false;
   const plan = createPatchPlan(loaded.file, [
-    { type: "insertLines", line: lastLine + 1, lines: [acceptanceCriterionLine(acId, text.text, false)], expectedBefore: loaded.file.lines[lastLine - 1] ?? "" }
+    { type: "insertLines", line: afterLine + 1, lines: [acceptanceCriterionLine(acId, text.text, false)], expectedBefore: loaded.file.lines[afterLine - 1] ?? "" }
   ]);
   const applied = await applyPatchPlan(plan, { dryRun });
   return {

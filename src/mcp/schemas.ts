@@ -601,8 +601,9 @@ export const toolSpecs: readonly ToolSpec[] = [
     DRY_RUN,
     IGNORE_LOCK
   ]),
-  mutationSpec("append-ac", mcp("append_acceptance_criterion", "Adds one new unchecked acceptance criterion after the last one of a requirement, numbered one above the highest number the block has ever used, expired ones included, so a retired number never returns. The existing criteria and their checked state stay as written and are not restated. The text is a single line, and the call is refused while the requirement's Status is `verified`. The tool writes the `AC-<n>:` head; do not put it in the text. Writes the requirement block."), "req-scoped", "appendAcceptanceCriterion", [
+  mutationSpec("append-ac", mcp("append_acceptance_criterion", "Adds one new unchecked acceptance criterion after the last one of a requirement, numbered one above the highest number the block has ever used, expired ones included, so a retired number never returns. The existing criteria and their checked state stay as written and are not restated. With `acId` the criterion takes that number instead, such as one parallel branches reserved: a number below the highest goes in number order, and a number the block holds, expired included, is refused. The text is a single line, and the call is refused while the requirement's Status is `verified`. The tool writes the `AC-<n>:` head; do not put it in the text. Writes the requirement block."), "req-scoped", "appendAcceptanceCriterion", [
     opt("--text <text>", "text"),
+    opt("--ac-id <id>", "acId"),
     DRY_RUN,
     IGNORE_LOCK
   ]),

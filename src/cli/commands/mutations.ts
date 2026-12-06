@@ -10,7 +10,7 @@ import { REQUIREMENT_ID_OPTION_NOTE } from "../../core/mutation/requirement-id-a
 import { updateStatus, restore } from "../../core/mutation/update-status.js";
 import { updateStability } from "../../core/mutation/update-stability.js";
 import { APPENDED_NOTE_DATE_RULE, appendSectionNote } from "../../core/mutation/append-section-note.js";
-import { appendAcceptanceCriterion, setAcceptanceCriteriaChecked, editAcceptanceCriteria } from "../../core/mutation/check-ac.js";
+import { AC_ID_OPTION_NOTE, appendAcceptanceCriterion, setAcceptanceCriteriaChecked, editAcceptanceCriteria } from "../../core/mutation/check-ac.js";
 import { addVerificationEvidence } from "../../core/mutation/add-evidence.js";
 import { LOCAL_REFERENCE_FORMS } from "../../core/parser/file-references.js";
 import { addTraceLink, setSupersede } from "../../core/mutation/add-trace.js";
@@ -701,11 +701,12 @@ export function registerMutationCommands(command: Command, context: CliContext):
       if (!result.ok) command.setOptionValue("exitCode", 5);
     });
 
-  // @req FR-MCP-072 AC-2
+  // @req FR-MCP-072 AC-2 · FR-MCP-078 AC-1 AC-5
   command
     .command("append-ac")
     .argument("<id>")
     .requiredOption("--text <text>", "the new acceptance criterion text")
+    .option("--ac-id <id>", `the criterion number to use instead of the next one, such as AC-9 that parallel branches reserved; refused when the block holds it, expired included. ${AC_ID_OPTION_NOTE}`)
     .option("--dry-run")
     .option("--ignore-lock", SAFETY_BYPASS_OPTION_HELP.mutationLock)
     .option("--json")
@@ -713,6 +714,7 @@ export function registerMutationCommands(command: Command, context: CliContext):
       const result = await appendAcceptanceCriterion(await rootFrom(command.opts()), {
         id,
         text: options.text,
+        ...(options.acId !== undefined ? { acId: options.acId } : {}),
         ...(options.dryRun ? { dryRun: true } : {}),
         ...(options.ignoreLock ? { ignoreLock: true } : {})
       });

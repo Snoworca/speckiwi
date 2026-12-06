@@ -48,6 +48,7 @@ export const SSOT_REGISTRY_MODULES = [
   "src/core/orchestrator/grounding.ts",
   "src/core/orchestrator/readiness.ts",
   "src/core/mutation/requirement-id-availability.ts",
+  "src/core/mutation/check-ac.ts",
   "src/core/workflow/jsonl.ts"
 ] as const;
 
@@ -340,6 +341,12 @@ export const SSOT_LITERAL_REGISTRY: readonly SsotLiteralEntry[] = [
     module: "src/core/mutation/requirement-id-availability.ts",
     role: "unshaped",
     reason: "The note the CLI help and the MCP description share; FR-NODE-329 AC-6 keeps both identical by importing it."
+  },
+  {
+    name: "AC_ID_OPTION_NOTE",
+    module: "src/core/mutation/check-ac.ts",
+    role: "unshaped",
+    reason: "The note the CLI --ac-id help and the MCP acId description share; FR-MCP-078 AC-5 keeps both identical by importing it."
   },
 
   // ── src/core/workflow/jsonl.ts ─────────────────────────────────────────────────────────────

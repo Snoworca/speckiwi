@@ -2,7 +2,7 @@ import { resolveProjectRoot } from "../../core/project-root.js";
 import { updateStatus } from "../../core/mutation/update-status.js";
 import { updateStability } from "../../core/mutation/update-stability.js";
 import { appendSectionNote } from "../../core/mutation/append-section-note.js";
-import { appendAcceptanceCriterion, editAcceptanceCriteria, setAcceptanceCriteriaChecked } from "../../core/mutation/check-ac.js";
+import { AC_ID_OPTION_NOTE, appendAcceptanceCriterion, editAcceptanceCriteria, setAcceptanceCriteriaChecked } from "../../core/mutation/check-ac.js";
 import { addRelatedDoc } from "../../core/mutation/add-related-doc.js";
 import { addChangeNote } from "../../core/mutation/add-change-note.js";
 import { addVerificationEvidence } from "../../core/mutation/add-evidence.js";
@@ -227,10 +227,14 @@ export const EDIT_ACCEPTANCE_CRITERION_SCHEMA = {
   ignoreLock: z.boolean().optional()
 };
 
-/** @req FR-MCP-072 AC-2 — server.ts lists it, the handler checks it. */
+/** @req FR-MCP-072 AC-2 · FR-MCP-078 AC-5 — server.ts lists it, the handler checks it. */
 export const APPEND_ACCEPTANCE_CRITERION_SCHEMA = {
   id: z.string(),
   text: z.string(),
+  acId: z
+    .string()
+    .describe(`the criterion number to use instead of the next one, such as AC-9 that parallel branches reserved; refused when the block holds it, expired included. ${AC_ID_OPTION_NOTE}`)
+    .optional(),
   dryRun: z.boolean().optional(),
   ignoreLock: z.boolean().optional()
 };
@@ -378,6 +382,7 @@ export function registerMutationTools(server: McpServerHandle, deps: McpDependen
       await appendAcceptanceCriterion(await root(deps, input), {
         id: String(input.id),
         text: typeof input.text === "string" ? input.text : "",
+        ...(typeof input.acId === "string" ? { acId: input.acId } : {}),
         ...mutationOptions(input)
       })
     ),
