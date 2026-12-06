@@ -11,6 +11,9 @@ import { assertSafeMarkdownTableCells } from "./table-cell.js";
 import { withSrsMutationLock } from "./srs-lock.js";
 import { collectEvidenceReferenceIssuesForRecord, describeEvidenceIssues } from "../workflow/release-readiness.js";
 
+/** @req IR-CLI-129 AC-1 AC-2 — the add-evidence help and the add_verification_evidence description share it. */
+export const EVIDENCE_ROW_EDIT_NOTE = "To correct or remove a row that is already there, use edit-requirement-table-rows --section verification_evidence (MCP edit_requirement_table_rows).";
+
 export interface AddEvidenceInput {
   id: string;
   type: string;
