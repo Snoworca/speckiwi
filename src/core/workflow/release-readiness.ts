@@ -341,6 +341,13 @@ function directoriesUpToGitTop(root: string): string[] {
 export type EvidenceRowsState = "written" | "unwritten";
 
 /**
+ * @req FR-NODE-344 AC-6 — the way to keep the command itself as evidence, said with the command-line
+ * rule: a reporter whose test file lay outside the SRS root could not follow the rule alone (issue #62).
+ */
+export const COMMAND_ROW_SENTENCE =
+  "To record the command itself as the evidence, put it on a Command row (--type command, MCP type command); release readiness checks that command against its command evidence policy.";
+
+/**
  * @req FR-NODE-344 AC-1 — once per message, for the first reference that holds a space before its
  * anchor: the rule stays as it is, but a refusal that names no repair sent a session to revert the
  * SRS file with git (issue #54). The call is given as the tool's own input and, for the CLI, on stdin:
@@ -349,7 +356,7 @@ export type EvidenceRowsState = "written" | "unwritten";
 function commandLineRepair(issues: readonly EvidenceReferenceIssue[], rows: EvidenceRowsState): string {
   const issue = issues.find((candidate) => /\s/.test(evidenceTarget(candidate.reference.trim()).split("#")[0] ?? ""));
   if (issue === undefined) return "";
-  const rule = `. ${issue.reference.trim()} reads as a command line, not a file: a test row's Reference names the test file and the command that ran it goes in Notes.`;
+  const rule = `. ${issue.reference.trim()} reads as a command line, not a file: a test row's Reference names the test file and the command that ran it goes in Notes. ${COMMAND_ROW_SENTENCE}`;
   if (rows === "unwritten" || issue.evidenceId === undefined) return `${rule} Write the row that way instead`;
   const call = JSON.stringify({
     id: issue.requirementId,

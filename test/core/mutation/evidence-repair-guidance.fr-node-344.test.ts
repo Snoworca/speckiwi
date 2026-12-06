@@ -10,6 +10,7 @@ import { assertEditable } from "../../../src/core/mutation/edit-requirement.js";
 import { updateStatus } from "../../../src/core/mutation/update-status.js";
 import { resolveProjectRoot } from "../../../src/core/project-root.js";
 import type { ProjectRoot, RequirementRecord } from "../../../src/core/types.js";
+import { COMMAND_ROW_SENTENCE } from "../../../src/core/workflow/release-readiness.js";
 import { cleanupFixtures, gitWorkspaceRepo } from "../../mcp/support/workspace-root-fixture.js";
 
 // @req FR-NODE-344 — the evidence rule of FR-NODE-174 stays as it is; what changes is that a refusal,
@@ -143,6 +144,36 @@ describe("FR-NODE-344 AC-1 — a reference that reads as a command line gets the
     expect(warning).toContain(HINT);
     expect(warning).toContain('"rowId":"VE-1"');
     expect(warning).toContain("edit_requirement_table_rows");
+  });
+});
+
+describe("FR-NODE-344 AC-6 — the command-line sentence names the Command row", () => {
+  // Issue #62: a reporter whose test file sat outside the SRS root could not follow "a test row's
+  // Reference names the test file"; recording the command itself on a Command row was not mentioned.
+
+  // @req FR-NODE-344 AC-6
+  it("each message that carries the command-line sentence names the Command row once, and no other message does", async () => {
+    expect(COMMAND_ROW_SENTENCE).toContain("Command row (--type command");
+    expect(COMMAND_ROW_SENTENCE).toContain("command evidence policy");
+    const refusal = await refusalWith([COMMAND, "./gradlew check"]);
+    expect(occurrences(refusal, COMMAND_ROW_SENTENCE)).toBe(1);
+
+    const root = await workspace();
+    const warned = await addVerificationEvidence(root, { id: ID, type: "test", reference: COMMAND });
+    expect(warned.ok && warned.diagnostics.find((entry) => entry.code === "SRS-W082")?.message).toContain(COMMAND_ROW_SENTENCE);
+
+    expect(await refusalWith(["src/Missing.java"])).not.toContain(COMMAND_ROW_SENTENCE);
+  });
+
+  // @req FR-NODE-344 AC-6
+  it("a Command row the sentence points to is written on a verified requirement, and a command: prefix stays plain text", async () => {
+    const root = await workspace();
+    expect((await addVerificationEvidence(root, { id: ID, type: "test", reference: FOO })).ok).toBe(true);
+    expect((await updateStatus(root, { id: ID, status: "verified" })).ok).toBe(true);
+    expect((await addVerificationEvidence(root, { id: ID, type: "command", reference: COMMAND })).ok).toBe(true);
+    const prefixed = await addVerificationEvidence(root, { id: ID, type: "test", reference: `command: ${COMMAND}` });
+    expect(prefixed.ok).toBe(false);
+    expect(prefixed.ok ? "" : prefixed.error.message).toContain(COMMAND_ROW_SENTENCE);
   });
 });
 
