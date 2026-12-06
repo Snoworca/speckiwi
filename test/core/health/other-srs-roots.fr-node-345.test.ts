@@ -126,6 +126,55 @@ describe("FR-NODE-345 AC-3 — no other root, no change", () => {
   });
 });
 
+describe("FR-NODE-345 AC-5 — at most 5 roots are named, with the total beside them", () => {
+  /** A repository whose top level holds an SRS, with `count` module SRS roots tracked below it. */
+  async function manyRoots(count: number): Promise<{ top: string; modules: string[] }> {
+    const top = await realpath(await copyFixtureWorkspace("valid-basic"));
+    const source = await copyFixtureWorkspace("valid-basic");
+    const modules: string[] = [];
+    for (let index = 1; index <= count; index += 1) {
+      const target = path.join(top, "modules", `m${index}`);
+      await mkdir(target, { recursive: true });
+      await cp(path.join(source, "docs"), path.join(target, "docs"), { recursive: true });
+      modules.push(target);
+    }
+    git(top, "init", "-q");
+    return { top, modules: modules.sort((left, right) => left.localeCompare(right)) };
+  }
+
+  // @req FR-NODE-345 AC-5
+  // Decided by the coordinator after the #46 verification: this repository's 43 committed fixture roots
+  // made a plain NOT_FOUND answer 8,347 characters long.
+  it("names the first 5 in path order, gives the total, and says how many more in every message", async () => {
+    const { top, modules } = await manyRoots(7);
+    const first = modules.slice(0, 5);
+    const answer = (await mcpGet(top, MISSING)) as Failure & { recovery?: { otherSrsRootsTruncation?: unknown } };
+    expect(answer.recovery?.otherSrsRoots).toEqual(first);
+    expect(answer.recovery?.otherSrsRootsTruncation).toEqual({ total: 7, returned: 5, limit: 5 });
+    expect(answer.recovery?.message).toContain(`${first.join(", ")} and 2 more`);
+    for (const left of modules.slice(5)) expect(answer.recovery?.message).not.toContain(left);
+
+    const shown = await cliShow(top, MISSING);
+    expect(shown.json.recovery?.otherSrsRoots).toEqual(first);
+    expect(shown.human).toContain(`${first.join(", ")} and 2 more`);
+
+    const report = await diagnoseHealth(await parseWorkspace(await resolveProjectRoot(top)));
+    const found = report.checks.find((item) => item.label === "Other SRS roots");
+    expect(found?.state).toBe("warn");
+    expect(found?.message).toContain(`7 other directories hold their own SRS: ${first.join(", ")} and 2 more`);
+    expect(found?.remediation).toContain(`${first.join(", ")} and 2 more`);
+  });
+
+  // @req FR-NODE-345 AC-5
+  it("answers exactly 5 roots as before, with no truncation field", async () => {
+    const { top, modules } = await manyRoots(5);
+    const answer = (await mcpGet(top, MISSING)) as Failure & { recovery?: Record<string, unknown> };
+    expect(answer.recovery?.otherSrsRoots).toEqual(modules);
+    expect(answer.recovery).not.toHaveProperty("otherSrsRootsTruncation");
+    expect(answer.recovery?.message).not.toContain("more");
+  });
+});
+
 describe("FR-NODE-345 AC-4 — doctor reports the other SRS roots", () => {
   async function check(root: string) {
     const report = await diagnoseHealth(await parseWorkspace(await resolveProjectRoot(root)));

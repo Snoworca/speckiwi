@@ -151,7 +151,7 @@ function readFailure(
     return;
   }
   // @req FR-NODE-345 AC-1 — a person reading the error learns of the other roots too.
-  command.error(recovery.otherSrsRoots ? `${message}. ${otherSrsRootsSentence(recovery.otherSrsRoots)}` : message, { exitCode });
+  command.error(recovery.otherSrsRoots ? `${message}. ${otherSrsRootsSentence(recovery.otherSrsRoots, recovery.otherSrsRootsTruncation?.total)}` : message, { exitCode });
 }
 
 function targetExists(workspace: ParsedWorkspace, target: string): boolean {

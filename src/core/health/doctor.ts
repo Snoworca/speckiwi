@@ -16,7 +16,7 @@ import { STATUS_CACHE_ENTRY, trackedStatusCacheWarning } from "../bootstrap/stat
 import { NODE_FLOOR, PACKAGE_VERSION, engineFloorVersion, parseNodeFloor, type NodeFloor, type NodeVersionTuple } from "../package-version.js";
 import { bundledSkillsBaseDir, deprecatedCodexCandidates, removeManagedKiwiSkills, resolveDeprecatedCodexSkillsRoot, resolveSkillDestinationRoot } from "../skills/install-skill.js";
 import type { SkillInstallOptions } from "../skills/types.js";
-import { otherSrsRootsOf, otherSrsRootsSentence } from "../other-srs-roots.js";
+import { nameOtherSrsRoots, otherSrsRootsOf, otherSrsRootsSentence } from "../other-srs-roots.js";
 
 // @req IR-CLI-065
 // IR-CLI-065 — `speckiwi doctor` consolidated environment health diagnosis.
@@ -775,7 +775,7 @@ async function checkOtherSrsRoots(rootPath: string): Promise<DoctorCheck> {
     topic,
     label,
     state: "warn",
-    message: `${roots.length} other ${roots.length === 1 ? "directory holds" : "directories hold"} their own SRS: ${roots.join(", ")}`,
+    message: `${roots.length} other ${roots.length === 1 ? "directory holds" : "directories hold"} their own SRS: ${nameOtherSrsRoots(roots)}`,
     remediation: `${otherSrsRootsSentence(roots)} The supported layout is one SRS at the git top level.`
   };
 }

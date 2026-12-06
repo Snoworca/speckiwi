@@ -14,6 +14,8 @@ export interface McpRecoveryHint {
   message?: string;
   /** @req FR-NODE-345 AC-1 — other SRS roots of the repository, named for a requirement not found here. */
   otherSrsRoots?: string[];
+  /** @req FR-NODE-345 AC-5 — present only when more roots exist than `otherSrsRoots` names. */
+  otherSrsRootsTruncation?: { total: number; returned: number; limit: number };
 }
 
 export function toStructuredError(error: { code: string; message: string }): McpStructuredError {
