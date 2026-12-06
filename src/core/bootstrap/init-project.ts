@@ -7,7 +7,7 @@ import type { MutationResult, ProjectRoot } from "../types.js";
 import { mutationOk } from "../mutation/guards.js";
 import { withSrsMutationLock } from "../mutation/srs-lock.js";
 import { runFileTransaction, type FileTransaction } from "../patch/file-transaction.js";
-import { environmentWithoutRepositoryLocation, git } from "../root-facts.js";
+import { environmentWithoutRepositoryLocation, git, gitToplevelOf, realOrResolved } from "../root-facts.js";
 import { ensureStatusCacheIgnored, gitIgnoreRule } from "./status-cache-gitignore.js";
 import {
   AGENT_INSTRUCTION_END_MARKER,
@@ -765,6 +765,23 @@ export async function initProject(
   );
 }
 
+/** @req FR-NODE-346 AC-4 — what follows the git top level rather than an SRS root below it. */
+export const SUB_DIRECTORY_SRS_SURFACES =
+  "evidence references resolve from this root and cannot name files outside it, code trace paths and @req checks see only this root, init installs no pre-commit hook here (git runs hooks from the top level), and the kiwi/ pipeline journal and the orchestrator preflight follow the git top level";
+
+/**
+ * @req FR-NODE-346 AC-4 — init itself works below the git top level, but the whole tool assumes the
+ * SRS root is that top level (FR-NODE-179), so the person running it hears so before the layout sets.
+ * A path in no repository, or a git that cannot answer, adds nothing.
+ */
+async function warnBelowGitTop(rootPath: string, warnings: string[]): Promise<void> {
+  const top = await gitToplevelOf(rootPath).catch(() => undefined);
+  if (top === undefined || path.relative(await realOrResolved(top), await realOrResolved(rootPath)) === "") return;
+  warnings.push(
+    `${path.resolve(rootPath)} is not the top level of its git repository ${path.resolve(top)}: SpecKiwi expects the SRS at the git top level, and below it ${SUB_DIRECTORY_SRS_SURFACES}. Run speckiwi init at the git top level unless this directory is meant to keep a separate SRS; speckiwi doctor reports it as Root vs git top level.`
+  );
+}
+
 async function initProjectUnlocked(
   root: ProjectRoot,
   input: InitProjectInput,
@@ -773,6 +790,7 @@ async function initProjectUnlocked(
   const dryRun = Boolean(input.dryRun);
   const warnings: string[] = [];
   const output: InitProjectOutput = { created: [], skipped: [], updated: [], removed: [], warnings };
+  await warnBelowGitTop(root.root, warnings);
   // @req FR-NODE-263 — every project file the refresh writes, creates or removes goes through one file
   // transaction, so a failure part-way puts all of them back; directories it created may stay, empty.
   // The agent onboarding stays outside: its failures are warnings, and skill copies and an MCP

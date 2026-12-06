@@ -261,6 +261,16 @@ The examples in this document use the short `speckiwi` form. With a project-loca
 - `speckiwi init` does not search. It uses the current directory, or `--root`.
 - The MCP server searches upward for `docs/spec/00.index.md` only, and never adopts one in your home directory. See [Connect the MCP server](#en-mcp).
 
+A `docs/spec/` below the git top level still parses, validates and takes edits, but these parts assume the top level and go wrong there:
+
+- An evidence reference resolves from the SRS root, so a file outside it, such as a test in a sibling module, cannot be cited. Until the SRS moves, name such a file in words on a Manual row, such as `XTest in module-b`, with its path and command in Notes, or give its URL in the remote repository.
+- Code trace paths and `@req` checks see only the files under the SRS root.
+- `speckiwi init` installs no pre-commit hook there, because git runs hooks from the top level, and the `kiwi/` pipeline journal the agent skills pin follows the top level.
+- `speckiwi orchestrate preflight` refuses a root that is not the git top level.
+- One MCP server reads one SRS root. A requirement under another root is answered NOT_FOUND with that root named; handle it from an agent session started in that directory.
+
+`speckiwi init` warns when it runs below the git top level, and `speckiwi doctor` reports the layout.
+
 <a id="en-init"></a>
 
 ### Initialize a project
@@ -1278,6 +1288,16 @@ npx speckiwi --version
 - 대부분의 명령은 현재 디렉터리에서 위로 올라가며 루트를 찾습니다. `.git`이나 `docs/spec/00.index.md`를 가진 첫 디렉터리에서 멈춥니다.
 - `speckiwi init`은 루트를 찾지 않습니다. 현재 디렉터리나 `--root`로 준 경로를 그대로 씁니다.
 - MCP 서버는 위로 올라가며 `docs/spec/00.index.md`만 찾고, 홈 디렉터리에 있는 인덱스는 절대 루트로 삼지 않습니다. [MCP 서버 연결](#ko-mcp)을 참조하십시오.
+
+git 최상위 아래의 `docs/spec/`도 파싱·검증·수정은 되지만, 다음은 git 최상위를 전제로 하므로 어긋납니다.
+
+- 증거 참조는 SRS 루트에서 풀립니다. 그래서 형제 모듈의 시험처럼 루트 밖에 있는 파일은 인용할 수 없습니다. SRS 를 옮기기 전까지는 Manual 행에 그 파일을 `XTest in module-b` 처럼 글로 지목하고 경로와 명령은 Notes 에 적거나, 원격 저장소의 파일 URL 을 쓰십시오.
+- 코드 추적 경로와 `@req` 검사는 SRS 루트 아래의 파일만 봅니다.
+- git 은 최상위에서 훅을 실행하므로 `speckiwi init` 은 그곳에 pre-commit 훅을 설치하지 않습니다. 에이전트 스킬이 고정해 쓰는 `kiwi/` 파이프라인 저널은 git 최상위를 따릅니다.
+- `speckiwi orchestrate preflight` 는 git 최상위가 아닌 루트를 거절합니다.
+- MCP 서버 하나는 SRS 루트 하나만 읽습니다. 다른 루트에 있는 요구는 그 루트를 알려 주는 NOT_FOUND 로 답합니다. 그 요구는 그 디렉터리에서 시작한 에이전트 세션에서 다루십시오.
+
+`speckiwi init` 은 git 최상위 아래에서 실행되면 경고하고, `speckiwi doctor` 도 이 배치를 알립니다.
 
 <a id="ko-init"></a>
 

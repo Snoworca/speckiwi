@@ -150,6 +150,14 @@ The responsibility of each path is as follows.
 | `docs/adr/*.md` | Architectural decision records |
 | `scripts/spec/*.js` | Helper scripts for document validation, search, summary, and status updates |
 
+Keep `docs/` at the git top level, so that the SRS root and the top level of the repository are one directory. A `docs/spec/` below the git top level still parses and validates, but these parts assume the top level and go wrong there:
+
+- An evidence reference resolves from the SRS root and cannot name a file outside it, such as a test in a sibling module (§22.4). Until the SRS moves, name such a file in words on a `Manual` row, such as `XTest in module-b`, with its path and command in Notes, or give its URL in the remote repository.
+- Code trace paths and `@req` checks see only the files under the SRS root.
+- `speckiwi init` installs no pre-commit hook there, because git runs hooks from the top level, and the `kiwi/` pipeline journal follows the git top level.
+- The orchestrator preflight refuses a root that is not the git top level.
+- One MCP session reads one SRS root; a requirement under another root is handled from an agent session started in that directory.
+
 ---
 
 ## 5. File Naming Rules

@@ -300,7 +300,38 @@ export function describeEvidenceIssues(issues: readonly EvidenceReferenceIssue[]
     .join(" | ");
   // @req FR-NODE-293 AC-7 — once per message, so a malformed line list is corrected where it is written.
   const forms = issues.some((issue) => issue.issue === "missing") ? `. Accepted local forms: ${LOCAL_REFERENCE_FORMS}; several references are separated by \`;\`` : "";
-  return `${clauses}${forms}${commandLineRepair(issues, rows)}`;
+  return `${clauses}${forms}${outsideRootGuidance(issues, projectRoot)}${commandLineRepair(issues, rows)}`;
+}
+
+/** @req FR-NODE-346 AC-1 — why a file outside the SRS root cannot be cited, and the two ways that work today. */
+export const OUTSIDE_SRS_ROOT_GUIDANCE =
+  "The project root is the directory that holds docs/spec, and a file outside it cannot be an evidence reference; with the SRS at the git top level every path of the repository can be. Until then, name such a file in words on a Manual row, such as `XTest in module-b`, which holds no / or \\ and does not end like a file name, with or without a line number such as :12, and put its path and the command in Notes; or give the file's URL in the remote repository.";
+
+/**
+ * @req FR-NODE-346 AC-1 AC-2 — once per message, for a reference outside the root, or a missing one that
+ * exists from a directory above the root up to the git top level. A plain typo in a path, and any
+ * missing path when the root is the git top level or in no repository, gets no such sentence.
+ */
+function outsideRootGuidance(issues: readonly EvidenceReferenceIssue[], projectRoot: string): string {
+  const root = evidenceRoot(projectRoot);
+  const above = issues.some((issue) => issue.issue === "missing") ? directoriesUpToGitTop(root) : [];
+  // A file found from above that lies inside the root only needs its path written from the root.
+  const outsideRoot = (candidate: string): boolean => !isUnderRoot(root, candidate) && existsSync(candidate);
+  const explains = issues.some(
+    (issue) => issue.issue === "outside-project-root" || (issue.issue === "missing" && above.some((directory) => outsideRoot(path.resolve(directory, evidencePathText(issue.reference)))))
+  );
+  return explains ? `. ${OUTSIDE_SRS_ROOT_GUIDANCE}` : "";
+}
+
+/** The directories above `root` up to the nearest one holding `.git`, or none when `root` holds it or none does. */
+function directoriesUpToGitTop(root: string): string[] {
+  if (existsSync(path.join(root, ".git"))) return [];
+  const directories: string[] = [];
+  for (let directory = path.dirname(root); ; directory = path.dirname(directory)) {
+    directories.push(directory);
+    if (existsSync(path.join(directory, ".git"))) return directories;
+    if (path.dirname(directory) === directory) return [];
+  }
 }
 
 /**
