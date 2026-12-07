@@ -4,7 +4,8 @@ import { tableRows } from "./kiwi-orchestrator-variants.js";
 import { RENDERINGS, flat, skillSection } from "./kiwi-renderings.js";
 
 // @req FR-FLOW-026 AC-3 — the inter-stage user gate of the kiwi-pipeline cycle is skipped only
-// under `--auto` or when the user asks to run automatically, and even then a critical gate halts.
+// under `--auto`, when the user asks to run automatically, or for an approved PRD work input
+// (held by pipeline-prd-input.fr-flow-243.test.ts), and even then a critical gate halts.
 //
 // `kiwi-pipeline-content.test.ts` holds the committee and the NEEDS_USER/FAILED halt. What it does
 // not hold are the two clauses read here, each on the structure that states it: the natural-language
@@ -15,7 +16,7 @@ function part(rendering: string, heading: RegExp): string {
   return skillSection(rendering, "kiwi-pipeline", heading);
 }
 
-describe("FR-FLOW-026 AC-3 — the inter-stage gate is skipped only under --auto or a request to run automatically", () => {
+describe("FR-FLOW-026 AC-3 — the inter-stage gate is skipped only under --auto, a request to run automatically or an approved PRD", () => {
   it.each(RENDERINGS)("FR-FLOW-026 AC-3 %s: a user asking to run automatically maps onto --auto", (rendering) => {
     const rows = tableRows(part(rendering, /^###\s*1\.2\b/));
     const auto = rows.filter((row) => /^`--auto`/.test(row.cells[1] ?? ""));

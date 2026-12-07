@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { COMPACTION_TOKEN_BUDGET, tokensThrough } from "./skill-token-estimate.js";
 import { readSkillText } from "../support/skill-references.js";
+import { section } from "./kiwi-orchestrator-variants.js";
 
 // @req FR-FLOW-205 — kiwi-srs judges every PRD item against the SRS in both directions: an
 // unaccepted request fails, an ungrounded expansion is dropped or left to the user, and filling a
@@ -285,11 +286,15 @@ describe("FR-FLOW-205 AC-1 — every non-PRD input goes to kiwi-prd first, and t
   // @req FR-FLOW-205 AC-1 — the issue hand-off (FR-FLOW-028 AC-2) reaches kiwi-prd through kiwi-srs:
   // kiwi-pipeline passes the excerpt as REQ_PATH with --qna-force and no PRD_PATH, which is exactly
   // the input the core block's first rule sends to kiwi-prd with --qna-force forwarded.
+  // The no-PRD_PATH check is held to the issue-entry section §2.7: a PRD work input (§7.2.1,
+  // FR-FLOW-243) does pass PRD_PATH, and that is a different entry.
   it.each(["skills/claude", "skills/codex", "skills/etc"])("%s: kiwi-pipeline hands the issue excerpt to kiwi-srs without a PRD", (root) => {
     const text = read(`${root}/kiwi-pipeline/SKILL.md`);
-    expect(text).toContain("REQ_PATH=docs/analysis/kiwi-srs-research-{run-id}/issue-excerpt.md");
-    expect(text).toMatch(/kiwi-srs` 를 `--qna-force` 로 시작/);
-    expect(text).not.toContain("PRD_PATH");
+    const issueEntry = section(text, /^##\s*2\.7\b/);
+    expect(issueEntry, `${root}: §2.7 issue entry is missing`).not.toBe("");
+    expect(issueEntry).toContain("REQ_PATH=docs/analysis/kiwi-srs-research-{run-id}/issue-excerpt.md");
+    expect(issueEntry).toMatch(/kiwi-srs` 를 `--qna-force` 로 시작/);
+    expect(issueEntry).not.toContain("PRD_PATH");
   });
 
   // @req FR-FLOW-205 AC-1
