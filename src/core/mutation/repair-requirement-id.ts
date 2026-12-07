@@ -108,6 +108,8 @@ export interface RequirementIdCollisionRepairOutput {
   /** @req FR-NODE-317 AC-7 */
   remainingReferences: Array<RequirementReferenceLine & { matches: number }>;
   pendingRepair?: RequirementIdCollisionRepairPlan;
+  /** @req FR-NODE-347 AC-1 AC-3 — absent only on the answer for a repair applied before. */
+  followUp?: RequirementIdCollisionRepairFollowUp;
 }
 
 interface DuplicateDiagnosticDetails {
@@ -546,6 +548,76 @@ function namingLines(files: ReadonlyArray<{ relativePath: string; lines: readonl
     .sort((left, right) => left.filePath.localeCompare(right.filePath) || left.line - right.line);
 }
 
+/** The code and test files `diagnose` and the apply follow-up search, each read whole. */
+async function codeAndTestFiles(root: ProjectRoot): Promise<{ search: Awaited<ReturnType<typeof findTestFiles>>; codeFiles: Array<{ relativePath: string; lines: string[] }> }> {
+  // @req FR-NODE-313 AC-2 — the one ignore-aware search the test-sufficiency check uses, not a second walker.
+  const search = await findTestFiles(root.root, CODE_AND_TEST_FILE_GLOBS);
+  // One file at a time, as the test-sufficiency check reads them: opening all at once ran out of file
+  // handles (EMFILE) past about 8,190 files.
+  const codeFiles: Array<{ relativePath: string; lines: string[] }> = [];
+  for (const relativePath of search.files) {
+    codeFiles.push({ relativePath, lines: (await readFile(path.join(root.root, relativePath), "utf8")).split(/\r?\n/) });
+  }
+  return { search, codeFiles };
+}
+
+/** @req FR-NODE-347 — what an apply leaves to a person: lines still naming the old id, and the requirements whose text changed. */
+export interface RequirementIdCollisionRepairFollowUp {
+  codeReferences: RequirementReferenceLine[];
+  historyReferences: RequirementReferenceLine[];
+  rewordedRequirements: Array<{ id: string; filePath: string; lines: number[] }>;
+}
+
+/**
+ * @req FR-NODE-347 AC-1 AC-2 AC-3 — the lines an apply leaves naming the duplicate id, found as diagnose
+ * finds them and never edited (which requirement each line meant is a person's call), and each
+ * requirement whose lines other than the renamed heading the plan rewrites, by its id after the repair.
+ */
+async function repairFollowUp(
+  root: ProjectRoot,
+  before: ParsedWorkspace,
+  after: ParsedWorkspace,
+  input: RequirementIdCollisionRepairApplyInput,
+  plan: RequirementIdCollisionRepairPlan
+): Promise<{ followUp: RequirementIdCollisionRepairFollowUp; diagnostics: Diagnostic[] }> {
+  const { codeFiles } = await codeAndTestFiles(root);
+  const codeReferences = namingLines(codeFiles, input.duplicateId);
+  const historyReferences = namingLines(after.completedWorkLogFile ? [after.completedWorkLogFile] : [], input.duplicateId);
+  const isRenamed = (filePath: string, line: number): boolean => filePath === input.rename.filePath && line === input.rename.headingLine;
+  const reworded = new Map<string, { id: string; filePath: string; lines: number[] }>();
+  for (const operation of plan.operations) {
+    if (isRenamed(operation.filePath, operation.line)) continue;
+    const record = before.records.find(
+      (candidate) => candidate.filePath === operation.filePath && (candidate.blockStartLine ?? candidate.headingLine) <= operation.line && operation.line <= (candidate.blockEndLine ?? candidate.headingLine)
+    );
+    if (!record) continue;
+    const id = isRenamed(record.filePath, record.headingLine) ? plan.replacementId : record.id;
+    const entry = reworded.get(`${record.filePath}:${record.headingLine}`) ?? { id, filePath: record.filePath, lines: [] };
+    if (!entry.lines.includes(operation.line)) entry.lines.push(operation.line);
+    reworded.set(`${record.filePath}:${record.headingLine}`, entry);
+  }
+  const rewordedRequirements = [...reworded.values()].map((entry) => ({ ...entry, lines: entry.lines.sort((left, right) => left - right) }));
+  const remaining = codeReferences.length + historyReferences.length;
+  // A group of three or more keeps the id on an occurrence not repaired yet, so the id does not yet mean one requirement.
+  // Counted before the repair, less the one it renames, so a dry run says what the write would.
+  const stillShared = before.records.filter((record) => record.id === input.duplicateId).length - 1 > 1;
+  const meaning = stillShared
+    ? `still names the kept requirement at ${input.keep.filePath}:${input.keep.headingLine} and the occurrences not repaired yet (pendingDuplicateGroups)`
+    : `now means only the kept requirement at ${input.keep.filePath}:${input.keep.headingLine}`;
+  const diagnostics =
+    remaining === 0
+      ? []
+      : [
+          diagnostic(
+            "SRS-W087",
+            "warning",
+            `${remaining} lines still name ${input.duplicateId} after the repair: ${codeReferences.length} code or test lines and ${historyReferences.length} completed-work rows (followUp.codeReferences, followUp.historyReferences). ${input.duplicateId} ${meaning}; change each line that meant the renamed requirement to ${plan.replacementId} by hand.`,
+            { filePath: input.keep.filePath, line: input.keep.headingLine }
+          )
+        ];
+  return { followUp: { codeReferences, historyReferences, rewordedRequirements }, diagnostics };
+}
+
 export async function diagnoseRequirementIdCollisions(root: ProjectRoot): Promise<{
   ok: true;
   value: { groups: DiagnosedRequirementIdCollisionGroup[]; codeSearch?: RequirementIdCodeSearch; written: false };
@@ -558,14 +630,7 @@ export async function diagnoseRequirementIdCollisions(root: ProjectRoot): Promis
   const summary = summarizeDiagnostics(diagnostics);
   // @req FR-NODE-313 AC-5 — no duplicate, no code search: the answer is what it always was.
   if (groups.length === 0) return { ok: true, value: { groups: [], written: false }, diagnostics, diagnosticsSummary: summary };
-  // @req FR-NODE-313 AC-2 — the one ignore-aware search the test-sufficiency check uses, not a second walker.
-  const search = await findTestFiles(root.root, CODE_AND_TEST_FILE_GLOBS);
-  // One file at a time, as the test-sufficiency check reads them: opening all at once ran out of file
-  // handles (EMFILE) past about 8,190 files.
-  const codeFiles: Array<{ relativePath: string; lines: string[] }> = [];
-  for (const relativePath of search.files) {
-    codeFiles.push({ relativePath, lines: (await readFile(path.join(root.root, relativePath), "utf8")).split(/\r?\n/) });
-  }
+  const { search, codeFiles } = await codeAndTestFiles(root);
   const history = workspace.completedWorkLogFile ? [workspace.completedWorkLogFile] : [];
   return {
     ok: true,
@@ -704,17 +769,22 @@ export async function applyRequirementIdCollisionRepair(root: ProjectRoot, input
       const postWorkspace = input.dryRun ? workspace : await parseWorkspace(root);
       const postGroups = toGroups(postWorkspace, duplicateDiagnostics(postWorkspace));
       const pendingDuplicateGroups = postGroups.map((group) => group.duplicateId).sort();
-      const result = mutationOk<RequirementIdCollisionRepairOutput>({
-        duplicateId: input.duplicateId,
-        replacementId: plan.replacementId,
-        touchedFiles: plan.touchedFiles,
-        written,
-        completedOperations: written ? plan.operations.length : 0,
-        pendingOperations: written ? 0 : plan.operations.length,
-        pendingDuplicateGroups,
-        remainingReferences: plan.remainingReferences,
-        ...(!written || pendingDuplicateGroups.length > 0 ? { pendingRepair: { ...plan, pendingDuplicateGroups } } : {})
-      });
+      const followUp = await repairFollowUp(root, workspace, postWorkspace, input, plan);
+      const result = mutationOk<RequirementIdCollisionRepairOutput>(
+        {
+          duplicateId: input.duplicateId,
+          replacementId: plan.replacementId,
+          touchedFiles: plan.touchedFiles,
+          written,
+          completedOperations: written ? plan.operations.length : 0,
+          pendingOperations: written ? 0 : plan.operations.length,
+          pendingDuplicateGroups,
+          remainingReferences: plan.remainingReferences,
+          ...(!written || pendingDuplicateGroups.length > 0 ? { pendingRepair: { ...plan, pendingDuplicateGroups } } : {}),
+          followUp: followUp.followUp
+        },
+        followUp.diagnostics
+      );
       return withMutationEnvelope(result, repairEnvelope(patchPlans, input.dryRun ?? false, written), {
         filePath: patchPlans.length === 1 ? patchPlans[0]!.file.relativePath : "<multiple>",
         operations: patchPlans.reduce((sum, patchPlan) => sum + patchPlan.operations.length, 0),

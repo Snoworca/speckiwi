@@ -928,6 +928,16 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
       "Check that the existing evidence covers the new sentence. If it does not, untick the criterion with speckiwi uncheck-ac <id> <AC-n> or check_acceptance_criteria with checked: false, add evidence that covers it, then tick it again; if the meaning changed, record a Change Note. The warning never blocks the write."
   },
   {
+    code: "SRS-W087",
+    severity: "warning",
+    title: "Lines still name the old id after a Requirement ID collision repair",
+    messageTemplate: "{count} lines still name {duplicateId} after the repair, which no longer names the renamed requirement",
+    sourceRule: "FR-NODE-347",
+    since: "v5.11.1",
+    remediation:
+      "Read each line in followUp.codeReferences and followUp.historyReferences and change the ones that meant the renamed requirement to its replacement id by hand; the tool does not guess which requirement a line meant. Check the requirements in followUp.rewordedRequirements and record a Change Note where the meaning changed. The warning never blocks the repair."
+  },
+  {
     code: "SRS-E077",
     severity: "error",
     title: "MCP server unbound",
