@@ -255,7 +255,7 @@ The examples in this document use the short `speckiwi` form. With a project-loca
 
 <a id="en-root"></a>
 
-**How the project root is found.** Keep `docs/spec/` at the git top level. Several things follow the git top level rather than the root SpecKiwi resolves, among them the pre-commit hook and the `kiwi/` run journal. `speckiwi doctor` checks this as *project root is the git top level*.
+**How the project root is found.** Keep `docs/spec/` at the git top level. Below it several things go wrong, among them the pre-commit hook and the `kiwi/` run journal; the list follows the bullets below. `speckiwi doctor` checks this as *project root is the git top level*.
 
 - Most commands search upward from the current directory. They stop at the first directory that holds either `.git` or `docs/spec/00.index.md`.
 - `speckiwi init` does not search. It uses the current directory, or `--root`.
@@ -265,9 +265,9 @@ A `docs/spec/` below the git top level still parses, validates and takes edits, 
 
 - An evidence reference resolves from the SRS root, so a file outside it, such as a test in a sibling module, cannot be cited. Until the SRS moves, name such a file in words on a Manual row, such as `XTest in module-b`, with its path and command in Notes, or give its URL in the remote repository.
 - Code trace paths and `@req` checks see only the files under the SRS root.
-- `speckiwi init` installs no pre-commit hook there, because git runs hooks from the top level, and the `kiwi/` pipeline journal the agent skills pin follows the top level.
+- `speckiwi init` installs no pre-commit hook there, because git runs hooks from the top level, and the `kiwi/` pipeline journal can split between that directory and the top level.
 - `speckiwi orchestrate preflight` refuses a root that is not the git top level.
-- One MCP server reads one SRS root. A requirement under another root is answered NOT_FOUND with that root named; handle it from an agent session started in that directory.
+- One MCP server reads one SRS root. `get_requirement` and `show` answer a requirement under another root NOT_FOUND and name the other roots of the repository, the first five of them; handle it from an agent session started in that directory.
 
 `speckiwi init` warns when it runs below the git top level, and `speckiwi doctor` reports the layout.
 
@@ -880,7 +880,7 @@ To keep the project layout instead, pass `--project-install` on every `upgrade`.
 - **From 4.0, `tdd` steps:** a step needs acceptance lines in `intent.md` under `## Acceptance`. The `design.md` stub that 4.0 put in every step does not count; `--sds` writes a real one.
 - **From 4.0, the MCP server:** a server started outside a project no longer creates an SRS there; it stays unbound (see [Connect the MCP server](#en-mcp)). If 4.0 created `docs/spec/00.index.md` in your home directory, delete it unless something needs it ([why](#en-trouble-home-index)).
 - **From 4.0, Change Notes:** `validate` warns `SRS-W075` about rows that 4.0 split on a `|` ([how to fix](#en-troubleshooting)).
-- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.16. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
+- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.17. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
 
 <a id="en-remove"></a>
 
@@ -1283,7 +1283,7 @@ npx speckiwi --version
 
 <a id="ko-root"></a>
 
-**프로젝트 루트를 찾는 방식.** `docs/spec/`는 git 최상위에 두십시오. pre-commit 훅과 `kiwi/` 실행 저널을 비롯한 몇 가지는 SpecKiwi가 정한 루트가 아니라 git 최상위를 따릅니다. `speckiwi doctor`가 *project root is the git top level* 항목으로 이를 검사합니다.
+**프로젝트 루트를 찾는 방식.** `docs/spec/`는 git 최상위에 두십시오. 그 아래에 두면 pre-commit 훅과 `kiwi/` 실행 저널을 비롯한 몇 가지가 어긋납니다. 어긋나는 것의 목록은 아래 글머리표 다음에 있습니다. `speckiwi doctor`가 *project root is the git top level* 항목으로 이를 검사합니다.
 
 - 대부분의 명령은 현재 디렉터리에서 위로 올라가며 루트를 찾습니다. `.git`이나 `docs/spec/00.index.md`를 가진 첫 디렉터리에서 멈춥니다.
 - `speckiwi init`은 루트를 찾지 않습니다. 현재 디렉터리나 `--root`로 준 경로를 그대로 씁니다.
@@ -1293,9 +1293,9 @@ git 최상위 아래의 `docs/spec/`도 파싱·검증·수정은 되지만, 다
 
 - 증거 참조는 SRS 루트에서 풀립니다. 그래서 형제 모듈의 시험처럼 루트 밖에 있는 파일은 인용할 수 없습니다. SRS 를 옮기기 전까지는 Manual 행에 그 파일을 `XTest in module-b` 처럼 글로 지목하고 경로와 명령은 Notes 에 적거나, 원격 저장소의 파일 URL 을 쓰십시오.
 - 코드 추적 경로와 `@req` 검사는 SRS 루트 아래의 파일만 봅니다.
-- git 은 최상위에서 훅을 실행하므로 `speckiwi init` 은 그곳에 pre-commit 훅을 설치하지 않습니다. 에이전트 스킬이 고정해 쓰는 `kiwi/` 파이프라인 저널은 git 최상위를 따릅니다.
+- git 은 최상위에서 훅을 실행하므로 `speckiwi init` 은 그곳에 pre-commit 훅을 설치하지 않습니다. `kiwi/` 파이프라인 저널은 그 디렉터리와 git 최상위로 나뉘어 쌓일 수 있습니다.
 - `speckiwi orchestrate preflight` 는 git 최상위가 아닌 루트를 거절합니다.
-- MCP 서버 하나는 SRS 루트 하나만 읽습니다. 다른 루트에 있는 요구는 그 루트를 알려 주는 NOT_FOUND 로 답합니다. 그 요구는 그 디렉터리에서 시작한 에이전트 세션에서 다루십시오.
+- MCP 서버 하나는 SRS 루트 하나만 읽습니다. 다른 루트에 있는 요구를 `get_requirement`·`show` 로 찾으면 NOT_FOUND 로 답하고 저장소의 다른 루트를 앞의 다섯 개까지 알려 줍니다. 그 요구는 그 디렉터리에서 시작한 에이전트 세션에서 다루십시오.
 
 `speckiwi init` 은 git 최상위 아래에서 실행되면 경고하고, `speckiwi doctor` 도 이 배치를 알립니다.
 
@@ -1908,7 +1908,7 @@ speckiwi doctor
 - **4.0에서, `tdd` step:** step에는 `intent.md`의 `## Acceptance` 아래에 수용 기준 줄이 있어야 합니다. 4.0이 모든 step에 넣은 `design.md` 뼈대는 인정되지 않으며, 실제 step SDS는 `--sds`로 씁니다.
 - **4.0에서, MCP 서버:** 프로젝트 밖에서 시작한 서버는 더 이상 그곳에 SRS를 만들지 않고, 바인딩되지 않은 상태로 남습니다([MCP 서버 연결](#ko-mcp) 참조). 4.0이 홈 디렉터리에 `docs/spec/00.index.md`를 만들었다면, 그 파일이 필요한 곳이 없는 한 삭제하십시오([이유](#ko-trouble-home-index)).
 - **4.0에서, Change Notes:** `validate`가 4.0이 `|`에서 쪼갠 행에 대해 `SRS-W075` 경고를 냅니다([고치는 방법](#ko-troubleshooting)).
-- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.16입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
+- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.17입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
 
 <a id="ko-remove"></a>
 

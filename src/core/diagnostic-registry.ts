@@ -935,7 +935,7 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
     sourceRule: "FR-NODE-347",
     since: "v5.11.1",
     remediation:
-      "Read each line in followUp.codeReferences and followUp.historyReferences and change the ones that meant the renamed requirement to its replacement id by hand; the tool does not guess which requirement a line meant. Check the requirements in followUp.rewordedRequirements and record a Change Note where the meaning changed. The warning never blocks the repair."
+      "Read each code or test line in followUp.codeReferences and change the ones that meant the renamed requirement to its replacement id by hand; report the completed-work rows in followUp.historyReferences to the user, since the Completed Work Log is not edited by hand. The tool does not guess which requirement a line meant. Check the requirements in followUp.rewordedRequirements and record a Change Note where the meaning changed. The warning never blocks the repair."
   },
   {
     code: "SRS-W088",

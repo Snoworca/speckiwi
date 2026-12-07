@@ -746,7 +746,7 @@ async function checkProjectRootIsGitToplevel(
       state: "warn",
       message: `the project root ${path.resolve(rootPath)} is not the top level of its repository ${path.resolve(toplevel)}`,
       remediation:
-        "Run speckiwi from the git top level, or move docs/spec there. Until then three things follow the top level and not this root: the pre-commit hook init installs, the kiwi/ pipeline journal the agent skills pin, and the .claude/.codex skill install destinations — each will be written or read somewhere other than where this root expects."
+        "Run speckiwi from the git top level, or move docs/spec there. Until then three things go wrong for this root: init installs no pre-commit hook here, since git runs hooks from the top level; the kiwi/ pipeline journal can split between this root and the top level, since the tools write it under this root and a skill's hand-written fallback under the top level; and the .claude/.codex skill install destinations follow the top level."
     };
   }
 

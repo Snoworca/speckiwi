@@ -94,6 +94,10 @@ describe("FR-NODE-179 — doctor sees a root that is not the git top level", () 
       /pipeline|kiwi\//i
     );
     expect(remediation, "skill destinations follow the git top level too").toMatch(/skill/i);
+    // Block 1.17 verification: the tools write kiwi/pipeline.jsonl under this root and a skill's hand-written
+    // fallback under the top level, so the journal splits rather than following the top level.
+    expect(remediation).toContain("the kiwi/ pipeline journal can split between this root and the top level");
+    expect(remediation).toContain("init installs no pre-commit hook here");
   });
 
   it("AC-6 resolves symlinks, so a root reached through one is not called a different directory", async (context) => {

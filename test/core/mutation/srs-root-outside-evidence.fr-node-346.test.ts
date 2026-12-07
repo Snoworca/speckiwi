@@ -178,6 +178,9 @@ describe("FR-NODE-346 AC-4 — init below the git top level warns", () => {
     for (const surface of ["evidence references", "@req", "pre-commit hook", "pipeline journal", "orchestrator preflight"]) expect(SUB_DIRECTORY_SRS_SURFACES).toContain(surface);
     // Found by the #56 verification: init below the top level installs no hook at all.
     expect(SUB_DIRECTORY_SRS_SURFACES).toContain("installs no pre-commit hook");
+    // Block 1.17 verification: the pipeline emit writes kiwi/ under the SRS root, so the journal does not follow the top level.
+    expect(SUB_DIRECTORY_SRS_SURFACES).toContain("the orchestrator preflight refuses this root");
+    expect(SUB_DIRECTORY_SRS_SURFACES).toContain("the kiwi/ pipeline journal can split between this root and the git top level");
     expect(result.warnings).toContain("No .git directory found; skipped installing the pre-commit hook.");
     expect(await readFile(path.join(module, "docs", "spec", "00.index.md"), "utf8")).toContain("# ");
   });

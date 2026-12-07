@@ -765,9 +765,9 @@ export async function initProject(
   );
 }
 
-/** @req FR-NODE-346 AC-4 — what follows the git top level rather than an SRS root below it. */
+/** @req FR-NODE-346 AC-4 — what goes wrong for an SRS root below the git top level. */
 export const SUB_DIRECTORY_SRS_SURFACES =
-  "evidence references resolve from this root and cannot name files outside it, code trace paths and @req checks see only this root, init installs no pre-commit hook here (git runs hooks from the top level), and the kiwi/ pipeline journal and the orchestrator preflight follow the git top level";
+  "evidence references resolve from this root and cannot name files outside it, code trace paths and @req checks see only this root, init installs no pre-commit hook here (git runs hooks from the top level), the orchestrator preflight refuses this root, and the kiwi/ pipeline journal can split between this root and the git top level";
 
 /**
  * @req FR-NODE-346 AC-4 — init itself works below the git top level, but the whole tool assumes the

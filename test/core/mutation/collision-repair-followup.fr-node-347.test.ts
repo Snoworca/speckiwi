@@ -119,6 +119,9 @@ describe("FR-NODE-347 AC-1 AC-2 — lines still naming the old id are listed and
     expect(warning?.message).toContain("3 lines still name");
     expect(warning?.message).toContain("by hand");
     expect(warning?.message).toContain("now means only the kept requirement");
+    // Block 1.17 verification: the Completed Work Log is never edited by hand, so its rows go to the user.
+    expect(warning?.message).toContain("change each code or test line that meant the renamed requirement");
+    expect(warning?.message).toContain("report the completed-work rows to the user");
 
     const clean = await repair(await repository({ citations: false }));
     expect(clean.answer.ok).toBe(true);
@@ -140,6 +143,17 @@ describe("FR-NODE-347 AC-3 — requirements whose text the repair rewrote", () =
     const after = await readFile(path.join(rootPath, SCOPE), "utf8");
     expect(after.split("| 2026-01-01 | Created | fixture |").length).toBe(before.split("| 2026-01-01 | Created | fixture |").length);
     expect(after.match(/\| Change \| Reason \|/g)?.length).toBe(before.match(/\| Change \| Reason \|/g)?.length);
+  });
+});
+
+describe("FR-NODE-347 AC-2 — diagnose says the same of completed-work rows", () => {
+  // @req FR-NODE-347 AC-2
+  // Block 1.17 verification round 2: diagnose's note still told a person to change historyReferences by hand.
+  it("diagnose's codeSearch note sends completed-work rows to the user, not to a hand edit", async () => {
+    const rootPath = await repository({ citations: true });
+    const note = (await diagnoseRequirementIdCollisions(await resolveProjectRoot(rootPath))).value.codeSearch?.note ?? "";
+    expect(note).toContain("codeReferences are reported only and never edited");
+    expect(note).toContain("historyReferences are Completed Work Log rows, which are not edited by hand: report them to the user");
   });
 });
 

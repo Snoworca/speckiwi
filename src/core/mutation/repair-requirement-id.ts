@@ -541,7 +541,7 @@ export interface RequirementIdCodeSearch {
 }
 
 const CODE_REFERENCES_NOTE =
-  "codeReferences and historyReferences are reported only and never edited: a line citing a duplicate id may mean either requirement, so a person decides which one each line means and changes it by hand.";
+  "codeReferences are reported only and never edited: a line citing a duplicate id may mean either requirement, so a person decides which one each line means and changes it by hand. historyReferences are Completed Work Log rows, which are not edited by hand: report them to the user.";
 
 /** Every line of the files that names the id by the standalone-id rule, sorted by path and line. */
 function namingLines(files: ReadonlyArray<{ relativePath: string; lines: readonly string[] }>, id: string): RequirementReferenceLine[] {
@@ -613,7 +613,7 @@ async function repairFollowUp(
           diagnostic(
             "SRS-W087",
             "warning",
-            `${remaining} lines still name ${input.duplicateId} after the repair: ${codeReferences.length} code or test lines and ${historyReferences.length} completed-work rows (followUp.codeReferences, followUp.historyReferences). ${input.duplicateId} ${meaning}; change each line that meant the renamed requirement to ${plan.replacementId} by hand.`,
+            `${remaining} lines still name ${input.duplicateId} after the repair: ${codeReferences.length} code or test lines and ${historyReferences.length} completed-work rows (followUp.codeReferences, followUp.historyReferences). ${input.duplicateId} ${meaning}; change each code or test line that meant the renamed requirement to ${plan.replacementId} by hand, and report the completed-work rows to the user, since the Completed Work Log is not edited by hand.`,
             { filePath: input.keep.filePath, line: input.keep.headingLine }
           )
         ];
