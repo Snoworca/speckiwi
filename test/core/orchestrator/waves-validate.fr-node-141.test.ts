@@ -239,6 +239,11 @@ const CASES: Record<string, RuleCase> = {
     kind: "journal",
     violating: mutate(2, { abort_gate: "made-up-gate" })
   },
+  // @req FR-NODE-352 AC-4 — a tier on a line that is no freeze-route result.
+  "route-tier-invalid": {
+    kind: "journal",
+    violating: mutate(2, { tier: "req" })
+  },
   // @req FR-NODE-351 AC-3 — a takeover field on a line that is no human-takeover abort.
   "takeover-malformed": {
     kind: "journal",

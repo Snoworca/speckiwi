@@ -11,6 +11,7 @@
 import type { Diagnostic, DiagnosticSeverity } from "../types.js";
 import { GATE_IDS, GATE_IDS_RETIRED_IN_4_0_0 } from "./auto-gate.js";
 import { firstGraphLineIndex, isRoundRecord, type WavesJournalView } from "./waves-journal.js";
+import { WORK_TIERS, type WorkTier } from "./route-lock.js";
 import {
   COMPLETION_STATUS,
   DONE_WHEN_ID,
@@ -696,6 +697,20 @@ function checkTakeover(view: WavesJournalView, diagnostics: WavesDiagnostic[]): 
   }
 }
 
+/**
+ * `tier` is the judged work tier and belongs to a `freeze-route` result only. Positional like
+ * {@link checkTakeover}. @req FR-NODE-352 AC-4
+ */
+function checkTier(view: WavesJournalView, diagnostics: WavesDiagnostic[]): void {
+  for (const event of view.lines) {
+    if (!("tier" in event)) continue;
+    let problem: string | null = null;
+    if (event.verb !== "freeze-route" || event.event !== "result") problem = "tier belongs only to a freeze-route result line";
+    else if (!WORK_TIERS.includes(event.tier as WorkTier)) problem = `tier must be one of ${WORK_TIERS.join(", ")}, not ${JSON.stringify(event.tier)}`;
+    if (problem !== null) diagnostics.push(diagnosticFor("route-tier-invalid", positionalSeverity(view, event), problem, event));
+  }
+}
+
 /** Error on the newest line — during an append, the candidate — and warning on history. See {@link checkAbortGate}. */
 function positionalSeverity(view: WavesJournalView, event: WavesEvent): DiagnosticSeverity {
   return event === view.lines[view.lines.length - 1] ? "error" : "warning";
@@ -778,6 +793,7 @@ export function validateWavesJournal(view: WavesJournalView): WavesDiagnostic[] 
   for (const event of view.lines) checkRoundInvariants(event, diagnostics);
   checkAbortGate(view, diagnostics);
   checkTakeover(view, diagnostics);
+  checkTier(view, diagnostics);
   checkRetiredVocabulary(view, diagnostics);
   checkWorkGraphLines(view, diagnostics);
   checkCompletionGate(view, diagnostics);

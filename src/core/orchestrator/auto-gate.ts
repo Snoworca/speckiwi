@@ -43,6 +43,8 @@ export const GATE_IDS = [
   "route-probe-unreadable",
   // @req FR-NODE-339 — a route-proposal resolved by recommended-fastpath that the classifier withheld.
   "route-gate-fastpath-withheld",
+  // @req FR-NODE-352 AC-3 — a work judgement that is malformed, or that the floor or the frozen rung forbids.
+  "route-judgement-refused",
   "route-escalation-after-landed-state",
   "route-deescalation-refused",
   "partition-review-unrecorded",
