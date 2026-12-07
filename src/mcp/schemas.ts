@@ -460,8 +460,9 @@ export const toolSpecs: readonly ToolSpec[] = [
     DRY_RUN,
     IGNORE_LOCK
   ]),
-  mutationSpec("update-status", mcp("update_status", "Moves one requirement's Status through the implementation lifecycle — planned, in_progress, blocked, implemented, verified, discarded — and appends a dated Change Note whenever a `reason` comes with it. Reaching `verified` needs acceptance criteria, every one of them ticked, and an evidence row whose reference resolves on disk; a local path is read relative to the project root. Discarding a verified, frozen, stable or evidence-backed requirement is refused here with no override; `supersede_requirement` is the way to it. Writes the requirement block."), "req-scoped", "updateStatus", [
+  mutationSpec("update-status", mcp("update_status", "Moves one requirement's Status through the implementation lifecycle — planned, in_progress, blocked, implemented, verified, discarded — and appends a dated Change Note whenever a `reason` comes with it. Reaching `verified` needs acceptance criteria, every one of them ticked, and an evidence row whose reference resolves on disk; a local path is read relative to the project root. Discarding a verified, frozen, stable or evidence-backed requirement is refused unless `confirmDiscardVerified` is true; when a new requirement replaces it, `supersede_requirement` is the way to it. Writes the requirement block."), "req-scoped", "updateStatus", [
     opt("--reason <text>", "reason"),
+    opt("--confirm-discard-verified", "confirmDiscardVerified"),
     DRY_RUN,
     IGNORE_LOCK
   ]),

@@ -165,7 +165,7 @@ async function updateStatusUnlocked(root: ProjectRoot, input: UpdateStatusInput,
     if (protectedForDiscard) {
       return mutationFail(
         "MUTATION_DENIED",
-        `Cannot discard protected requirement ${input.id} (status=${record.status}, stability=${record.stability ?? "unset"}): confirm the discard to override this verified-regression guard (CLI --confirm-discard-verified, MCP confirmDiscardVerified=true)`
+        `Cannot discard protected requirement ${input.id} (status=${record.status}, stability=${record.stability ?? "unset"}): confirm the discard to override this verified-regression guard (CLI --confirm-discard-verified, MCP confirmDiscardVerified=true). If another requirement took it over, first give that requirement a Trace Link row to ${input.id} with relation supersedes (MCP add_trace_link, CLI add-trace), or make the replacement with MCP supersede_requirement (CLI supersede)`
       );
     }
   }

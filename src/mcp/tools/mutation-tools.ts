@@ -420,6 +420,8 @@ export function registerMutationTools(server: McpServerHandle, deps: McpDependen
         id: String(input.id),
         status: input.status as never,
         ...(typeof input.reason === "string" ? { reason: input.reason } : {}),
+        // @req IR-MCP-014 AC-1 — the same core guard the CLI flag passes; false stays the default refusal.
+        ...(input.confirmDiscardVerified === true ? { confirmDiscardVerified: true } : {}),
         ...mutationOptions(input)
       })
     ),

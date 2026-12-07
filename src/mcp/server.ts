@@ -339,7 +339,15 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
   // @req FR-MCP-049 AC-3
   add_related_doc: ADD_RELATED_DOC_SCHEMA,
   add_change_note: ADD_CHANGE_NOTE_SCHEMA,
-  update_status: { id: z.string(), status: z.string().describe(oneOf(REQUIREMENT_STATUSES)), reason: z.string().max(500).optional(), dryRun: z.boolean().optional(), ignoreLock: z.boolean().optional() },
+  // @req IR-MCP-014 AC-1 — the override the refusal names, as on the CLI.
+  update_status: {
+    id: z.string(),
+    status: z.string().describe(oneOf(REQUIREMENT_STATUSES)),
+    reason: z.string().max(500).optional(),
+    confirmDiscardVerified: z.boolean().describe("true to discard a verified, stable, frozen or evidence-backed requirement, as CLI --confirm-discard-verified").optional(),
+    dryRun: z.boolean().optional(),
+    ignoreLock: z.boolean().optional()
+  },
   update_stability: {
     id: z.string(),
     stability: z.enum(["draft", "evolving", "stable", "frozen", "deprecated"]),

@@ -49,7 +49,8 @@ const RULES: Readonly<Record<(typeof DEFERRABLE_MUTATION_TOOLS)[number], InputRu
     optionalText: [],
     optionalStrictText: ["reason"],
     optionalTextLists: [],
-    optionalFlags: FLAGS,
+    // @req IR-MCP-014 AC-1 — a queued call takes the override the tool itself takes.
+    optionalFlags: [...FLAGS, "confirmDiscardVerified"],
     refusal: statusInputRefusal
   },
   add_completed_work: {
