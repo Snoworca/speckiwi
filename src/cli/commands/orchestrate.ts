@@ -66,7 +66,7 @@ import {
 } from "../../core/orchestrator/run-lock.js";
 import { evaluateRound, projectRound, roundPayloadProblems, terminalResidualProblems, type Round } from "../../core/orchestrator/verification-gate.js";
 import { engineOf, latestGraphReference, listJournalRunIds, parseWavesJournal, WAVES_JOURNAL_PATH, type WavesJournalView } from "../../core/orchestrator/waves-journal.js";
-import { computeRunProgress, isRunAborted, validateWavesJournal } from "../../core/orchestrator/waves-validate.js";
+import { computeRunProgress, isRunAborted, runTakeover, validateWavesJournal } from "../../core/orchestrator/waves-validate.js";
 import {
   declarationEntryDigest,
   isWaveName,
@@ -94,7 +94,10 @@ import {
   ENGINES,
   WAVES_EVENT_REQUIRED_BY_SCOPE,
   eventScopeOf,
+  HUMAN_TAKEOVER_GATE,
+  takeoverProblem,
   type Engine,
+  type Takeover,
   type WavesEvent
 } from "../../core/orchestrator/journal-schema.js";
 import { LITE_SDS_SUFFIX, checkSdsFile } from "../../core/sds/check-sds.js";
@@ -337,7 +340,7 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
     options: [onlyFor(o("--owner", "owner"), "lock"), onlyFor(DRY_RUN_OPTION, "lock", "unlock")],
     selector: { dest: "action", index: 1, values: ["lock", "unlock", "status"] }
   },
-  { tool: "orchestrate_run_abort", description: "Ends the current run on purpose and records why, so a later session reads a halted run rather than an abandoned one, and releases this checkout's run lock once that record lands — a refused record keeps the lock deliberately, because a run that could not record its own end is one nobody should join. Writes an abort event into the run journal.", path: ["run", "abort"], kind: "mutation", options: [o("--reason", "reason", "string", true), RUN_ID_OPTION, JOURNAL_OPTION, DRY_RUN_OPTION] },
+  { tool: "orchestrate_run_abort", description: "Ends the current run on purpose and records why, so a later session reads a halted run rather than an abandoned one, and releases this checkout's run lock once that record lands — a refused record keeps the lock deliberately, because a run that could not record its own end is one nobody should join. Writes an abort event into the run journal. When a person takes the run over, reason is human-takeover with completed and remaining, comma-separated journal verbs of the steps done (\"\" when none) and left.", path: ["run", "abort"], kind: "mutation", options: [o("--reason", "reason", "string", true), RUN_ID_OPTION, o("--completed", "completed", "string"), o("--remaining", "remaining", "string"), JOURNAL_OPTION, DRY_RUN_OPTION] },
   { tool: "orchestrate_journal_append", description: "Appends one event to the run journal, stamped with this tool's writer identity, after validating the journal as it would stand once that line landed: an error-severity diagnostic refuses the append and leaves the file byte-identical, and no argument skips the check. The candidate view holds only the lines matching the run id and the engine it was given. Writes the journal file.", path: ["journal", "append"], kind: "mutation", options: [RUN_ID_OPTION, o("--payload", "payload", "json"), JOURNAL_OPTION, DRY_RUN_OPTION] },
   { tool: "orchestrate_card_write", description: "Replaces the resume card of a run — the frozen block a resumed session compares its world against. Writes the card file.", path: ["card", "write"], kind: "mutation", options: [RUN_ID_OPTION, o("--payload", "payload", "json"), JOURNAL_OPTION, DRY_RUN_OPTION] },
   {
@@ -1023,6 +1026,29 @@ export function autoGateInputFromPayload(payload: Record<string, unknown>): Auto
 function requireOption(value: unknown, flag: string): string {
   if (typeof value !== "string" || value.length === 0) throw new OperationalError(`${flag} is required`);
   return value;
+}
+
+/**
+ * `run abort`'s `--completed` / `--remaining`: both with `human-takeover`, neither with any other
+ * reason, checked before the journal or the lock is touched so a wrong list writes nothing.
+ * @req FR-NODE-351 AC-2
+ */
+function takeoverOptions(options: Record<string, unknown>): Takeover | undefined {
+  const { completed, remaining } = options;
+  // @req FR-NODE-351 AC-4 — a reason outside the vocabulary is the journal check's to refuse, under its
+  // own gate, whatever lists came with it: those lists belong to no gate that could take them.
+  if (!(GATE_IDS as readonly unknown[]).includes(options.reason)) return undefined;
+  if (options.reason !== HUMAN_TAKEOVER_GATE) {
+    if (completed !== undefined || remaining !== undefined) throw new OperationalError(`--completed and --remaining are given only with --reason ${HUMAN_TAKEOVER_GATE}`);
+    return undefined;
+  }
+  if (typeof completed !== "string") throw new OperationalError(`--reason ${HUMAN_TAKEOVER_GATE} needs --completed <steps> ("" when no step is done)`);
+  if (typeof remaining !== "string") throw new OperationalError(`--reason ${HUMAN_TAKEOVER_GATE} needs --remaining <steps>`);
+  const steps = (list: string) => (list === "" ? [] : list.split(","));
+  const takeover = { completed: steps(completed), remaining: steps(remaining) };
+  const problem = takeoverProblem(takeover.completed, takeover.remaining, ["--completed", "--remaining"]);
+  if (problem !== null) throw new OperationalError(problem);
+  return takeover;
 }
 
 /**
@@ -2105,11 +2131,14 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
     // a `reason_class` member for a gate id, and a fixture had already made that mistake.
     .requiredOption("--reason <gate-id>", "the gate that ended the run; a GateId member, not free text")
     .option("--run-id <id>", "the run being abandoned")
+    .option("--completed <steps>", `with --reason ${HUMAN_TAKEOVER_GATE}: the journal verbs of the steps already done, comma-separated; "" when none`)
+    .option("--remaining <steps>", `with --reason ${HUMAN_TAKEOVER_GATE}: the journal verbs of the steps the person taking over still has to do, comma-separated`)
     .option("--journal <path>", "run journal path", WAVES_JOURNAL_PATH)
     .action(async (options) => {
       await mutate(options, async () => {
         const root = projectRoot(command);
         const runId = requireOption(options.runId, "--run-id");
+        const takeover = takeoverOptions(options);
         const gitDir = await resolveRunLockGitDir(root.root);
         // @req FR-NODE-221 AC-3, FR-NODE-197 AC-3/AC-4 — refused before the journal is touched while
         // another live process holds the fence; the refusal still says the lock is held and names it.
@@ -2117,9 +2146,13 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         if (blocker) return liveSessionRefusal(blocker, { runLockHeld: true, lockPath: blocker.lockPath });
         // @req FR-NODE-197 AC-3 — a retry after a failed release finds its own abort line (same run, same
         // gate) and only releases; appending again would record the run's end twice.
-        const alreadyRecorded = (await readJournalView(root, runId, options.journal as string)).lines.some(
-          (line) => line.verb === "abort-run" && line.event === "result" && line.abort_gate === options.reason
-        );
+        // @req FR-NODE-351 AC-1 — only the run's last abort is the one a retry finds, and a takeover is the
+        // same abort only with the same steps: an earlier line that a later abort replaced is no record of
+        // this call, and answering from it would drop the takeover the caller asked to record.
+        const lastAbort = [...(await readJournalView(root, runId, options.journal as string)).lines]
+          .reverse()
+          .find((line) => line.verb === "abort-run" && line.event === "result");
+        const alreadyRecorded = lastAbort !== undefined && lastAbort.abort_gate === options.reason && JSON.stringify(lastAbort.takeover) === JSON.stringify(takeover);
         let outcome: JournalAppendOutcome = { written: true, diagnostics: [] };
         if (!alreadyRecorded) outcome = await appendWavesLine(
           root,
@@ -2128,7 +2161,7 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           // @req FR-NODE-167 — `abort_gate`, never `reason_class`: that name belongs to
           // `verification.residual[]` over a different closed vocabulary, and at top level it was
           // both undeclared and unenforced.
-          { schema_version: CURRENT_WAVES_SCHEMA_VERSION, run_id: runId, engine: "kiwi-orchestrator", verb: "abort-run", event: "result", wave: "all", abort_gate: options.reason },
+          { schema_version: CURRENT_WAVES_SCHEMA_VERSION, run_id: runId, engine: "kiwi-orchestrator", verb: "abort-run", event: "result", wave: "all", abort_gate: options.reason, ...(takeover ? { takeover } : {}) },
           options.dryRun === true
         );
         // @req FR-NODE-320 AC-1 AC-2 — a dry run writes nothing, but the validation it ran is the real
@@ -2140,8 +2173,15 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           // corrupted journal; refusing without mentioning the lock left the run wedged behind a
           // fact nothing had told them. Keeping the lock is deliberate: an abort that could not
           // record itself has left the run in a state another session must not join.
-          return refuse(outcome.contended === true ? "journal-artifact-lock-held" : "run-invariant-drift", [
+          // @req FR-NODE-351 AC-4 — the reason itself refused is an operator's wrong value, not a run whose
+          // invariants moved; the refusal says so and names the value a person taking over uses.
+          const reasonRefused = outcome.diagnostics.some((entry) => entry.code === "abort-gate-outside-vocabulary" && entry.severity === "error");
+          const gate: GateId = outcome.contended === true ? "journal-artifact-lock-held" : reasonRefused ? "abort-reason-outside-vocabulary" : "run-invariant-drift";
+          return refuse(gate, [
             ...outcome.diagnostics,
+            ...(reasonRefused
+              ? [{ hint: `--reason takes a gate id; a person taking over the run uses --reason ${HUMAN_TAKEOVER_GATE} --completed <steps> --remaining <steps>` }]
+              : []),
             { runLockHeld: true, lockPath: runLockPath(gitDir) }
           ]);
         }
@@ -2149,7 +2189,7 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           const released = await releaseHeldRunLock(gitDir);
           if (!released.ok) return unreleased(released, { runLockHeld: true, journalWritten: outcome.written });
         }
-        return { reason: options.reason, journalWritten: outcome.written, ...(alreadyRecorded ? { alreadyRecorded: true } : {}) };
+        return { reason: options.reason, journalWritten: outcome.written, ...(takeover ? { takeover } : {}), ...(alreadyRecorded ? { alreadyRecorded: true } : {}) };
       });
     });
 
@@ -2546,7 +2586,9 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           typeof options.waves === "string"
             ? { ready: waveReadiness(await readWaveDeclaration(root.root, options.waves), progress.waveStatuses).ready.map((entry) => entry.wave) }
             : {};
-        const run = { runId, engine, complete: progress.runComplete, needsFinalVerify: progress.needsFinalVerify, aborted: isRunAborted(view) };
+        // @req FR-NODE-351 AC-5 — a run a person took over shows the steps done and left.
+        const takeover = runTakeover(view);
+        const run = { runId, engine, complete: progress.runComplete, needsFinalVerify: progress.needsFinalVerify, aborted: isRunAborted(view), ...(takeover ? { takeover } : {}) };
         // @req IR-CLI-113 AC-1 — with a 2.0.0 graph every node is reported, not only the waves the journal names.
         if (source !== null) {
           const workspace = await parseWorkspace(root);

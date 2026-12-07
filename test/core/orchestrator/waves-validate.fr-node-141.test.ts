@@ -239,6 +239,11 @@ const CASES: Record<string, RuleCase> = {
     kind: "journal",
     violating: mutate(2, { abort_gate: "made-up-gate" })
   },
+  // @req FR-NODE-351 AC-3 — a takeover field on a line that is no human-takeover abort.
+  "takeover-malformed": {
+    kind: "journal",
+    violating: mutate(2, { takeover: { completed: [], remaining: ["dispatch-lane"] } })
+  },
   // @req FR-NODE-213 AC-6 — a line past the run close, stamped 2.0.0, naming a verb 4.0.0 retired.
   "vocabulary-retired-in-4-0-0": {
     kind: "journal",

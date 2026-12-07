@@ -38,7 +38,10 @@ import {
   type WavesEvent,
   type WavesRuleCode,
   TERMINAL_REVIEW_VERDICTS,
-  TERMINAL_REVIEW_DISCHARGING_VERDICTS
+  TERMINAL_REVIEW_DISCHARGING_VERDICTS,
+  HUMAN_TAKEOVER_GATE,
+  takeoverProblem,
+  type Takeover
 } from "./journal-schema.js";
 
 /**
@@ -675,6 +678,24 @@ function checkAbortGate(view: WavesJournalView, diagnostics: WavesDiagnostic[]):
   }
 }
 
+/**
+ * `takeover` belongs to a `human-takeover` abort line and that line needs it, its two step lists
+ * under the rules `run abort` checks before writing. Positional like {@link checkAbortGate}, so a
+ * hand-written bad line in history never blocks the abort that ends the run. @req FR-NODE-351 AC-3
+ */
+function checkTakeover(view: WavesJournalView, diagnostics: WavesDiagnostic[]): void {
+  for (const event of view.lines) {
+    const takenOver = event.verb === "abort-run" && event.abort_gate === HUMAN_TAKEOVER_GATE;
+    const takeover = event.takeover;
+    if (!takenOver && takeover === undefined) continue;
+    let problem: string | null;
+    if (!takenOver) problem = `takeover belongs only to an abort-run line whose abort_gate is ${HUMAN_TAKEOVER_GATE}`;
+    else if (takeover === null || typeof takeover !== "object" || Array.isArray(takeover)) problem = `an abort-run line with abort_gate ${HUMAN_TAKEOVER_GATE} carries takeover {completed, remaining}`;
+    else problem = takeoverProblem((takeover as Record<string, unknown>).completed, (takeover as Record<string, unknown>).remaining);
+    if (problem !== null) diagnostics.push(diagnosticFor("takeover-malformed", positionalSeverity(view, event), problem, event));
+  }
+}
+
 /** Error on the newest line — during an append, the candidate — and warning on history. See {@link checkAbortGate}. */
 function positionalSeverity(view: WavesJournalView, event: WavesEvent): DiagnosticSeverity {
   return event === view.lines[view.lines.length - 1] ? "error" : "warning";
@@ -756,6 +777,7 @@ export function validateWavesJournal(view: WavesJournalView): WavesDiagnostic[] 
   const diagnostics: WavesDiagnostic[] = [];
   for (const event of view.lines) checkRoundInvariants(event, diagnostics);
   checkAbortGate(view, diagnostics);
+  checkTakeover(view, diagnostics);
   checkRetiredVocabulary(view, diagnostics);
   checkWorkGraphLines(view, diagnostics);
   checkCompletionGate(view, diagnostics);
@@ -771,6 +793,16 @@ export function validateWavesJournal(view: WavesJournalView): WavesDiagnostic[] 
 /** Whether the run recorded its own end: an `abort-run` result line. @req FR-NODE-217 AC-1, IR-CLI-104 AC-1 */
 export function isRunAborted(view: WavesJournalView): boolean {
   return view.lines.some((event) => event.verb === "abort-run" && event.event === "result");
+}
+
+/** The steps a person took the run over with, from its `human-takeover` abort line; null for any other run. @req FR-NODE-351 AC-5 */
+export function runTakeover(view: WavesJournalView): Takeover | null {
+  // The run's last abort decides: a later abort under another gate ends the takeover.
+  const line = [...view.lines].reverse().find((event) => event.verb === "abort-run" && event.event === "result");
+  if (line?.abort_gate !== HUMAN_TAKEOVER_GATE) return null;
+  const takeover = line.takeover as Record<string, unknown> | undefined;
+  if (takeover === undefined || takeoverProblem(takeover.completed, takeover.remaining) !== null) return null;
+  return { completed: [...(takeover.completed as string[])], remaining: [...(takeover.remaining as string[])] };
 }
 
 export interface RunProgress {

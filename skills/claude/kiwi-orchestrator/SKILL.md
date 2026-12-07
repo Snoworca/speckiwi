@@ -981,7 +981,9 @@ run 이 `docs/research/{work}/` 아래에 저작하는 모든 아티팩트는 `c
 - **run 을 끝낸 게이트**;
 - 원인이 고칠 수 있는 것이면 **정확한 재개 명령**.
 
-그 중단을 저널에 기록하는 것은 MCP `orchestrate_run_abort` 에 `reason` 을 게이트 id 로, `runId` 를 이 run 으로 주는 호출이고, MCP 가 없으면 CLI `speckiwi orchestrate run abort --reason <id> --run-id <id> --json` 이다. `reason` 은 자유 문장이 아니라 게이트 id 이며 `verification.residual[]` 의 `reason_class` 어휘와 다르다. 기록이 착지한 뒤에만 run lock 이 풀린다 — 저널 쓰기가 막히면 이 호출은 lock 을 쥔 채 `run-invariant-drift` 로, 아티팩트 락 경합이면 `journal-artifact-lock-held` 로 거절한다. 자기 종료를 기록하지 못한 run 은 다른 세션이 합류해서는 안 되는 run 이기 때문이다. `abort-run` 의 기록 호출은 P.5 lease 의 fence 를 다른 살아 있는 프로세스가 쥐고 있으면 `run-lock-held-by-live-session` 으로 거절된다 — CLI `run abort` 는 MCP 로 그 lease 를 취득한 이 세션과 다른 프로세스이기 때문이다. 그때 빠져나가는 길은 §3.1 대로 lease 를 취득한 세션 자신의 MCP `orchestrate_run_abort` 호출과 그 세션을 닫는 것뿐이다.
+**사람이 run 을 이어받을 때**(사용자가 남은 단계를 직접 하겠다고 할 때) 중단 기록의 `reason` 은 `human-takeover` 이고, 그 기록 호출의 `completed` 와 `remaining`(CLI 는 `--completed` 와 `--remaining`)에 이미 끝난 단계와 남은 단계의 journal verb 를 쉼표로 이어 적는다. 끝난 단계가 없으면 `completed` 는 빈 문자열이다. 사유에 맞지 않는 다른 게이트를 빌려 적지 않는다 — 저널에 거짓 원인이 남는다. run 리포트에는 **인계** 절을 더해, 이미 만든 산출물의 경로(PRD, 설계 lock `design/00.design.lock.json` 과 동결 설계, 개정한 요구의 ID)와 남은 구현을 이어 가는 명령(`/kiwi-pm --req-filter <요구 ID,...>`)을 적는다. 그 run 의 `orchestrate wave status` 는 두 목록을 `run.takeover` 로 보여 준다.
+
+그 중단을 저널에 기록하는 것은 MCP `orchestrate_run_abort` 에 `reason` 을 게이트 id 로, `runId` 를 이 run 으로 주는 호출이고, MCP 가 없으면 CLI `speckiwi orchestrate run abort --reason <id> --run-id <id> --json` 이다. `reason` 은 자유 문장이 아니라 게이트 id 이며 `verification.residual[]` 의 `reason_class` 어휘와 다르다. 기록이 착지한 뒤에만 run lock 이 풀린다 — 저널 쓰기가 막히면 이 호출은 lock 을 쥔 채 `run-invariant-drift` 로, 아티팩트 락 경합이면 `journal-artifact-lock-held` 로, `reason` 이 게이트 id 가 아니면 `abort-reason-outside-vocabulary` 로 거절한다. 자기 종료를 기록하지 못한 run 은 다른 세션이 합류해서는 안 되는 run 이기 때문이다. `abort-run` 의 기록 호출은 P.5 lease 의 fence 를 다른 살아 있는 프로세스가 쥐고 있으면 `run-lock-held-by-live-session` 으로 거절된다 — CLI `run abort` 는 MCP 로 그 lease 를 취득한 이 세션과 다른 프로세스이기 때문이다. 그때 빠져나가는 길은 §3.1 대로 lease 를 취득한 세션 자신의 MCP `orchestrate_run_abort` 호출과 그 세션을 닫는 것뿐이다.
 
 작업이 착지한 뒤 발생하는 **종단 중단**은 `wave-verify-fail-residual` · `post-merge-index-drift` · `design-contradiction-at-wave-boundary` · `srs-mutation-replay-failed` 넷이다.
 
@@ -1296,7 +1298,7 @@ recovery class **idempotent-by-key**. Phase 5. MCP `workflow_pipeline_emit` 으�
 recovery class **externally-visible**. §15. `halt` 의 동의어가 **아니다** — 사용자가 어떤 저장소 상태에 남는지를 지명하고 run 리포트에 쓴다. `frozen.integration_branch` 를 그대로 두고 P.5 의 run lock 을 해제한다. `00.run-report.md` 를 쓴다.
 중단 기록은 MCP `orchestrate_run_abort` 에 `reason` 을 게이트 id 로 주어 저널에 쓰고, MCP 가 없으면 CLI `speckiwi orchestrate run abort --reason <id> --run-id <id> --json` 으로 같은 판정을 받는다. 그 기록이 막히면 run lock 은 풀리지 않은 채 남는다. 거절: `run-lock-held-by-live-session` — abort-run 은 P.5 lease 를 취득한 세션 자신의 MCP `orchestrate_run_abort` 로 다시 부르거나 그 세션을 닫는다(§3.1). lock 파일을 손으로 지우지 않는다.
 복구: `00.run-report.md` 가 이미 있는지 점검한다.
-게이트: `run-invariant-drift`.
+게이트: `run-invariant-drift` · `abort-reason-outside-vocabulary`.
 
 ### §V.node-complete-action
 

@@ -341,8 +341,11 @@ describe("FR-NODE-122 gate-id parity", () => {
     // `requirement-without-live-ac`, the two refusals `wave propose` computes, joined.
     // @req FR-NODE-339 AC-1 — 73 in 5.11.1: `route-gate-fastpath-withheld`, the refusal `route freeze`
     // gives a recommended-fastpath the classifier withheld, joined.
-    expect(GATE_IDS).toHaveLength(73);
-    expect(new Set(GATE_IDS).size).toBe(73);
+    // @req FR-NODE-351 AC-1, AC-4 — 75 in 5.11.1: `human-takeover`, the gate a run a person took over
+    // ends under, and `abort-reason-outside-vocabulary`, the refusal of a `run abort` reason outside
+    // this union, joined.
+    expect(GATE_IDS).toHaveLength(75);
+    expect(new Set(GATE_IDS).size).toBe(75);
   });
 
   it("AC-1 — extracts gate ids from the three-column critical_gates[] table and from the severity rows", () => {

@@ -105,6 +105,12 @@ export const GATE_IDS = [
   "run-budget-exhausted",
   "subagent-budget-exhausted",
 
+  // @req FR-NODE-351 AC-1, AC-4 — a run a person took over ends under its own gate, so the journal
+  // no longer records a borrowed, false cause; a `--reason` outside this union is refused under its
+  // own gate rather than as `run-invariant-drift`, which reads as a broken run.
+  "human-takeover",
+  "abort-reason-outside-vocabulary",
+
   // — Never auto-granted by `--auto` alone; each needs its own explicit pass-through option (§13) —
   "integration-test-user-consent",
   "cost-warning-large-task",

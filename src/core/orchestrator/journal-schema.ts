@@ -132,6 +132,36 @@ export const VERB_RECOVERY_CLASS = {
 export type VerbName = keyof typeof VERB_RECOVERY_CLASS;
 export const VERBS = Object.keys(VERB_RECOVERY_CLASS) as VerbName[];
 
+/** The gate a run ends under when a person takes it over; the only abort line that carries `takeover`. @req FR-NODE-351 */
+export const HUMAN_TAKEOVER_GATE = "human-takeover";
+
+/** The steps a takeover may name: every journal verb except the two that end a run rather than do a step of it. */
+export const TAKEOVER_STEPS: readonly string[] = VERBS.filter((verb) => verb !== "abort-run" && verb !== "halt");
+
+export interface Takeover {
+  completed: string[];
+  remaining: string[];
+}
+
+/**
+ * What is wrong with a takeover's two step lists, or null when nothing is: each a list of distinct
+ * takeover steps, `remaining` naming at least one, and no step in both. Shared by `run abort`, which
+ * checks the options before it touches the journal, and the journal validation, which checks every
+ * writer. @req FR-NODE-351 AC-2, AC-3
+ */
+export function takeoverProblem(completed: unknown, remaining: unknown, names: readonly [string, string] = ["completed", "remaining"]): string | null {
+  for (const [name, list] of [[names[0], completed], [names[1], remaining]] as const) {
+    if (!Array.isArray(list) || list.some((step) => typeof step !== "string")) return `${name} is not a list of steps`;
+    const unknown = list.find((step) => !TAKEOVER_STEPS.includes(step));
+    if (unknown !== undefined) return `${name} names ${unknown === "" ? "an empty entry" : `"${unknown}"`}, which is not a step (a journal verb other than abort-run and halt)`;
+    const repeated = list.find((step, index) => list.indexOf(step) !== index);
+    if (repeated !== undefined) return `${name} names "${repeated}" twice`;
+  }
+  if ((remaining as string[]).length === 0) return `${names[1]} names no step: a run with nothing left was not taken over`;
+  const both = (completed as string[]).find((step) => (remaining as string[]).includes(step));
+  return both === undefined ? null : `"${both}" is both completed and remaining`;
+}
+
 /**
  * @req FR-NODE-163 — the verb set a resume card is checked against, which the shipped skill body
  * declares one `§V.<verb>` section per member of. From 4.0.0 no verb is deferred, so the journal's
@@ -403,6 +433,8 @@ export interface WavesEvent {
   proof?: JournalProof | JournalProof[];
   /** The gate that ended the run, on an `abort-run` line. Closed over `GateId`. @req FR-NODE-167 */
   abort_gate?: string;
+  /** The steps done and left when a person took the run over, on a `human-takeover` abort line. @req FR-NODE-351 */
+  takeover?: unknown;
   /** The 1-based round index, and the mark that makes a line a round record. @req FR-NODE-168 */
   round?: number;
   verification?: Record<string, unknown>;
@@ -466,6 +498,8 @@ export const WAVES_EVENT_FIELDS = {
     // `--reason`, colliding with the name `verification.residual[]` owns over a different closed
     // vocabulary, and enforced nowhere because it was declared nowhere.
     "abort_gate",
+    // @req FR-NODE-351 AC-3 — the steps done and left on a `human-takeover` abort line.
+    "takeover",
     // @req FR-NODE-168 — the round index, and the field both run-state readers key on to tell a
     // round record from a compliant status assertion. Written today and declared nowhere.
     "round",
@@ -552,6 +586,8 @@ export const JOURNAL_RULE_CODES = [
   "integrated-lane-without-merge-sha",
   "journal-only-verdict",
   "abort-gate-outside-vocabulary",
+  // @req FR-NODE-351 AC-3 — a human-takeover abort line without its steps, or steps anywhere else.
+  "takeover-malformed",
   // @req FR-NODE-213 AC-6 — a verb, lane disposition or phase 4.0.0 retired, on a 2.0.0 line.
   "vocabulary-retired-in-4-0-0",
   // @req FR-NODE-250 — the work-graph lines.
@@ -755,6 +791,13 @@ export const JOURNAL_RULES: readonly WavesRule[] = [
     code: "abort-gate-outside-vocabulary",
     rule: "an abort_gate outside the GateId vocabulary — error on the newest line, warning on history",
     source: "waves-event.md §2.2",
+    enforcement: "diagnostic",
+    producer: "journal"
+  },
+  {
+    code: "takeover-malformed",
+    rule: "a human-takeover abort line without takeover, a takeover on any other line, or a takeover whose step lists break the takeover rules — error on the newest line, warning on history",
+    source: "FR-NODE-351 AC-3",
     enforcement: "diagnostic",
     producer: "journal"
   },
