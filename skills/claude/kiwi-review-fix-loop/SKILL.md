@@ -243,6 +243,7 @@ self_scope.source enum 매핑 (§3.1):
 | "미니 모드", "빠른 모드", "3라운드" | `--mini` | off (스킬 기본 상한) |
 | "루프 N회", "N라운드", "N번 돌려" | `--loops N` | off (스킬 기본 상한) |
 | 부모 기준선 | `--regression-baseline <path>` | off (자기 시점 캡처) |
+| "회귀는 이 명령으로", "이 테스트만 회귀" | `--regression-cmd "<명령>"` — 회귀 기준선 캡처·회귀 테스트·클린 코드 수정 확인에 쓸 명령, 한 줄 1~500자 (회귀 테스트 기준선 캡처 절의 호출자 지정 명령) | off (자동 감지) |
 | "파이프라인 이벤트 억제" (오케스트레이터 전달) | `--no-pipeline-emit` (인자 없음 — `kiwi/pipeline.jsonl` append 를 수행하지 않는다, §7.3) | off (emit 수행) |
 | 호출 스킬이 확인한 클린 코드 건너뛰기 (오케스트레이터 전달) | `--skip-clean-code` (인자 없음 — 다시 묻지 않고 클린 코드 라운드를 건너뛴다, 클린 코드 라운드 블록) | off (빠른 처리 신호면 Phase 0 에서 한 번 묻는다) |
 | 호출 스킬이 받은 클린 코드 유지 답 (오케스트레이터 전달) | `--keep-clean-code` (인자 없음 — 다시 묻지 않고 클린 코드 라운드를 돈다, 클린 코드 라운드 블록) | off (빠른 처리 신호면 Phase 0 에서 한 번 묻는다) |
@@ -317,7 +318,7 @@ Phase 8 : 보고서 + (PR 모드) PR 응답 코멘트 + pipeline.jsonl emit
 판정 순서:
 1. git 환경: `git rev-parse --git-dir` 성공 → PASS
 2. PR 모드 활성 시: `gh --version` + `gh auth status` 성공 → PASS. 실패 시 §0.G1 HALT
-3. 회귀 테스트 실행 환경: 자동 감지 (`package.json` test script / `pytest.ini` / `cargo.toml` / `go.mod` 등). 없으면 `--skip-regression` 자동 활성 + 사용자 보고
+3. 회귀 테스트 실행 환경: `--regression-cmd` 를 받았으면 먼저 §6.0 의 호출자 지정 명령 규칙대로 검사하고(거부 조건이면 시작하지 않는다) 그 명령을 쓰며 자동 감지하지 않는다. 받지 않았으면 자동 감지 (`package.json` test script / `pytest.ini` / `cargo.toml` / `go.mod` 등). 없으면 `--skip-regression` 자동 활성 + 사용자 보고
 4. 회귀 기준선: `--skip-regression` 미활성 시 §6.0 의 기준선 캡처를 여기서 1회 수행하고 `state.regression_baseline` 에 고정 — Phase 3 이 회귀 테스트를 추가하기 전 시점이어야 한다
 
 ### 3.1 모드 결정 + 범위 결정
@@ -365,6 +366,8 @@ state.json 초기 스키마:
   "limits": { "round_cap": 5, "token_budget": null },
   "rounds": [],
   "regression_baseline": null,
+  "regression_cmd": null,
+  "regression_scope": null,
   "regression_pass": false,
   "pr_responded": false,
   "failed": false
@@ -381,6 +384,7 @@ resume 알고리즘 (`--resume` 활성 시):
 5. `state.json.clean_code_skip` 이 기록돼 있으면 클린 코드 검사를 건너뛸지 다시 묻지 않고 기록된 답을 따른다 — `true` 면 클린 코드 라운드를 돌지 않는다 (Phase 0 에서 답을 받은 즉시 기록한다 — 사용자가 확인했거나 `--auto` 가 건너뛰면 `true`, 신호가 없거나 사용자가 거절하면 `false`, 클린 코드 라운드 블록)
 6. `state.json.clean_code_round` 와 `state.json.clean_code_dismissed` 는 리셋하지 않는다 — 클린 코드 라운드는 기록된 번호에서 이어 세어 3회를 넘지 않고, 기록된 `dismissed` 지적(원칙·위치·사유)은 다음 라운드 리뷰어에게 다시 넘겨 그 라운드의 지적으로 세지 않는다 (클린 코드 라운드 블록)
 7. `state.json.guarantee_scope` · `limits` · `rounds[]` · `declared_limits[]` 는 리셋하지 않는다 — 재개된 실행은 기록된 회차 뒤에서 이어 센다
+8. `state.json.regression_cmd` 와 `regression_scope` 는 리셋하지 않는다 — 기록된 명령이 있으면 그 명령으로 회귀를 돌리고 거부 조합 검사를 다시 하며, 기록과 다른 `--regression-cmd` 를 받으면 거부한다 (§6.0 호출자 지정 명령)
 
 ---
 
@@ -519,11 +523,12 @@ resume 알고리즘 (`--resume` 활성 시):
 
 본 스킬은 kiwi-coder 를 거치지 않는 코드 변경 경로이므로, 회귀 판정도 kiwi-coder §6.1.0 / §6.1.3 과 같은 형태를 쓴다 — 같은 파이프라인 안의 두 수정 주체가 다른 판정을 하면, 한쪽에서 관용되는 사전 실패가 다른 쪽에서 발산 게이트로 올라간다.
 
-- **기준선 캡처**: **코드를 바꾸기 전에** 전체 회귀 스위트를 1회 실행해 기준선 결과를 저장한다. 캡처 시점은 Phase 3 회귀 테스트 작성 이전 (§3.0 preflight 4번) 이며, 결과는 `state.regression_baseline` 에 고정한다
+- **기준선 캡처**: **코드를 바꾸기 전에** 전체 회귀 스위트(`--regression-cmd` 가 있으면 그 명령 — 호출자 지정 명령)를 1회 실행해 기준선 결과를 저장한다. 캡처 시점은 Phase 3 회귀 테스트 작성 이전 (§3.0 preflight 4번) 이며, 결과는 `state.regression_baseline` 에 고정한다
 - **델타 판정**: 회귀 여부는 기준선 대비 **델타로 판정**한다 — 기준선에서 pass 였는데 이번 실행에서 fail 한 test 만 이 fix 가 만든 **신규 실패**다
 - **기존 실패 귀속 금지**: 기준선에 이미 있던 **기존 실패**는 그대로 **보고하고** 현재 fix 의 것으로 **귀속하지 않는다** — 남의 실패를 좇는 동안 이 스킬의 개선 루프가 발산한다
 - **캡처 실패 격하**: 테스트 명령은 있는데 캡처 자체가 실패하면 `state.json.regression_baseline = null` 로 두고, 이 run 의 회귀 판정은 델타 없이 실패 전량 보고로 격하하며, 클린 코드 라운드는 돌지 않는다(클린 코드 라운드 블록). 두 사실을 보고서에 명시한다. 테스트 명령이 없으면 이 격하가 아니라 `--skip-regression` 자동 활성이 적용된다
 - **부모 기준선 우선**: `--regression-baseline` 으로 상위 오케스트레이터가 pin 한 기준선을 받으면 그 값이 자기 시점 캡처보다 **우선한다** — 값이 주어지면 자체 캡처를 수행하지 않고 전달된 기준선을 `state.regression_baseline` 에 그대로 고정한다. 방금 만들어진 실패를 "기존 실패"로 분류해 `TASK_DONE` 을 반환하는 것이 wave 게이트와 정면으로 어긋나기 때문이다.
+- **호출자 지정 명령**: 단독 실행에서 `--regression-cmd "<명령>"` 을 받으면 기준선 캡처, 회귀 테스트 실행, 클린 코드 수정의 회귀 테스트 확인이 모두 그 명령으로 돈다 — 자동 감지한 스위트를 쓰지 않고, 테스트 명령을 자동 감지하지 못해도 `--skip-regression` 을 자동으로 켜지 않는다. 값은 한 줄 1~500자다. preflight 는 회귀 테스트 실행 환경을 정하기 전에 이 옵션을 검사한다: 값이 비었거나 줄바꿈이 있거나 500자를 넘으면, 또는 `--skip-regression`(돌릴지 말지 알 수 없다) · `--regression-baseline`(받은 기준선이 이미 명령을 갖고 있다) · `--close-reqs`(승급 증거의 회귀 통과가 전체 회귀로 읽힌다) 와 함께 받으면 시작하지 않고 거부한다. 실행 상태 `state.json` 의 `regression_cmd` 에 그 명령을, `regression_scope` 에 `"caller-command"` 를 기록하며, 기준선 캡처가 실패해 `regression_baseline` 이 `null` 이 되어도 이 두 값은 남는다. 옵션 없이 자동 감지한 스위트를 돌리면 `regression_scope` 는 `"full"`, 회귀를 돌리지 않는 실행(`--skip-regression`, 자동 활성 포함)은 `null` 이다. 재개된 실행은 기록된 `regression_cmd` 와 `regression_scope` 를 쓰고, 기록된 명령이 있으면 위의 거부 조합 검사를 다시 하며, 기록과 다른 `--regression-cmd`(기록이 `null` 인 실행에 준 것 포함)를 받으면 거부한다. 보고서 앞머리에 `regression_cmd` 와 `regression_scope` 를 적고, 회귀 테스트 실행 결과에 "회귀 확인은 호출자가 지정한 명령의 범위로 한정됐다" 고 적으며, pipeline 이벤트 `notes` 에 `regression_scope` 를 싣는다. 오케스트레이터와 wave-master 는 이 옵션을 넘기지 않는다 — run 전체가 명령 하나를 pin 한다.
 
 ### 6.1 Phase 3 — 회귀 테스트 작성 (TDD 조건부, §0.3)
 
@@ -636,7 +641,7 @@ GIT_INDEX_FILE=<tmp> git write-tree
 ### 6.5 Phase 7 — 회귀 테스트 실행
 
 1. Phase 3 회귀 테스트 실행 → green 확인. fail 시 Phase 4 개선 루프 편입 (kept finding 으로 계상)
-2. `--skip-regression` 부재 시 영향 회귀 (변경 파일의 모든 테스트) 실행
+2. `--skip-regression` 부재 시 영향 회귀 (변경 파일의 모든 테스트) 실행 — `--regression-cmd` 가 있으면 그 명령을 실행한다 (§6.0 호출자 지정 명령)
 3. 판정은 §6.0 의 기준선 델타를 적용한다 — 신규 실패 0건이면 다음 단계(Phase 7.4) 진입. 신규 실패 ≥1 → §0.G6 (2 연속 동일 fail 시 에스컬레이션). 기준선에 이미 있던 실패는 보고만 하고 진입을 막지 않는다
 4. 결과: `regression_run.jsonl`
 
@@ -689,6 +694,8 @@ scope_widen_reasons: [...]  # 전체 범위로 넓힌 회차와 그 사유
 fix_iter: N
 recheck_iter: M
 regression_pass: true|false
+regression_cmd: null | "..."  # --regression-cmd 로 받은 명령 (§6.0 호출자 지정 명령)
+regression_scope: full | caller-command | null  # 회귀를 돌리지 않은 실행은 null
 test_sufficiency: pass|gap|no-scope  # §6.5.1
 closed_reqs_count: N | null  # --close-reqs 활성 시에만, 비활성 시 null
 pr_responded: true|false
@@ -702,7 +709,7 @@ pr_responded: true|false
 4. 4분류 결과 (immediate_fix / declared_limit / discussion_needed / rejected) + 각 분류별 finding 목록
 5. 적용된 fix 요약 (finding_id → 파일·라인·rationale)
 6. 까칠 리뷰어 재검증 결과 (라운드별 resolved / new finding)
-7. 회귀 테스트 실행 결과
+7. 회귀 테스트 실행 결과 — `regression_scope` 가 `caller-command` 면 "회귀 확인은 호출자가 지정한 명령의 범위로 한정됐다" 고 적는다
 8. (PR 모드) PR 응답 코멘트 본문 (작성된 경우)
 9. 거절된 finding 사유 (rejected_findings.log 인용)
 10. drop 한 finding 은 **사유와 함께** 보고하고 residual 은 **목록으로** 보고한다 — silent truncation 은 하지 않는다. 기록 finding 은 선언된 한계(`declared_limits[]`)로 **증거와 함께** 목록으로 보고한다 — 사용자는 그 가운데 차단으로 올릴 항목을 고른다. (사후 검토 권고)
@@ -726,7 +733,7 @@ pr_responded: true|false
 - `status`: 모든 immediate_fix 처리 + 회귀 PASS **+ 승급 결과 조건** = `TASK_DONE`; discussion_needed 가 사용자 대기이거나 `check_review_round` 가 `NEEDS_USER` 를 돌려준 실행(라운드 상한·토큰 예산·앞 회차 수정의 과반, 차단 kept 가 남은 수렴 가드 종료 포함) = `NEEDS_USER`; dry-run = `DRY_RUN`; 실패 = `FAILED`. **승급 결과 조건**: `--close-reqs` 활성 실행에서 `eligible` 이 **1 이상인데 전이 0건**이면 `TASK_DONE` 을 반환하지 않는다 — `FAILED` 다. 처분 대조가 어긋난 실행도 마찬가지다. `--close-reqs` 가 없는 실행에는 이 조건이 적용되지 않는다. 값은 `_shared/kiwi/pipeline-event.md` §2 의 enum 안에서만 고른다 — 새 값을 만들지 않는다
 - `next_hint`: 통상 `"kiwi-commit-auto-push"` (PR 모드는 PR 푸시 이미 됨 — `null` 권장), `NEEDS_USER` 로 끝난 실행은 `null`
 - `artifacts.analysis_dir`: `docs/analysis/kiwi-review-fix-loop-{run-id}/`
-- `notes`: "mode=self|pr / findings=N / fixed=A / rejected=C / recheck_iter=M" 권장
+- `notes`: "mode=self|pr / findings=N / fixed=A / rejected=C / recheck_iter=M / regression_scope=full|caller-command|null" 권장
 
 
 **오케스트레이션 위임 — `--no-pipeline-emit`**
@@ -752,6 +759,7 @@ pr_responded: true|false
 /kiwi-review-fix-loop --auto
 /kiwi-review-fix-loop --dry-run
 /kiwi-review-fix-loop --resume
+/kiwi-review-fix-loop --regression-cmd "npm test -- test/core"
 ```
 
 ### PR 모드
