@@ -287,6 +287,8 @@ SRS documents are authored on the basis of GitHub Flavored Markdown, hereafter G
 
 The §7 Completed Work Log heading must be present in the index, but its inline data rows are optional. The rows may live in the separate history file `docs/spec/91.completed-work-log.md`, and the parser merges both sources — see §7.4.
 
+The §5 Status Summary and §6 Requirement Type Summary sections are optional: a project may remove either or both, for example when parallel pull requests keep conflicting on their count rows. Without them, `speckiwi sync-index --dry-run --json` (MCP `sync_index` with `dryRun`) reports the counts over the whole SRS as `statusCounts` and `typeCounts`, and `speckiwi summary` (MCP `summarize_target`) reports them per target; both compute them from the requirement blocks. `speckiwi sync-index` and the rollup sync after a mutation update only a table that exists and never add one, and a table that exists is checked for drift (`SRS-W019`, `SRS-W020`). `speckiwi init` writes both tables into a new index.
+
 The `Rules` metadata row is required: it is what §30.5 reads to determine which rules version governs the package. `speckiwi init` writes it for a new project, `speckiwi upgrade` inserts it into an existing index that has none, and `speckiwi doctor` reports its absence — though a project that is also missing the rules document itself gets that report first, so fix the missing document and re-run before reading the row's state.
 
 ### 7.2 SRS Documents Section
