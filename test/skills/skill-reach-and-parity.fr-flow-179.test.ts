@@ -9,6 +9,7 @@ import {
   referenceFilesOnDisk,
   referenceRefs
 } from "../support/resolved-skill.js";
+import { REFERENCE_POINTER, readSkillEntry } from "../support/skill-references.js";
 import {
   MARKER,
   buildProgram,
@@ -518,11 +519,23 @@ describe("FR-FLOW-179 AC-6 — the table stops offering what the banner forbids"
 // ---------------------------------------------------------------------------------------------
 
 describe("FR-FLOW-179 AC-7 — the three things deliberately not done stay not done", () => {
-  it.each(RENDERINGS)("%s: the largest skill's sections are not moved", (rendering) => {
+  it.each(RENDERINGS)("%s: the largest skill's sections move only under FR-FLOW-241", (rendering) => {
+    // This requirement never moved kiwi-orchestrator's sections; the user decided that split later and
+    // FR-FLOW-241 owns it. So every file in its references/ is one a FR-FLOW-241 pointer line names.
+    const dir = path.join(REPO_ROOT, rendering, "kiwi-orchestrator", "references");
+    const onDisk = existsSync(dir) ? readdirSync(dir).filter((entry) => entry.endsWith(".md")).sort() : [];
+    const named = new Set(
+      readSkillEntry(path.join(REPO_ROOT, rendering, "kiwi-orchestrator", "SKILL.md"))
+        .split(/\r?\n/)
+        .flatMap((line) => {
+          const pointer = REFERENCE_POINTER.exec(line);
+          return pointer ? [(pointer[1] as string).slice("references/".length)] : [];
+        })
+    );
     expect(
-      existsSync(path.join(REPO_ROOT, rendering, "kiwi-orchestrator", "references")),
-      `${rendering}/kiwi-orchestrator now has a references/ directory. The rendering held up as its precedent has none either, and the two differ by less than a fifth of a percent — so this move would be a new decision with no precedent and seven goldens keyed on the file paths it changes.`
-    ).toBe(false);
+      onDisk.filter((file) => !named.has(file)),
+      `${rendering}/kiwi-orchestrator/references/ carries a file no FR-FLOW-241 pointer line names — a move this requirement never made`
+    ).toEqual([]);
   });
 
   it("the pipeline event is not made tool-only", () => {
