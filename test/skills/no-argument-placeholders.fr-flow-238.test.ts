@@ -1,6 +1,7 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-238 — Claude Code replaces `$0`, `$1`, … and `$ARGUMENTS` in a skill's body with the
 // invocation's arguments, so kiwi-review-fix-loop's awk `substr($0, 2)` reached the shell as
@@ -27,7 +28,7 @@ describe("FR-FLOW-238 AC-1 — no skill body or shared contract holds an argumen
     expect(files.length, root).toBeGreaterThan(0);
     const offenders: string[] = [];
     for (const file of files) {
-      const lines = (await readFile(file, "utf8")).split(/\r?\n/);
+      const lines = (readSkillText(file)).split(/\r?\n/);
       lines.forEach((line, index) => {
         for (const match of line.matchAll(PLACEHOLDER)) offenders.push(`${path.relative(process.cwd(), file)}:${index + 1} ${match[0]}`);
       });

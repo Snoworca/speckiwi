@@ -1,11 +1,11 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-233 — worktree-lane.md §1 says, once, that a run rooted in a worktree is opened by a
 // session started there and how to open it; both orchestrating skills point to it.
 
-const read = async (relative: string): Promise<string> => (await readFile(path.join(process.cwd(), relative), "utf8")).replace(/\r\n/g, "\n");
+const read = async (relative: string): Promise<string> => (readSkillText(path.join(process.cwd(), relative))).replace(/\r\n/g, "\n");
 
 /** §1 of the contract: from its heading to the next horizontal rule. */
 function sectionOne(text: string): string {

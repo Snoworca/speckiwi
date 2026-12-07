@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./kiwi-orchestrator-variants.js";
 import { RENDERINGS } from "./kiwi-renderings.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // FR-FLOW-215 — R-ORCH follows the same SRS-first structure as kiwi-wave-master through shared contracts
 // that define one decomposition and authoring mode only.
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel));
 const ORCHESTRATOR = RENDERINGS.map((root) => `${root}/kiwi-orchestrator/SKILL.md`);
 const WAVE_MASTER = ["skills/claude", "skills/codex", "skills/etc"].map((root) => `${root}/kiwi-wave-master/SKILL.md`);
 const SHARED_MODES = ["wave-decomposition.md", "parallel-waves.md", "wave-srs-registration.md"];

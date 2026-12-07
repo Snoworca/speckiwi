@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { REPO_ROOT, section, tableRows } from "./kiwi-orchestrator-variants.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-188  the shared parallel-waves contract: merge order, the conformance fix path, the host review window
 // @req FR-FLOW-187  unallocated-req-id checks a non-empty union equal to the allocation
@@ -17,7 +17,7 @@ import { REPO_ROOT, section, tableRows } from "./kiwi-orchestrator-variants.js";
 const CONTRACTS = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"].map((root) => `${root}/_shared/kiwi/parallel-waves.md`);
 const BUNDLES = ["claude", "codex", "etc"] as const;
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 const body = (rel: string): string => read(rel).replace(/^---[\s\S]*?\n---\s*\n?/, "");
 const orchestrator = (bundle: string): string => body(`skills/${bundle}/kiwi-orchestrator/SKILL.md`);
 const waveMaster = (bundle: string): string => body(`skills/${bundle}/kiwi-wave-master/SKILL.md`);

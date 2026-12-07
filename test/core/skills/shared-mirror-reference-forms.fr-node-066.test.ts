@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -5,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { installSkill } from "../../../src/core/skills/install-skill.js";
 import type { SkillInstallOptions } from "../../../src/core/skills/types.js";
 import { at } from "../../support/at.js";
+import { readSkillText } from "../../support/skill-references.js";
 
 // @req FR-NODE-066 — the shared mirror must materialise the `_shared/kiwi/*` files an installed
 // skill references, whatever spelling that skill uses for the reference.
@@ -186,9 +188,10 @@ describe("FR-NODE-066 — the shared mirror follows the reference, not one spell
         .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
         .map((entry) => entry.name);
 
-      const bodies = await Promise.all(
-        skillDirs.map((name) => readFile(path.join(repoRoot, "skills", variant, name, "SKILL.md"), "utf8").catch(() => ""))
-      );
+      const bodies = skillDirs.map((name) => {
+        const skillPath = path.join(repoRoot, "skills", variant, name, "SKILL.md");
+        return existsSync(skillPath) ? readSkillText(skillPath) : "";
+      });
       const corpus = bodies.join("\n");
 
       const namedButUncited = contracts.filter(

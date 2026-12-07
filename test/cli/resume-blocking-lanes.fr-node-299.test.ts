@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -11,6 +11,7 @@ import { createMcpServer } from "../../src/mcp/server.js";
 import { emptyDriftInputs, emptyGitFacts, frozenBlock, minimalCard } from "../core/orchestrator/resume-fixtures.js";
 import { sdsWorkspace, writeUnder } from "../core/orchestrator/sds-fixtures.js";
 import { pinResumeRunRoot } from "./support/resume-run-root.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-NODE-299 — a resume refused by lane reconciliation lists the lanes that refused it and why.
 //
@@ -242,7 +243,7 @@ describe("FR-NODE-299 AC-5 — the skills say how the tool reports a locked lane
     `skills/${tree}/_shared/kiwi/run-ledger.md`
   ]);
   it.each(files)("%s names the tool's answer for a locked lane worktree", async (relative) => {
-    const text = (await readFile(path.join(process.cwd(), relative), "utf8")).replace(/\r\n/g, "\n");
+    const text = readSkillText(path.join(process.cwd(), relative)).replace(/\r\n/g, "\n");
     const sentence = text.split("\n").find((entry) => entry.includes("`orchestrate resume`") && entry.includes("`interrupted-external-action`") && entry.includes("`lane-possibly-live`"));
     expect(sentence, relative).toBeDefined();
     expect(sentence).toContain("`locked-worktree`");

@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { REPO_ROOT, section } from "./kiwi-orchestrator-variants.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-084  AC-6 retired: the single-witness reduction of host-root serial execution
 // @req FR-FLOW-087  AC-5 retired: loop L's realised-with-test closure is no longer named as deferred
@@ -18,7 +18,7 @@ const WAVE_MASTERS = ["claude", "codex", "etc"].map((bundle) => `skills/${bundle
 const CONTRACTS = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"].map((root) => `${root}/_shared/kiwi/parallel-waves.md`);
 const LEDGERS = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"].map((root) => `${root}/_shared/kiwi/run-ledger.md`);
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 
 describe("FR-FLOW-084 AC-6 retired — §12.1 carries no single-witness reduction", () => {
   it.each(ORCHESTRATORS)("FR-FLOW-084 AC-6 %s: loop P's denominators name no witness count and no phase split", (copy) => {

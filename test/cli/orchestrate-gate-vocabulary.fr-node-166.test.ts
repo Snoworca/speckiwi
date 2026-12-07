@@ -8,6 +8,7 @@ import { GATE_IDS } from "../../src/core/orchestrator/auto-gate.js";
 import { LANE_PLAN_ERROR_CODES } from "../../src/core/orchestrator/lane-plan.js";
 import { HandoffPinError } from "../../src/core/orchestrator/pinning.js";
 import { sdsPath, sdsWorkspace } from "../core/orchestrator/sds-fixtures.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-NODE-166 — the vocabulary the CLI EMITS is closed over `GateId`, not only the vocabulary
 // the shipped skills DECLARE. `FR-NODE-122` asserts declared ⊆ union; nothing asserted the other
@@ -113,7 +114,7 @@ describe("FR-NODE-166 AC-6 — admission leaves the --auto classification untouc
     const bodies: Array<{ file: string; body: string }> = [];
     for (const root of ORCHESTRATOR_SKILL_ROOTS) {
       const candidate = path.join(process.cwd(), root, "kiwi-orchestrator", "SKILL.md");
-      bodies.push({ file: root, body: await readFile(candidate, "utf8") });
+      bodies.push({ file: root, body: readSkillText(candidate) });
     }
 
     // Non-vacuity: an empty or short list would pass the loop below on nothing.

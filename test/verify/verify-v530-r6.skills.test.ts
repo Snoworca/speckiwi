@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index.js";
 import { digestOf, orchestrate, workGraphWorkspace } from "../cli/wave-graph-fixtures.js";
 import { writeUnder } from "../core/orchestrator/sds-fixtures.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // Final round 6 — skills bundle (FR-FLOW-208 .. FR-FLOW-223). Each test runs the commands a skill writes,
 // as written, in a temporary workspace and checks the result an AC promises.
@@ -77,7 +78,7 @@ describe("FR-FLOW-219 AC-1 — a wave's PRD items, read through orchestrate wave
       const companions = ["_shared/kiwi/parallel-waves.md", "kiwi-wave-master/SKILL.md", "kiwi-orchestrator/SKILL.md"]
         .map((file) => path.join(REPO, root, file))
         .filter((file) => { try { readFileSync(file); return true; } catch { return false; } })
-        .map((file) => readFileSync(file, "utf8"));
+        .map((file) => readSkillText(file));
 
       const { root: ws } = await workGraphWorkspace({
         requirements: [{ id: "FR-ARCH-001", acs: [{ n: 1 }], rationale: `PRD: ${PRD}. AC-1 ← PRD-9.` }],

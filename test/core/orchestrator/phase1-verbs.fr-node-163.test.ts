@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as journalSchema from "../../../src/core/orchestrator/journal-schema.js";
 import { VERBS, VERB_RECOVERY_CLASS, isVerb } from "../../../src/core/orchestrator/journal-schema.js";
+import { readSkillText } from "../../support/skill-references.js";
 
 // @req FR-NODE-163 — the verb enum a resume card is checked against is the set the skill declares.
 //
@@ -19,7 +19,7 @@ const WORKER_VERBS = ["dispatch-lane", "collect-lane", "verify-lane", "remediate
 
 /** Every `§V.<verb>` section the shipped body declares. FR-FLOW-074 AC-2 requires one per verb. */
 function sectionVerbs(variant: (typeof VARIANTS)[number]): string[] {
-  const body = readFileSync(path.resolve(REPO_ROOT, `skills/${variant}/kiwi-orchestrator/SKILL.md`), "utf8");
+  const body = readSkillText(path.resolve(REPO_ROOT, `skills/${variant}/kiwi-orchestrator/SKILL.md`));
   return [...body.matchAll(/^#{2,4}\s*§V\.([a-z0-9-]+)/gm)].map((match) => match[1]!).sort();
 }
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-NODE-301 — the completion gate reads only wave-verify lines that carry a verification, and
 // its refusal names the line it read.
@@ -157,7 +158,7 @@ describe("FR-NODE-301 AC-4 — the contract documents say which lines the gate r
   ];
 
   it.each(cases)("%s states the rule", async (relative, rule) => {
-    const text = (await readFile(path.join(process.cwd(), relative), "utf8")).replace(/\r\n/g, "\n");
+    const text = (readSkillText(path.join(process.cwd(), relative))).replace(/\r\n/g, "\n");
     expect(text, relative).toContain(rule);
   });
 });

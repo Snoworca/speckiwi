@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ORCHESTRATOR_MIRROR, ORCHESTRATOR_VARIANTS, REPO_ROOT } from "./kiwi-orchestrator-variants.js";
 import { RENDERINGS } from "./kiwi-renderings.js";
 import { COMPACTION_TOKEN_BUDGET, tokensThrough } from "./skill-token-estimate.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // FR-FLOW-230 — kiwi-orchestrator on a repository whose SRS sits at the git top level: a host in a
 // linked worktree, a target that is already authored, and the product target as the one target the
@@ -11,7 +11,7 @@ import { COMPACTION_TOKEN_BUDGET, tokensThrough } from "./skill-token-estimate.j
 
 const read = (rel: string): string => {
   try {
-    return readFileSync(path.join(REPO_ROOT, rel), "utf8");
+    return readSkillText(path.join(REPO_ROOT, rel));
   } catch {
     return "";
   }

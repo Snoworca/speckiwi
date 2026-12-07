@@ -17,6 +17,7 @@ import { registerRepairCommands } from "../../src/cli/commands/repair.js";
 import { registerOrchestrateCommands } from "../../src/cli/commands/orchestrate.js";
 import { REPO_ROOT, readVariant, stripFrontmatter } from "./kiwi-orchestrator-variants.js";
 import { GOLDEN, unpairedSites } from "../../scripts/value-site-diff.mjs";
+import { isOrchestratorReference } from "../support/skill-references.js";
 
 // @req FR-FLOW-154 — the skill text and the code constants are two copies of one contract. This
 // file makes the code copy authoritative and the text copy checked.
@@ -1467,7 +1468,7 @@ function filesUnder(rel: string, extension: string): string[] {
     }
   };
   walk(path.join(REPO_ROOT, rel));
-  return out.sort();
+  return out.sort().filter((file) => !isOrchestratorReference(file));
 }
 
 /** Every markdown file under `rel`, repo-relative and slash-separated. */
@@ -1507,7 +1508,12 @@ const CORPUS_KINDS = [".json", ".md", ".mjs", ".yaml"] as const;
  */
 const CORPUS_EXCLUDED_KINDS: ReadonlyArray<{ kind: string; why: string }> = [];
 
-/** Every file of every kind a rendering ships, repo-relative and slash-separated. */
+/**
+ * Every file of every kind a rendering ships, repo-relative and slash-separated.
+ * A kiwi-orchestrator references file is read too, but inside the SKILL.md that points to it:
+ * `readVariant` puts each moved block back at its pointer (FR-FLOW-241 AC-3), so every value is read
+ * once, at the place the golden records it.
+ */
 function corpusFiles(rel: string): string[] {
   const out: string[] = [];
   const walk = (dir: string): void => {
@@ -1518,7 +1524,9 @@ function corpusFiles(rel: string): string[] {
     }
   };
   walk(path.join(REPO_ROOT, rel));
-  return out.sort().filter((file) => !CORPUS_EXCLUDED_KINDS.some((entry) => file.endsWith(entry.kind)));
+  return out
+    .sort()
+    .filter((file) => !isOrchestratorReference(file) && !CORPUS_EXCLUDED_KINDS.some((entry) => file.endsWith(entry.kind)));
 }
 
 /**

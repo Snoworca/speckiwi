@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 import {
   BUNDLED_SKILL_VARIANTS,
   MARKER,
@@ -29,7 +29,7 @@ async function bundledSkillBodies(skill: string): Promise<Array<{ file: string; 
   for (const variant of BUNDLED_SKILL_VARIANTS) {
     const candidate = path.join(process.cwd(), variant, skill, "SKILL.md");
     try {
-      bodies.push({ file: `${variant}/${skill}/SKILL.md`, body: await readFile(candidate, "utf8") });
+      bodies.push({ file: `${variant}/${skill}/SKILL.md`, body: readSkillText(candidate) });
     } catch {
       // A missing body is reported by the count assertion below rather than swallowed here.
     }

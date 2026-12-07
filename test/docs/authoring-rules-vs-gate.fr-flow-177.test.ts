@@ -14,6 +14,7 @@ import { parseWorkspace } from "../../src/core/parser/workspace-parser.js";
 import { resolveProjectRoot } from "../../src/core/project-root.js";
 import { loadStepDesign, loadStepIntent, validateWorkspaceScoped } from "../../src/core/validator/validate-scoped.js";
 import { copyFixtureWorkspace } from "../fixtures/fixture-utils.js";
+import { readSkillText } from "../support/skill-references.js";
 
 /**
  * FR-FLOW-177 — the bundled authoring rules describe the record the gate actually reads.
@@ -332,7 +333,7 @@ describe("FR-FLOW-177 AC-3 — every copy of the agent block states the gate as 
           continue;
         }
         if (!/\.(?:ts|md|js|mjs|cjs|json|txt)$/.test(entry)) continue;
-        for (const line of readFileSync(full, "utf8").split(/\r?\n/)) {
+        for (const line of readSkillText(full).split(/\r?\n/)) {
           const trimmed = line.trim();
           if (ANCHOR.test(trimmed)) found.push({ relPath: path.relative(REPO_ROOT, full).split(path.sep).join("/"), line: trimmed });
         }

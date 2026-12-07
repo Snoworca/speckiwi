@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // FR-FLOW-212 AC-6 — a run that takes only some ACs of a requirement: the shared decomposition doc
 // drafts it with --acs and records the ACs in the consent, loop F and the test-sufficiency check count
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 // tree and in the mirror.
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 const TREES = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"];
 
 const DECOMPOSITION =

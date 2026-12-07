@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { at } from "../support/at.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-131  one terminal review-loop obligation binding every rung (R-STEP and R-ORCH)
 // @req FR-FLOW-132  the R-STEP rung invokes the loop before its close-out
@@ -32,7 +32,7 @@ const ORCHESTRATOR_COPIES = ["skills/claude", "skills/codex", "skills/etc", ".ag
 /** Three, not four: the mirror excludes kiwi-wave-master by design. */
 const WAVE_COPIES = ["claude", "codex", "etc"].map((v) => `skills/${v}/kiwi-wave-master/SKILL.md`);
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel));
 const body = (t: string): string => t.replace(/^---[\s\S]*?\n---\s*\n?/, "");
 
 function section(text: string, headingRe: RegExp): string {

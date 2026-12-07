@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readSkillText } from "./skill-references.js";
 
 /**
  * Readers for the orchestrator skill's `## 0.G` table — the declaration of every gate that stops a
@@ -24,7 +24,7 @@ export const ORCHESTRATOR_VARIANTS = [
 /** ENOENT-to-"" so a missing variant fails as an assertion rather than a throw. */
 export function readVariant(relativePath: string): string {
   try {
-    return readFileSync(path.join(REPO_ROOT, relativePath), "utf8");
+    return readSkillText(path.join(REPO_ROOT, relativePath));
   } catch {
     return "";
   }

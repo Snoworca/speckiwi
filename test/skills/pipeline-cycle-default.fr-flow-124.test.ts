@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { at } from "../support/at.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-124  the full cycle is the default; --none-cycle is the single opt-out
 // @req FR-FLOW-125  contradictory option combinations are refused at entry
@@ -54,7 +54,7 @@ const CONTRACT_COPIES = [
 const WAVE_COPIES = ["claude", "codex", "etc"].map((v) => `skills/${v}/kiwi-wave-master/SKILL.md`);
 
 function read(relPath: string): string {
-  return readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+  return readSkillText(path.join(REPO_ROOT, relPath));
 }
 
 /** Body with the YAML frontmatter stripped, so `description` cannot false-green a body check. */

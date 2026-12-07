@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./kiwi-orchestrator-variants.js";
 import { RENDERINGS } from "./kiwi-renderings.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-220 AC-7 — no design-item denominator for loops P and F.
 // @req FR-FLOW-215 AC-1 — no loop W.
@@ -93,7 +94,7 @@ function census(): Hit[] {
   for (const root of RENDERINGS) {
     for (const rel of files(root)) {
       let heading = "";
-      readFileSync(path.join(REPO_ROOT, rel), "utf8")
+      readSkillText(path.join(REPO_ROOT, rel))
         .split("\n")
         .forEach((line, i) => {
           if (/^#{1,6}\s/.test(line)) heading = line;

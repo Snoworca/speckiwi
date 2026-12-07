@@ -11,6 +11,7 @@ import {
 import { createMcpServer } from "../../../src/mcp/server.js";
 import { cleanupFixtures, gitWorkspaceRepo, rawGit } from "../../mcp/support/workspace-root-fixture.js";
 import { cliPayload, content, mcpPayload, record, TARGET } from "./support/readiness-fixture.js";
+import { readSkillText } from "../../support/skill-references.js";
 
 // @req FR-NODE-308 — MCP reads bound diagnostics to 20 by default, so a readiness snapshot built from
 // list_requirements on an SRS with 21 warnings was refused as a summary contradiction on
@@ -188,7 +189,7 @@ describe("FR-NODE-308 AC-5 — the skill builds the snapshot from every diagnost
 
   // @req FR-NODE-308 AC-5
   it.each(COPIES)("FR-NODE-308 AC-5: %s §V.derive-readiness asks for includeAllDiagnostics: true and carries diagnosticsTruncation", async (file) => {
-    const text = await readFile(file, "utf8");
+    const text = readSkillText(path.resolve(file));
     const start = text.indexOf("### §V.derive-readiness");
     const section = text.slice(start, text.indexOf("\n### ", start + 1));
     expect(start).toBeGreaterThan(-1);

@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./kiwi-orchestrator-variants.js";
 import { RENDERINGS } from "./kiwi-renderings.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // FR-FLOW-220 — wave-end and final verification run the machine checks first, then one fresh verifier
 // per round (two under --max) whose only kept findings are the tests it writes that run red.
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel));
 const LOOP = RENDERINGS.map((root) => `${root}/_shared/kiwi/verify-loop.md`);
 const WAVE_MASTER = ["skills/claude", "skills/codex", "skills/etc"].map((root) => `${root}/kiwi-wave-master/SKILL.md`);
 const ORCHESTRATOR = RENDERINGS.map((root) => `${root}/kiwi-orchestrator/SKILL.md`);

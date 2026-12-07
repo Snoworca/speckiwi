@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-123
 //
@@ -17,7 +17,7 @@ const BUNDLES = ["claude", "codex", "etc"] as const;
 const SKILLS = ["kiwi-orchestrator", "kiwi-wave-master"] as const;
 
 function readSkill(bundle: string, skill: string): string {
-  return readFileSync(path.join(REPO_ROOT, "skills", bundle, skill, "SKILL.md"), "utf8");
+  return readSkillText(path.join(REPO_ROOT, "skills", bundle, skill, "SKILL.md"));
 }
 
 /** The worktree procedure section, located by its own marker rather than by a fixed number. */

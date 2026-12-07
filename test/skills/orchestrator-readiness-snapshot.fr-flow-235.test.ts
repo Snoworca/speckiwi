@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { main } from "../../src/cli/index.js";
 import { cleanupFixtures, gitWorkspaceRepo, rawGit } from "../mcp/support/workspace-root-fixture.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-235 — §V.derive-readiness built the snapshot from the product target's records only,
 // so a dependency in another target was never in it; the section now builds it from the whole
@@ -21,7 +22,7 @@ const REPO = path.resolve(import.meta.dirname, "../..");
 const COPIES = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"].map((dir) => `${dir}/kiwi-orchestrator/SKILL.md`);
 
 async function section(file: string): Promise<string> {
-  const text = (await readFile(path.join(REPO, file), "utf8")).replace(/\r\n/gu, "\n");
+  const text = readSkillText(path.join(REPO, file)).replace(/\r\n/gu, "\n");
   const start = text.indexOf("### §V.derive-readiness");
   expect(start, file).toBeGreaterThan(-1);
   return text.slice(start, text.indexOf("\n### ", start + 1));

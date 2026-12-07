@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // 05 §10.3 — the Layer-3 mutation ledger for `kiwi-orchestrator/SKILL.md`.
 //
@@ -120,7 +121,7 @@ const OWNED_RULES: Record<string, string[]> = {
 };
 
 function skillBody(variant: Variant): string {
-  return readFileSync(path.resolve(REPO_ROOT, `skills/${variant}/kiwi-orchestrator/SKILL.md`), "utf8");
+  return readSkillText(path.resolve(REPO_ROOT, `skills/${variant}/kiwi-orchestrator/SKILL.md`));
 }
 
 /**

@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { renderAgentInstructionSnippet } from "../../src/core/bootstrap/templates.js";
 import { toolSchemas } from "../../src/mcp/server.js";
+import { readSkillText } from "../support/skill-references.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -12,7 +12,7 @@ const ROLE_AWARE_SKILLS = ["kiwi-orchestrator", "kiwi-wave-master"] as const;
 
 function read(relativePath: string): string {
   try {
-    return readFileSync(path.join(REPO_ROOT, relativePath), "utf8");
+    return readSkillText(path.join(REPO_ROOT, relativePath));
   } catch {
     return "";
   }

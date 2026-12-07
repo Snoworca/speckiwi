@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -15,6 +14,7 @@ import { registerRepairCommands } from "../../src/cli/commands/repair.js";
 import { registerOrchestrateCommands } from "../../src/cli/commands/orchestrate.js";
 import { toolSchemas } from "../../src/mcp/server.js";
 import { GATE_IDS } from "../../src/core/orchestrator/auto-gate.js";
+import { readSkillText } from "../support/skill-references.js";
 
 const REPO_ROOT = path.join(process.cwd());
 
@@ -171,7 +171,7 @@ describe("REL-FLOW-002 tool signature parity", () => {
     const offenders: Array<{ file: string; token: string }> = [];
     const unsupportedTokens = ["includeContent", "include-content", "include_content", "speckiwi workflow next-work-order"];
     for (const file of files) {
-      const text = await readFile(file, "utf8");
+      const text = readSkillText(file);
       for (const token of unsupportedTokens) {
         if (text.includes(token)) offenders.push({ file: path.relative(process.cwd(), file), token });
       }
@@ -276,7 +276,7 @@ async function orchestratorVariantBodies(): Promise<Array<{ file: string; body: 
   for (const root of ORCHESTRATOR_SKILL_ROOTS) {
     const candidate = path.join(process.cwd(), root, "kiwi-orchestrator", "SKILL.md");
     try {
-      bodies.push({ file: path.relative(process.cwd(), candidate), body: await readFile(candidate, "utf8") });
+      bodies.push({ file: path.relative(process.cwd(), candidate), body: readSkillText(candidate) });
     } catch {
       // The skill body is authored last (§10.5 step 8). The fixture cases below carry the class
       // until it exists, which is why they are not conditioned on this loop finding anything.
@@ -426,7 +426,7 @@ describe("FR-NODE-188 — the terminal-review gate ids are declared, not merely 
         ? ["skills/claude", "skills/codex", "skills/etc"]
         : ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"];
     for (const root of roots) {
-      const text = readFileSync(path.join(REPO_ROOT, root, skill, "SKILL.md"), "utf8");
+      const text = readSkillText(path.join(REPO_ROOT, root, skill, "SKILL.md"));
       expect(text.includes(gateId), `${root}/${skill}: ${gateId} must be declared, not only known`).toBe(true);
     }
     expect(GATE_IDS as readonly string[]).toContain(gateId);

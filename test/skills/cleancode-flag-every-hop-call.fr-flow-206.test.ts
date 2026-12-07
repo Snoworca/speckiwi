@@ -1,7 +1,8 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-206 AC-5 — every written call that can reach a review hop carries the clean-code answer.
 // Rounds 19–22 found the same defect on a new path each time: some call that ends in a kiwi-review-fix-loop hop
@@ -56,7 +57,7 @@ type Statement = { where: string; text: string };
 function statements(root: string): Statement[] {
   const found: Statement[] = [];
   for (const file of markdownFiles(path.join(REPO_ROOT, root))) {
-    const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    const text = readSkillText(file).replace(/\r\n/g, "\n");
     const rel = path.relative(REPO_ROOT, file).replace(/\\/g, "/");
     const lineOf = (at: number): number => text.slice(0, at).split("\n").length;
     for (const m of text.matchAll(SKILL_CALL)) found.push({ where: `${rel}:${lineOf(m.index)}`, text: balancedCall(text, m.index) });

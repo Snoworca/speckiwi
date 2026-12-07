@@ -1,17 +1,17 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./kiwi-orchestrator-variants.js";
 import { RENDERINGS } from "./kiwi-renderings.js";
 import { COMPACTION_TOKEN_BUDGET, tokensThrough } from "./skill-token-estimate.js";
 import { ORCHESTRATOR_PRD_RULE, WAVE_MASTER_PRD_RULE } from "./prd-rule-paragraphs.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // FR-FLOW-219 — a wave's PRD items are computed from its requirements' citations and PRD coverage is
 // checked by `speckiwi prd coverage`, while kiwi-prd stays first and every kiwi-srs call carries the PRD.
 // AC-3 carries over the rule FR-FLOW-204 AC-9 pinned (expired 2026-11-05 naming this requirement): the
 // whole paragraph is pinned, as it was there, so nothing is weakened in the move.
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel));
 const DECOMPOSITION = RENDERINGS.map((root) => `${root}/_shared/kiwi/wave-decomposition.md`);
 const ORCHESTRATOR = RENDERINGS.map((root) => `${root}/kiwi-orchestrator/SKILL.md`);
 // kiwi-wave-master is on the mirror's exclusion list, so it ships in the three skills/ renderings only.

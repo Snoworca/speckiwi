@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // Round-3 verification: entry paths where the PRD verdict either blocks the contradiction
 // resolution FR-FLOW-205 AC-6 requires, or is missing on an SRS-writing path (user request A-2).
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const ROOTS = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"] as const;
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 
 /** The `## 핵심 규칙 …` block up to the next `---` rule. */
 function coreBlock(rel: string): string {

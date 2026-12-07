@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // Round-4 verification: kiwi-prd gives every PRD item a `State` (confirmed | proposed | rejected),
 // but the PRD verdicts that decide what the SRS may contain never read it. A requirement that cites a
@@ -14,7 +15,7 @@ const RENDERINGS = ["skills/claude", "skills/codex", "skills/etc", ".agents/skil
 const JUDGES = ["kiwi-srs", "kiwi-tdd", "kiwi-orchestrator"] as const;
 
 function coreBlock(rel: string): string {
-  const text = readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+  const text = readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
   const start = text.search(/^## (핵심 규칙|Core rule)/m);
   expect(start, `precondition: core block in ${rel}`).toBeGreaterThanOrEqual(0);
   // The block ends at the next `---` rule or the next `## ` heading, whichever comes first.

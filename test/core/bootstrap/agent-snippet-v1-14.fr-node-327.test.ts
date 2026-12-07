@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../../support/skill-references.js";
 import {
   AGENT_INSTRUCTION_HEADING_PREFIX,
   AGENT_INSTRUCTION_VERSION,
@@ -87,7 +88,7 @@ describe("FR-NODE-327 AC-5 — every skill sentence that calls the CLI diagnosti
     let english = 0;
     let korean = 0;
     for (const file of await markdownFiles(repo(tree))) {
-      const text = await readFile(file, "utf8");
+      const text = readSkillText(file);
       for (const line of text.split(/\r?\n/)) {
         const match = ENGLISH.exec(line);
         if (match) {

@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { COMPACTION_TOKEN_BUDGET, tokensThrough } from "./skill-token-estimate.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-205 — kiwi-srs judges every PRD item against the SRS in both directions: an
 // unaccepted request fails, an ungrounded expansion is dropped or left to the user, and filling a
@@ -39,7 +40,7 @@ const LOOP_CARRIERS = [
 ];
 const ETC_CARRIER = "skills/etc/kiwi-srs/references/extended-workflow.md";
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 
 type Rule = readonly [ac: string, label: string, sentence: string];
 

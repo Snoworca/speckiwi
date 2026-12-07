@@ -1,13 +1,13 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AGENT_INSTRUCTION_HEADING_PREFIX, AGENT_INSTRUCTION_VERSION, renderAgentInstructionSnippet } from "../../src/core/bootstrap/templates.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-234 — user request 2026-11-20: code comments off keeps @req ("@req 를 남기고 코멘트만
 // 꺼야합니다"). One shared contract states what off means; every code-writing skill cites it.
 
 const repo = (file: string) => path.resolve(import.meta.dirname, "../..", file);
-const read = async (file: string) => (await readFile(repo(file), "utf8")).replace(/\r\n/g, "\n");
+const read = async (file: string) => (readSkillText(repo(file))).replace(/\r\n/g, "\n");
 const TREES = ["claude", "codex", "etc"] as const;
 const CONTRACT = "_shared/kiwi/code-comments.md";
 

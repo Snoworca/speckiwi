@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readResolvedSkill, stripFrontmatter } from "../support/resolved-skill.js";
 import { at } from "../support/at.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-119 — `--drive`: run every wave unattended, repair what is safely repairable, and
 // refuse, by name, the gates whose automation would lower the goal rather than reach it.
@@ -150,7 +151,7 @@ function resolvedProse(variant: string, skill: string): string {
 
 function rawSkill(variant: string, skill: string): string {
   try {
-    return readFileSync(path.join(REPO_ROOT, "skills", variant, skill, "SKILL.md"), "utf8");
+    return readSkillText(path.join(REPO_ROOT, "skills", variant, skill, "SKILL.md"));
   } catch {
     return "";
   }

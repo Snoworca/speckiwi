@@ -1,16 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { laneProcedure, runLaneProcedure } from "./lane-branch-ssot.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // Independent verification of FR-FLOW-208..223 (5.3.0), final round 2, skills bundle.
 // Every test here is meant to be red. Nothing in the repository is changed: git runs in temporary directories.
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const read = (rel: string): string => readFileSync(path.join(REPO, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO, rel)).replace(/\r\n/g, "\n");
 
 const GIT_ENV = { ...process.env, GIT_AUTHOR_NAME: "v", GIT_AUTHOR_EMAIL: "v@example.invalid", GIT_COMMITTER_NAME: "v", GIT_COMMITTER_EMAIL: "v@example.invalid" };
 function git(cwd: string, args: readonly string[]): string {

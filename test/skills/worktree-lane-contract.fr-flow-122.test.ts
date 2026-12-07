@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-122
 //
@@ -23,7 +24,7 @@ function readContract(bundle: string): string {
 }
 
 function readSkill(bundle: string, skill: string): string {
-  return readFileSync(path.join(REPO_ROOT, "skills", bundle, skill, "SKILL.md"), "utf8");
+  return readSkillText(path.join(REPO_ROOT, "skills", bundle, skill, "SKILL.md"));
 }
 
 /**

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { at } from "./at.js";
+import { REFERENCE_POINTER, readSkillEntry, readSkillText } from "./skill-references.js";
 
 // @req FR-FLOW-110
 // A skill body is no longer self-contained: FR-FLOW-106..109 move whole rule sets out of
@@ -24,6 +25,26 @@ function readOrEmpty(absPath: string): string {
   } catch {
     return "";
   }
+}
+
+/**
+ * A skill's SKILL.md as the contract tests read it. For kiwi-orchestrator each FR-FLOW-241 pointer line
+ * is replaced by the block it names, at the place it stood; every other skill is read as it is.
+ */
+function readSkillBody(variant: string, skill: string): string {
+  const skillPath = path.join(REPO_ROOT, "skills", variant, skill, "SKILL.md");
+  return existsSync(skillPath) ? readSkillText(skillPath) : "";
+}
+
+/** The `references/*.md` basenames whose blocks the body's pointer lines put back in place, so they are not appended a second time. */
+function inlinedReferenceFiles(skillText: string): string[] {
+  return skillText
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .flatMap((line) => {
+      const pointer = REFERENCE_POINTER.exec(line);
+      return pointer ? [(pointer[1] as string).slice("references/".length, -".md".length)] : [];
+    });
 }
 
 /** Body with the leading YAML frontmatter block stripped. */
@@ -119,7 +140,7 @@ export function moduleRegion(resolvedBody: string, moduleName: string): string {
  * Appended, never prepended — see `prefixHeadings`.
  */
 export function readResolvedSkill(variant: string, skill: string): string {
-  const raw = readOrEmpty(path.join(REPO_ROOT, "skills", variant, skill, "SKILL.md"));
+  const raw = readSkillBody(variant, skill);
   if (raw === "") return "";
   const parts = [raw];
   for (const name of sharedModuleRefs(raw)) {
@@ -168,10 +189,13 @@ export function referenceFilesOnDisk(variant: string, skill: string): string[] {
  * the reference hop are the same question asked of two directories, and two readers for it drift.
  */
 export function readSkillWithReferences(variant: string, skill: string): string {
-  const raw = readOrEmpty(path.join(REPO_ROOT, "skills", variant, skill, "SKILL.md"));
+  const skillPath = path.join(REPO_ROOT, "skills", variant, skill, "SKILL.md");
+  const raw = existsSync(skillPath) ? readSkillEntry(skillPath) : "";
   if (raw === "") return "";
   const parts = [readResolvedSkill(variant, skill)];
+  const inlined = new Set(inlinedReferenceFiles(raw));
   for (const name of referenceRefs(raw)) {
+    if (inlined.has(name)) continue;
     const referenceText = readOrEmpty(
       path.join(REPO_ROOT, "skills", variant, skill, "references", `${name}.md`)
     );

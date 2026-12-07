@@ -1,16 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./kiwi-orchestrator-variants.js";
 import { RENDERINGS } from "./kiwi-renderings.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // Lane-branch preparation lives in `_shared/kiwi/worktree-lane.md` §2 alone (FR-FLOW-122). Rounds 2–4 of
 // the 5.3.0 verification each found the same rule written five times and one copy left behind; this file
 // counts every command that makes or moves a `kiwi/orch/` branch and pins the one section that may hold it.
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 const LANE = RENDERINGS.map((root) => `${root}/_shared/kiwi/worktree-lane.md`);
 const PARALLEL = RENDERINGS.map((root) => `${root}/_shared/kiwi/parallel-waves.md`);
 const korean = (rel: string): boolean => rel.startsWith("skills/claude/");

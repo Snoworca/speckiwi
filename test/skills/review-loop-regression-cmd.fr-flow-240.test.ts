@@ -1,14 +1,14 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-240 — GitHub issue 63: a project whose full suite takes two hours could not run a
 // standalone review loop with clean-code rounds; it could only skip regression, which also skips them.
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const TREES = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"];
-const read = async (file: string) => (await readFile(path.join(REPO_ROOT, file), "utf8")).replace(/\r\n/g, "\n");
+const read = async (file: string) => (readSkillText(path.join(REPO_ROOT, file))).replace(/\r\n/g, "\n");
 const reviewLoop = (tree: string) => read(`${tree}/kiwi-review-fix-loop/SKILL.md`);
 
 /** The bullet of the baseline section that owns the option, from its head to the end of its line. */

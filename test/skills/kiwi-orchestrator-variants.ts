@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { VERBS } from "../../src/core/orchestrator/journal-schema.js";
+import { readSkillText } from "../support/skill-references.js";
 
 /**
  * Shared reader and vocabulary for the four shipped `kiwi-orchestrator/SKILL.md` renderings.
@@ -31,7 +31,7 @@ export const ORCHESTRATOR_MIRROR = ".agents/skills/kiwi-orchestrator/SKILL.md";
  */
 export function readVariant(relPath: string): string {
   try {
-    return readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+    return readSkillText(path.join(REPO_ROOT, relPath));
   } catch {
     return "";
   }

@@ -89,7 +89,8 @@ beforeAll(() => {
   sandbox = mkdtempSync(path.join(tmpdir(), "verify-v530-d1-"));
   for (const rel of ["skills", ".agents/skills", "package.json"]) cpSync(path.join(REPO, rel), path.join(sandbox, rel), { recursive: true });
   mkdirSync(path.join(sandbox, "test/skills"), { recursive: true });
-  for (const rel of [CONTRACT, "test/skills/kiwi-renderings.ts", "test/skills/kiwi-orchestrator-variants.ts"]) cpSync(path.join(REPO, rel), path.join(sandbox, rel));
+  mkdirSync(path.join(sandbox, "test/support"), { recursive: true });
+  for (const rel of [CONTRACT, "test/skills/kiwi-renderings.ts", "test/skills/kiwi-orchestrator-variants.ts", "test/support/skill-references.ts", "test/support/at.ts"]) cpSync(path.join(REPO, rel), path.join(sandbox, rel));
   // kiwi-orchestrator-variants imports VERBS only for orchestrator suites; a stub keeps the copy off the live src tree.
   mkdirSync(path.join(sandbox, "src/core/orchestrator"), { recursive: true });
   writeFileSync(path.join(sandbox, "src/core/orchestrator/journal-schema.ts"), "export const VERBS = [] as const;\n");

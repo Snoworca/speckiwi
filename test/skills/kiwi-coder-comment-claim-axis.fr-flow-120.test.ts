@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, type Dirent } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./kiwi-orchestrator-variants.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-120 — the prickly review checks comment claims a machine can check.
 //
@@ -275,7 +276,7 @@ describe("FR-FLOW-120 — the skill's own count claims are subject to the axis i
     const rows = axisRows(skillBody("claude")).length;
     const offenders: string[] = [];
     for (const relPath of bundledDocs()) {
-      const body = readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+      const body = readSkillText(path.join(REPO_ROOT, relPath));
       if (!borrowsTheTable(relPath, body)) continue;
       for (const line of body.split(/\r?\n/)) {
         if (!/kiwi-coder §5\.2|Phase 2\.f|까칠 리뷰/.test(line)) continue;
@@ -294,7 +295,7 @@ describe("FR-FLOW-120 — the skill's own count claims are subject to the axis i
     const rows = axisRows(skillBody("claude")).length;
     const offenders: string[] = [];
     for (const relPath of bundledDocs()) {
-      const body = readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+      const body = readSkillText(path.join(REPO_ROOT, relPath));
       if (!borrowsTheTable(relPath, body)) continue;
       for (const match of body.matchAll(/["']axis["']\s*:\s*["']([^"']+)["']/g)) {
         const slots = match[1]?.split("|") ?? [];

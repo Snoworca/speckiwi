@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { REPO_ROOT, section } from "./kiwi-orchestrator-variants.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-131  the terminal-hop rule separates the one return-value-driven non-execution path
 //                   from the two window-decided branches
@@ -12,7 +12,7 @@ import { REPO_ROOT, section } from "./kiwi-orchestrator-variants.js";
 
 const COPIES = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"].map((root) => `${root}/kiwi-orchestrator/SKILL.md`);
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 
 /** §4.5 above its first `####` subsection. */
 function preamble(copy: string): string {

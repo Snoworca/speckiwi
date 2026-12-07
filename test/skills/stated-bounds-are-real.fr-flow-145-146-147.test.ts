@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, type Dirent } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./kiwi-orchestrator-variants.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-145 — a declared round-cap option reaches the loop it claims to bound.
 // @req FR-FLOW-146 — a skill does not state two different answers to the same question.
@@ -49,7 +50,7 @@ function filesContaining(marker: RegExp): Array<[string, string]> {
       const rel = `${relDir}/${entry.name}`;
       if (entry.isDirectory()) walk(rel);
       else if (entry.name.endsWith(".md")) {
-        const text = readFileSync(path.join(REPO_ROOT, rel), "utf8");
+        const text = readSkillText(path.join(REPO_ROOT, rel));
         if (marker.test(text)) found.push([rel, text]);
       }
     }

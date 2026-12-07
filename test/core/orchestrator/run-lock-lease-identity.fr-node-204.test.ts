@@ -16,6 +16,7 @@ import {
 } from "../../../src/core/orchestrator/run-lock.js";
 import { TYPE_STRIPPING_ARGS } from "../../support/node-type-stripping.js";
 import { cleanupFixtures, commitAll, initRepo } from "./support/git-fixture.js";
+import { readSkillText } from "../../support/skill-references.js";
 
 /**
  * @req FR-NODE-204 — the run lock had no way to answer "is this lease mine".
@@ -315,7 +316,7 @@ describe("FR-NODE-204 a run lock acquisition names the lease it took", { timeout
     // Counted over the whole rendering, not over the lines that mention the run lock: a denominator
     // filtered by the predicate being asserted is the shape this repository has recorded twice.
     for (const relPath of RENDERINGS) {
-      const body = readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+      const body = readSkillText(path.join(REPO_ROOT, relPath));
       expect((body.match(/--owner/g) ?? []).length, `${relPath} passes --owner, so the collision premise is stale`).toBe(0);
     }
   });

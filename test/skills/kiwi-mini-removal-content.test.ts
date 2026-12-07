@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { at } from "../support/at.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-022
 // FR-FLOW-022 — Single current-model verification subagent across kiwi skills (remove --mini).
@@ -100,7 +101,7 @@ function presenceFiles(variant: string): string[] {
     if (/\/references\/.*\.md$/.test(posix)) return true;
     return false;
   });
-  return files.map((f) => readFileSync(f, "utf8"));
+  return files.map((f) => readSkillText(f));
 }
 
 /** Text windows of +/- `radius` chars around every match of `re` within a single `text`. */
@@ -126,7 +127,7 @@ describe("FR-FLOW-022 — remove --mini, single current-model verification subag
   it("AC-1 (narrowed by FR-FLOW-034): mini-option SSOT absent repo-wide and all three mini-option.md copies removed", () => {
     const offenders: string[] = [];
     for (const f of absenceScopeFiles()) {
-      if (MINI_OPTION_TOKEN.test(readFileSync(f, "utf8"))) offenders.push(relPosix(f));
+      if (MINI_OPTION_TOKEN.test(readSkillText(f))) offenders.push(relPosix(f));
     }
     expect(
       offenders,

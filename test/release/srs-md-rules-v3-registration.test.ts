@@ -1,8 +1,8 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { BUNDLED_RULES_VERSION, BUNDLED_SDS_RULES_VERSION, BUNDLED_SRS_RULES_FILENAME } from "../../src/core/bootstrap/templates.js";
+import { readSkillText } from "../support/skill-references.js";
 
-const read = (relPath: string) => readFile(relPath, "utf8");
+const read = (relPath: string) => readSkillText(relPath);
 
 // FR-FLOW-013 registered `checked_compatible` and the compatibility Notes grammar in the authoring
 // rules and required every repository pointer to name the same rules document.

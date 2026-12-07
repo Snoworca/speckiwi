@@ -1,7 +1,7 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-NODE-351 AC-6 — when the user takes an orchestrator run over, the skill has the lead record
 // the takeover with the steps done and left, and the run report hands the work over.
@@ -10,7 +10,7 @@ const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const TREES = ["skills/claude", "skills/codex", "skills/etc", ".agents/skills"];
 
 async function section15(tree: string): Promise<string> {
-  const text = (await readFile(path.join(REPO_ROOT, tree, "kiwi-orchestrator/SKILL.md"), "utf8")).replace(/\r\n/g, "\n");
+  const text = (readSkillText(path.join(REPO_ROOT, tree, "kiwi-orchestrator/SKILL.md"))).replace(/\r\n/g, "\n");
   const start = text.indexOf("\n## 15. ");
   expect(start, tree).toBeGreaterThan(0);
   return text.slice(start, text.indexOf("\n## ", start + 1));

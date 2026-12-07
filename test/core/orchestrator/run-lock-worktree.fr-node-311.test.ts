@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { cp, readFile, stat, writeFile } from "node:fs/promises";
+import { cp, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -18,6 +18,7 @@ import { TYPE_STRIPPING_ARGS } from "../../support/node-type-stripping.js";
 import { cleanupFixtures, commitAll, initRepo, rawGit, tempDir } from "./support/git-fixture.js";
 import { emptyDriftInputs, emptyGitFacts, minimalCard } from "./resume-fixtures.js";
 import { intent, journalRoot, waveVerify } from "./waves-fixtures.js";
+import { readSkillText } from "../../support/skill-references.js";
 
 // @req FR-NODE-311 — the orchestrator run lock belongs to one worktree (one run root), not to the
 // repository. A batch of 17 linked worktrees of one repository each ran its own orchestrator run,
@@ -264,7 +265,7 @@ describe("FR-NODE-311 AC-5 — resume attributes only its own run's lanes", () =
 describe("FR-NODE-311 AC-6 — a new run does not adopt another run's branches", () => {
   // @req FR-NODE-311 AC-6
   it.each(SKILL_COPIES)("FR-NODE-311 AC-6: %s §V.create-integration-branch adopts a branch only on this run's resume", async (file) => {
-    const text = await readFile(file, "utf8");
+    const text = readSkillText(file);
     const start = text.indexOf("### §V.create-integration-branch");
     expect(start).toBeGreaterThan(-1);
     const section = text.slice(start, text.indexOf("\n### ", start + 1));
@@ -276,6 +277,6 @@ describe("FR-NODE-311 AC-6 — a new run does not adopt another run's branches",
 
   // @req FR-NODE-311 AC-6
   it.each(SKILL_COPIES)("FR-NODE-311 AC-6: %s no longer keys the run lock on the git common dir", async (file) => {
-    expect(await readFile(file, "utf8")).not.toContain("git common dir");
+    expect(readSkillText(file)).not.toContain("git common dir");
   });
 });

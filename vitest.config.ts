@@ -23,7 +23,9 @@ export default defineConfig({
     // isolated temp root. setupFiles catches it per-test; globalSetup teardown is the
     // after-suite backstop for out-of-band (e.g. spawned-child) leaks.
     // The agent CLI sandbox does the same for the real home and the real `claude`/`codex` (FR-NODE-223 AC-8).
-    setupFiles: ["./test/support/hermeticity-guard.ts", "./test/support/agent-cli-sandbox.ts"],
+    // The orchestrator read guard fails a test that reads kiwi-orchestrator/SKILL.md raw instead of
+    // expanded, which would miss the blocks moved into references/ (FR-FLOW-241 AC-3).
+    setupFiles: ["./test/support/hermeticity-guard.ts", "./test/support/agent-cli-sandbox.ts", "./test/support/orchestrator-raw-read-guard.ts"],
     globalSetup: ["./test/support/hermeticity-global.ts"],
     // A subagent git worktree under .claude/worktrees carries a full copy of this suite. Without this
     // exclusion a run picks up those copies, so another agent's in-flight probe is reported as a

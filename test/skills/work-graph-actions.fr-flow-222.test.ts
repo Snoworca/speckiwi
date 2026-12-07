@@ -1,15 +1,16 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, verbSection } from "./kiwi-orchestrator-variants.js";
 import { digestOf, orchestrate, workGraphWorkspace } from "../cli/wave-graph-fixtures.js";
 import { RENDERINGS } from "./kiwi-renderings.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // FR-FLOW-222 — both skills write the 2.0.0 work graph and journal its reference, check it before
 // scheduling and before each dispatch, run the completion actions the tool computes after each node
 // completes, and read progress only through `orchestrate wave status`.
 
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel));
 const shipped = (rels: string[]): string[] => rels.filter((rel) => existsSync(path.join(REPO_ROOT, rel)));
 const DECOMPOSITION = RENDERINGS.map((root) => `${root}/_shared/kiwi/wave-decomposition.md`);
 const PARALLEL = RENDERINGS.map((root) => `${root}/_shared/kiwi/parallel-waves.md`);

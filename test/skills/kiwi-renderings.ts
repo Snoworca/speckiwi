@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { REPO_ROOT, isTableRowLine, section } from "./kiwi-orchestrator-variants.js";
+import { isOrchestratorReference, readSkillText } from "../support/skill-references.js";
 
 /**
  * Corpus derivation shared by the suites that read every shipped rendering of a kiwi skill.
@@ -91,16 +92,20 @@ export function sharedKiwiFiles(): string[] {
   return sharedKiwiEntries().filter((relPath) => relPath.endsWith(".md"));
 }
 
-/** Every markdown file under `<rendering>/<skill>`, as repo-relative POSIX paths. */
+/**
+ * Every markdown file under `<rendering>/<skill>`, as repo-relative POSIX paths.
+ * The kiwi-orchestrator references files are left out: `readRepoFile` puts their blocks back into the
+ * SKILL.md that points to them, so a sweep sees each sentence once, at the place it always stood.
+ */
 export function markdownFiles(rendering: string, skill?: string): string[] {
   const base = skill === undefined ? path.join(REPO_ROOT, rendering) : path.join(REPO_ROOT, rendering, skill);
-  return filesUnder(base).filter((relPath) => relPath.endsWith(".md"));
+  return filesUnder(base).filter((relPath) => relPath.endsWith(".md") && !isOrchestratorReference(relPath));
 }
 
 /** Read a repo-relative path, ENOENT to empty string so a missing file fails as an assertion. */
 export function readRepoFile(relPath: string): string {
   try {
-    return readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+    return readSkillText(path.join(REPO_ROOT, relPath));
   } catch {
     return "";
   }

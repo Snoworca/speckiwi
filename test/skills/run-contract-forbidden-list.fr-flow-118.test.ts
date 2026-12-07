@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-118 — the run contract's closed list of forbidden actions has a fixed membership.
 //
@@ -40,7 +40,7 @@ const FORBIDDEN = {
 const HEADING = "금지 행동의 닫힌 목록";
 
 function listLine(variant: (typeof VARIANTS)[number]): string {
-  const body = readFileSync(path.resolve(REPO_ROOT, `skills/${variant}/kiwi-orchestrator/SKILL.md`), "utf8");
+  const body = readSkillText(path.resolve(REPO_ROOT, `skills/${variant}/kiwi-orchestrator/SKILL.md`));
   return body.split(/\r?\n/).find((line) => line.includes(HEADING)) ?? "";
 }
 

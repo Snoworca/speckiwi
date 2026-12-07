@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { COMPACTION_TOKEN_BUDGET, tokensThrough } from "./skill-token-estimate.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-206 AC-5 — a skill that runs kiwi-review-fix-loop as a hop asks about the clean-code skip
 // once at its own start, records the answer in its own run state, and passes `--skip-clean-code` to every
@@ -10,7 +10,7 @@ import { COMPACTION_TOKEN_BUDGET, tokensThrough } from "./skill-token-estimate.j
 // user's request (verify-r18). Each caller sentence is pinned exactly and must occur once.
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const read = (rel: string): string => readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const read = (rel: string): string => readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
 
 const KO_SKILLS = ["skills/claude", "skills/codex", "skills/etc"] as const;
 const MIRRORED = [...KO_SKILLS, ".agents/skills"] as const;

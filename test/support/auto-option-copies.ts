@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { at } from "./at.js";
+import { readSkillText } from "./skill-references.js";
 
 /**
  * Shared reader and bilingual vocabulary for the four bundled `_shared/kiwi/auto-option.md`
@@ -45,7 +46,7 @@ export const LOCAL_LLM_PROFILE_ABSENT_FROM = [
  * form that bites hardest: the assertion still runs, and still reports a clean absence.
  */
 export function readRepoFile(relPath: string): string {
-  return readFileSync(path.join(REPO_ROOT, relPath), "utf8").replace(/\r\n/g, "\n");
+  return readSkillText(path.join(REPO_ROOT, relPath)).replace(/\r\n/g, "\n");
 }
 
 export function repoFileExists(relPath: string): boolean {

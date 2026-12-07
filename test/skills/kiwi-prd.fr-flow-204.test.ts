@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import { BILINGUAL_SEARCH_RULE } from "../../src/core/bootstrap/templates.js";
 import { EXPECTED_KIWI_SKILLS } from "../../src/doctor/package-doctor.js";
 import { COMPACTION_TOKEN_BUDGET, estimateTokens, tokensThrough } from "./skill-token-estimate.js";
 import { ORCHESTRATOR_PRD_RULE, WAVE_MASTER_PRD_RULE } from "./prd-rule-paragraphs.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-FLOW-204 — kiwi-prd writes the user's request verbatim and turns it into an approved,
 // structured PRD that is the input to SRS authoring. The AC numbers are the FR-FLOW-204 block in
@@ -27,7 +28,7 @@ const FIXTURE = "test/fixtures/prd/rbac.prd.md";
 
 const read = (rel: string): string => {
   try {
-    return readFileSync(path.join(REPO_ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+    return readSkillText(path.join(REPO_ROOT, rel)).replace(/\r\n/g, "\n");
   } catch {
     return "";
   }

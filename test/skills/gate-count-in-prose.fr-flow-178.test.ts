@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { REPO_ROOT, criticalGateRows, criticalGatesSection, isTableRowLine, stripFrontmatter } from "./kiwi-orchestrator-variants.js";
 import { MIRROR_EXCLUDED, RENDERINGS, scanUnits, skillDirs } from "./kiwi-renderings.js";
+import { readSkillText } from "../support/skill-references.js";
 
 /**
  * FR-FLOW-178 — a sentence counting a gate table is checked against that table.
@@ -122,7 +123,7 @@ function gateSections(): GateSection[] {
       const relPath = `${rendering}/${skill}/SKILL.md`;
       let raw: string;
       try {
-        raw = readFileSync(path.join(REPO_ROOT, relPath), "utf8");
+        raw = readSkillText(path.join(REPO_ROOT, relPath));
       } catch {
         continue;
       }
@@ -242,7 +243,7 @@ describe("FR-FLOW-178 AC-3 — the four sentences are corrected, and the correct
   it("uses the phrasing the tree already writes rather than a new one", () => {
     // Derived from `kiwi-orchestrator`, which states the same idea without a number today. Reading
     // it from that skill rather than spelling it here is what keeps the two phrasings one phrasing.
-    const donor = criticalGatesSection(stripFrontmatter(readFileSync(path.join(REPO_ROOT, "skills/claude/kiwi-orchestrator/SKILL.md"), "utf8")));
+    const donor = criticalGatesSection(stripFrontmatter(readSkillText(path.join(REPO_ROOT, "skills/claude/kiwi-orchestrator/SKILL.md"))));
     const phrase = /위 게이트들/.exec(donor)?.[0];
     expect(phrase, "kiwi-orchestrator no longer carries the count-free phrasing this correction copies").toBe("위 게이트들");
     expect(sectionOf("skills/claude", "kiwi-tdd").text).toContain(phrase as string);

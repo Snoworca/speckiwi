@@ -6,6 +6,7 @@ import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index.js";
 import { probeDocument } from "../support/route-probe-document.js";
+import { readSkillText } from "../support/skill-references.js";
 
 // @req FR-NODE-339 — a route-proposal resolved by recommended-fastpath while the classifier withheld
 // its recommendation is refused, and the probe answer says whether the recommendation stands.
@@ -110,7 +111,7 @@ describe("FR-NODE-339 AC-4 — the orchestrator's freeze step reads the recommen
     "skills/etc/kiwi-orchestrator/SKILL.md",
     ".agents/skills/kiwi-orchestrator/SKILL.md"
   ])("FR-NODE-339 AC-4: %s §V.freeze-route reads proposal.recommended and lists route-gate-fastpath-withheld", async (relative) => {
-    const text = (await readFile(path.join(process.cwd(), relative), "utf8")).replace(/\r\n/g, "\n");
+    const text = readSkillText(path.join(process.cwd(), relative)).replace(/\r\n/g, "\n");
     const start = text.indexOf("### §V.freeze-route");
     const section = text.slice(start, text.indexOf("\n### ", start + 1));
     expect(start, relative).toBeGreaterThanOrEqual(0);

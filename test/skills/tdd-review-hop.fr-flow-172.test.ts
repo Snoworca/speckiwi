@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSkillText } from "../support/skill-references.js";
 
 import {
   criticalGateRows,
@@ -76,7 +76,7 @@ const CONTRASTIVE_PROHIBIT = String.raw`${PROHIBIT}|rather than|instead of|대�
 const OPPOSES = String.raw`${PROHIBIT}|rather than|instead of|대신|없이|not\b|무시|아니다|아니라|아닌|아님|아니고|아니며|않는|않으|않고|않은|않을|없으면|없다|없는|없고|말고|제외`;
 
 function read(copy: string, skill: string): string {
-  return readFileSync(path.join(REPO_ROOT, copy, skill, "SKILL.md"), "utf8");
+  return readSkillText(path.join(REPO_ROOT, copy, skill, "SKILL.md"));
 }
 
 function body(copy: string, skill: string): string {
