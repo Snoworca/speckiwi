@@ -500,8 +500,6 @@ export const WAVES_EVENT_FIELDS = {
     "abort_gate",
     // @req FR-NODE-351 AC-3 — the steps done and left on a `human-takeover` abort line.
     "takeover",
-    // @req FR-NODE-352 AC-4 — the judged work tier, on a `freeze-route` result.
-    "tier",
     // @req FR-NODE-168 — the round index, and the field both run-state readers key on to tell a
     // round record from a compliant status assertion. Written today and declared nowhere.
     "round",
@@ -590,8 +588,6 @@ export const JOURNAL_RULE_CODES = [
   "abort-gate-outside-vocabulary",
   // @req FR-NODE-351 AC-3 — a human-takeover abort line without its steps, or steps anywhere else.
   "takeover-malformed",
-  // @req FR-NODE-352 AC-4 — a tier outside step, req and orch, or a tier on any line but a freeze-route result.
-  "route-tier-invalid",
   // @req FR-NODE-213 AC-6 — a verb, lane disposition or phase 4.0.0 retired, on a 2.0.0 line.
   "vocabulary-retired-in-4-0-0",
   // @req FR-NODE-250 — the work-graph lines.
@@ -802,13 +798,6 @@ export const JOURNAL_RULES: readonly WavesRule[] = [
     code: "takeover-malformed",
     rule: "a human-takeover abort line without takeover, a takeover on any other line, or a takeover whose step lists break the takeover rules — error on the newest line, warning on history",
     source: "FR-NODE-351 AC-3",
-    enforcement: "diagnostic",
-    producer: "journal"
-  },
-  {
-    code: "route-tier-invalid",
-    rule: "a tier outside step, req and orch, or a tier on any line but a freeze-route result — error on the newest line, warning on history",
-    source: "FR-NODE-352 AC-4",
     enforcement: "diagnostic",
     producer: "journal"
   },

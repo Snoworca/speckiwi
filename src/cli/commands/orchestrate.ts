@@ -39,20 +39,16 @@ import { computeResumeState, reconciliationLanes, retiredRunMarkers, type DriftI
 import { computeRoute } from "../../core/orchestrator/route.js";
 import {
   ROUTE_GATE_FASTPATH_WITHHELD,
-  ROUTE_JUDGEMENT_REFUSED,
   freezeRoute,
   frozenRouteEntry,
   resumeRung,
   routeGateFastpathViolations,
-  routeJudgementViolations,
-  selectedRung,
   routeLockDigest,
   serializeRouteLock,
   type RouteGateRecord,
   type RouteLock
 } from "../../core/orchestrator/route-lock.js";
 import { parseRouteProbe } from "../../core/orchestrator/route-probe.js";
-import { reqRunResume } from "../../core/orchestrator/req-run.js";
 import {
   acquire,
   acquisitionRefused,
@@ -1877,12 +1873,7 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         }
         const cardPath = (options.card as string | undefined) ?? resumeCardPath(runId);
         const cardText = await readFile(path.resolve(root.root, cardPath), "utf8").catch(() => null);
-        if (cardText === null) {
-          // @req FR-NODE-352 AC-5 — a run judged req writes no card; its journal says where it stands.
-          const reqRun = reqRunResume(view);
-          if (reqRun !== null) return { runId, ...reqRun };
-          return refuse("resume-card-missing-or-invalid", [{ code: "card-unreadable", path: cardPath }]);
-        }
+        if (cardText === null) return refuse("resume-card-missing-or-invalid", [{ code: "card-unreadable", path: cardPath }]);
         const parsed = readCard(cardText);
         if (!parsed.ok) return refuse("resume-card-missing-or-invalid", parsed.violations);
         // @req FR-NODE-162 - validate the card we READ, against the journal as it stands now.
@@ -2044,9 +2035,6 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         const decision = computeRoute(probe, { auto: options.auto === true });
         const fastpath = routeGateFastpathViolations(decision, gate);
         if (fastpath.length > 0) return refuse(ROUTE_GATE_FASTPATH_WITHHELD, fastpath);
-        // @req FR-NODE-352 AC-3 — checked against the rung the record selects, before anything is written.
-        const judged = routeJudgementViolations(probe, selectedRung(decision, gate), gate.judgement);
-        if (judged.length > 0) return refuse(ROUTE_JUDGEMENT_REFUSED, judged);
         const lock = freezeRoute(probe, decision, gate);
         const digest = routeLockDigest(lock);
         const existing = await readFile(path.resolve(root, options.out as string), "utf8").catch(() => null);

@@ -53,98 +53,6 @@ export interface RouteGateRecord {
   probe_digest: string;
   decided_at: string;
   gates: RouteGateRow[];
-  /** The model's or the user's work judgement, checked by `routeJudgementViolations`. @req FR-NODE-352 */
-  judgement?: unknown;
-}
-
-/** @req FR-NODE-352 — how a run is carried out: `step` is the R-STEP rung, `req` and `orch` run the R-ORCH rung. */
-export const WORK_TIERS = ["step", "req", "orch"] as const;
-
-export type WorkTier = (typeof WORK_TIERS)[number];
-
-/** The floor the model cannot overrule, in the order the codes are written. @req FR-NODE-352 AC-2 */
-export const JUDGEMENT_FLOOR_CODES = ["D2", "S10", "irreversible"] as const;
-
-export type JudgementFloorCode = (typeof JUDGEMENT_FLOOR_CODES)[number];
-
-export interface RouteJudgementInput {
-  tier: WorkTier;
-  reasons: string[];
-  decided_by: "model" | "user";
-  irreversible?: boolean;
-}
-
-export interface RouteJudgement {
-  tier: WorkTier;
-  reasons: string[];
-  decided_by: "model" | "user";
-  floor_codes: JudgementFloorCode[];
-}
-
-/** The refusal `route freeze` gives a judgement that is malformed, or that the floor or the frozen rung forbids. */
-export const ROUTE_JUDGEMENT_REFUSED = "route-judgement-refused";
-
-export interface RouteJudgementViolation {
-  code: "judgement-malformed" | "judgement-floor" | "judgement-rung-mismatch";
-  message: string;
-  floor_codes?: JudgementFloorCode[];
-  remedy: string;
-}
-
-const TIERS_BY_RUNG: Record<Rung, readonly WorkTier[]> = { "R-STEP": ["step"], "R-ORCH": ["req", "orch"] };
-
-function malformations(judgement: unknown): string[] {
-  if (typeof judgement !== "object" || judgement === null || Array.isArray(judgement)) return ["judgement must be an object"];
-  const record = judgement as Record<string, unknown>;
-  const problems: string[] = [];
-  if (!WORK_TIERS.includes(record.tier as WorkTier)) problems.push(`tier must be one of ${WORK_TIERS.join(", ")}`);
-  const reasons = record.reasons;
-  if (!Array.isArray(reasons) || reasons.length === 0 || reasons.some((reason) => typeof reason !== "string" || reason.trim() === "")) {
-    problems.push("reasons must be a non-empty list of non-empty strings");
-  }
-  if (record.decided_by !== "model" && record.decided_by !== "user") problems.push("decided_by must be model or user");
-  if ("irreversible" in record && typeof record.irreversible !== "boolean") problems.push("irreversible must be a boolean when present");
-  return problems;
-}
-
-/** @req FR-NODE-352 AC-2 — from the probe and the judgement alone, in `JUDGEMENT_FLOOR_CODES` order. */
-export function judgementFloor(probe: RouteProbe, judgement: RouteJudgementInput): JudgementFloorCode[] {
-  const codes: JudgementFloorCode[] = [];
-  if (probe.externalPaths.length > 0) codes.push("D2");
-  if (probe.blockedStability.length > 0) codes.push("S10");
-  if (judgement.irreversible === true) codes.push("irreversible");
-  return codes;
-}
-
-/**
- * @req FR-NODE-352 AC-3 — the model judges and the tool keeps the judgement's shape, its fit to the
- * frozen rung and the floor. An absent judgement is no violation: the lock then records none.
- */
-export function routeJudgementViolations(probe: RouteProbe, rung: Rung, judgement: unknown): RouteJudgementViolation[] {
-  if (judgement === undefined) return [];
-  const problems = malformations(judgement);
-  if (problems.length > 0) {
-    return [{ code: "judgement-malformed", message: problems.join("; "), remedy: "Write judgement as {tier: step|req|orch, reasons: [why], decided_by: model|user, irreversible?: boolean} and freeze again." }];
-  }
-  const valid = judgement as RouteJudgementInput;
-  const violations: RouteJudgementViolation[] = [];
-  if (!TIERS_BY_RUNG[rung].includes(valid.tier)) {
-    violations.push({
-      code: "judgement-rung-mismatch",
-      message: `tier ${valid.tier} does not run the frozen rung ${rung}`,
-      remedy: `On ${rung} the tier is ${TIERS_BY_RUNG[rung].join(" or ")}; judge again within that and freeze again.`
-    });
-  }
-  const floor = judgementFloor(probe, valid);
-  if (valid.tier === "req" && floor.length > 0) {
-    violations.push({
-      code: "judgement-floor",
-      message: `the req tier is closed by ${floor.join(", ")}`,
-      floor_codes: floor,
-      remedy: "Judge the run orch: a run that writes outside the repository, touches a requirement of blocked stability or does irreversible work takes the staged path."
-    });
-  }
-  return violations;
 }
 
 export interface RouteLockGate {
@@ -171,8 +79,6 @@ export interface RouteLock {
   probe_path: string;
   probe_digest: string;
   decided_at: string;
-  /** Present only when the gate record carried one, so a lock frozen without it keeps its bytes. @req FR-NODE-352 AC-1 */
-  judgement?: RouteJudgement;
 }
 
 /** The `frozen.route` block of the resume card (09 §9.3). */
@@ -245,14 +151,8 @@ export function freezeRoute(probe: RouteProbe, decision: RouteDecision, gate: Ro
     })),
     probe_path: gate.probe_path,
     probe_digest: gate.probe_digest,
-    decided_at: gate.decided_at,
-    ...(gate.judgement === undefined ? {} : { judgement: recordedJudgement(probe, gate.judgement as RouteJudgementInput) })
+    decided_at: gate.decided_at
   };
-}
-
-/** The judgement as the lock records it; the caller has already refused one `routeJudgementViolations` rejects. */
-function recordedJudgement(probe: RouteProbe, judgement: RouteJudgementInput): RouteJudgement {
-  return { tier: judgement.tier, reasons: [...judgement.reasons], decided_by: judgement.decided_by, floor_codes: judgementFloor(probe, judgement) };
 }
 
 /** The refusal `route freeze` gives a gate record that took the fast path the classifier did not open. */
