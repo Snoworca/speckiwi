@@ -141,10 +141,10 @@ describe("FR-FLOW-229 — the body wiring the section summarizes", () => {
     for (const key of ["guarantee_scope", "declared_limits", "round_cap", "token_budget"]) {
       expect(text, `${rel}: ${key} missing`).toContain(key);
     }
-    // The rounds[] entry is pinned as one field list (FR-NODE-274 AC-1), so dropping a field is red.
+    // The rounds[] entry is pinned as one field list (FR-NODE-274 AC-1, AC-10 adds head_sha), so dropping a field is red.
     const entry = rel === CLAUDE
-      ? '`{ round, tree_sha, scope: "since-prev"|"full", scope_widen_reason, files[], tokens_used, residual_count, coverage_passed, findings: [{ id, tier: "block"|"record", family, introduced_by_round }] }`'
-      : "Each `rounds[]` entry holds `round`, `tree_sha`, `scope` (`since-prev` or `full`), `scope_widen_reason` (string or null), `files[]`, `tokens_used`, `residual_count`, `coverage_passed` and `findings[]` of `{ id, tier: block|record, family, introduced_by_round }`";
+      ? '`{ round, tree_sha, head_sha, scope: "since-prev"|"full", scope_widen_reason, files[], tokens_used, residual_count, coverage_passed, findings: [{ id, tier: "block"|"record", family, introduced_by_round }] }`'
+      : "Each `rounds[]` entry holds `round`, `tree_sha`, `head_sha` (the commit HEAD named when that round's review started, or null when HEAD names no commit), `scope` (`since-prev` or `full`), `scope_widen_reason` (string or null), `files[]`, `tokens_used`, `residual_count`, `coverage_passed` and `findings[]` of `{ id, tier: block|record, family, introduced_by_round }`";
     expect(text, `${rel}: the rounds[] field list`).toContain(entry);
   });
   // @req FR-FLOW-229 AC-7 — a blocking finding an earlier round left unresolved is carried into the latest round's findings[],

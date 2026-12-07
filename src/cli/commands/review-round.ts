@@ -17,7 +17,8 @@ function formatReport(report: ReviewRoundReport): string {
     `Blocking ${counts.block} (introduced by an earlier round ${counts.blockIntroducedEarlier}), record ${counts.record}, residual ${counts.residual}`,
     `Tokens ${counts.tokensUsed} of ${counts.tokenBudget ?? "no budget"}, round cap ${counts.roundCap}`,
     ...(scope.missingFiles.length > 0 ? [`Missing from the round's files: ${scope.missingFiles.join(", ")}`] : []),
-    ...(scope.widenReasonMissing ? ["Full scope without a widen reason"] : [])
+    ...(scope.widenReasonMissing ? ["Full scope without a widen reason"] : []),
+    ...(scope.mergeGuidance === undefined ? [] : [scope.mergeGuidance.text])
   ].join("\n");
 }
 

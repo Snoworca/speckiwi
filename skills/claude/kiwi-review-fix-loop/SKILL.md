@@ -371,7 +371,7 @@ state.json 초기 스키마:
 }
 ```
 
-**착수 기록.** 실행을 시작할 때 리뷰 대상 코드의 보장 범위를 실행 상태 `state.json` 의 `guarantee_scope` 에 기록한다. `limits.round_cap` 은 실행 모드의 기본 상한(§6.4, `--loops N` 이면 N)이고 `limits.token_budget` 은 양의 정수 또는 null 이다. `rounds[]` 는 회차마다 한 항목이며 `{ round, tree_sha, scope: "since-prev"|"full", scope_widen_reason, files[], tokens_used, residual_count, coverage_passed, findings: [{ id, tier: "block"|"record", family, introduced_by_round }] }` 을 담는다 — `tree_sha` 는 그 회차 리뷰가 읽은 작업 트리 스냅숏(§6.3), `tokens_used` 는 리드가 그 회차에 기록한 토큰 수, `residual_count` 는 그 회차의 residual 수, `coverage_passed` 는 그 회차의 리뷰 커버리지 대조 결과(§12)다. 앞 회차에서 해소되지 않은 차단 kept finding 도 그 회차 `findings[]` 에 다시 싣고 `id` · `family` · `introduced_by_round` 는 처음 기록한 값을 그대로 두므로, 최근 회차만 읽는 `check_review_round` 가 남은 차단을 모두 센다. `declared_limits[]` 의 항목은 `{ id, reason, evidence }` 다. 이 기록이 회차 검사 `check_review_round` 의 입력이다(FR-NODE-274 AC-1).
+**착수 기록.** 실행을 시작할 때 리뷰 대상 코드의 보장 범위를 실행 상태 `state.json` 의 `guarantee_scope` 에 기록한다. `limits.round_cap` 은 실행 모드의 기본 상한(§6.4, `--loops N` 이면 N)이고 `limits.token_budget` 은 양의 정수 또는 null 이다. `rounds[]` 는 회차마다 한 항목이며 `{ round, tree_sha, head_sha, scope: "since-prev"|"full", scope_widen_reason, files[], tokens_used, residual_count, coverage_passed, findings: [{ id, tier: "block"|"record", family, introduced_by_round }] }` 을 담는다 — `tree_sha` 는 그 회차 리뷰가 읽은 작업 트리 스냅숏(§6.3), `head_sha` 는 그 회차 리뷰를 시작할 때 HEAD 가 가리킨 커밋(HEAD 가 커밋을 가리키지 않으면 null), `tokens_used` 는 리드가 그 회차에 기록한 토큰 수, `residual_count` 는 그 회차의 residual 수, `coverage_passed` 는 그 회차의 리뷰 커버리지 대조 결과(§12)다. 앞 회차에서 해소되지 않은 차단 kept finding 도 그 회차 `findings[]` 에 다시 싣고 `id` · `family` · `introduced_by_round` 는 처음 기록한 값을 그대로 두므로, 최근 회차만 읽는 `check_review_round` 가 남은 차단을 모두 센다. `declared_limits[]` 의 항목은 `{ id, reason, evidence }` 다. 이 기록이 회차 검사 `check_review_round` 의 입력이다(FR-NODE-274 AC-1).
 
 resume 알고리즘 (`--resume` 활성 시):
 1. state.json.phase 기반 entry-point 결정 — 해당 phase 부터 재개
@@ -602,6 +602,8 @@ GIT_INDEX_FILE=<tmp> git add -A
 GIT_INDEX_FILE=<tmp> git write-tree
 ```
 
+같은 때 `git rev-parse HEAD` 가 가리키는 커밋을 그 회차의 `head_sha` 에 기록한다(HEAD 가 커밋을 가리키지 않으면 null) — 회차 사이에 기준 브랜치를 병합했는지 `check_review_round` 가 알아보는 데 쓴다.
+
 ### 6.4 Phase 6 — 개선 루프 (차단 kept 카운터)
 
 종료 게이트는 **차단 kept finding 이 0** 일 때만 통과하고 기록(`declared_limit`) finding 은 통과를 막지 않는다 — 이것이 기존 `CRITICAL=0 + HIGH=0` 게이트를 대체한다.
@@ -619,7 +621,7 @@ GIT_INDEX_FILE=<tmp> git write-tree
 
 수렴 가드는 finding-hash 일치가 아니라 **새로 해소된 차단 kept 가 0 인 라운드가 2회 연속**이면 종료하며, 차단 kept finding 이 남은 채 수렴 가드로 끝난 실행은 통과가 아니라 `NEEDS_USER` 로 끝난다. 앞 회차 수정이 만든 차단의 과반 멈춤(FR-FLOW-229 AC-6)은 연속 횟수와 별개로 매 회차 검사하며, 먼저 걸린 쪽이 실행을 끝낸다.
 
-**회차 검사.** 회차가 끝날 때마다 읽기 전용 검사 `check_review_round`(CLI `speckiwi review-round check`)를 부르고, 범위·앞 회차 수정의 과반·통과·상한이나 예산 멈춤에 대해 그 검사가 돌려준 판정(`PASS` · `NEEDS_USER` · `CONTINUE`)을 따른다. 검사가 범위 실패를 보고하면 그 회차는 통과로 세지 않고, 빠진 파일을 넣어 그 회차 리뷰를 다시 한다. 워커 워크트리 같은 linked worktree 에서 돌면 회차 검사도 그 워크트리를 읽는다 — MCP `check_review_round` 에 `workspaceRoot` = 그 워크트리 절대 경로를 주고, CLI 면 그 워크트리를 cwd 로 부른다.
+**회차 검사.** 회차가 끝날 때마다 읽기 전용 검사 `check_review_round`(CLI `speckiwi review-round check`)를 부르고, 범위·앞 회차 수정의 과반·통과·상한이나 예산 멈춤에 대해 그 검사가 돌려준 판정(`PASS` · `NEEDS_USER` · `CONTINUE`)을 따른다. 검사가 범위 실패를 보고하면 그 회차는 통과로 세지 않고, 빠진 파일을 넣어 그 회차 리뷰를 다시 한다. 기준 브랜치를 병합해 결과에 `scope.mergeGuidance` 가 붙은 회차는 §12 의 "기준 브랜치를 병합한 뒤의 회차" 를 따른다. 워커 워크트리 같은 linked worktree 에서 돌면 회차 검사도 그 워크트리를 읽는다 — MCP `check_review_round` 에 `workspaceRoot` = 그 워크트리 절대 경로를 주고, CLI 면 그 워크트리를 cwd 로 부른다.
 
 **통과.** 차단 kept finding 이 0 이고 리뷰 커버리지 대조(FR-FLOW-171)가 통과하고 residual 이 남지 않았을 때(FR-FLOW-203 AC-11) 실행이 통과하며, 기록 finding 은 통과를 막지 않는다.
 
@@ -845,6 +847,8 @@ pr_responded: true|false
 **분모는 루프가 고정한다.** 까칠 리뷰어를 spawn 하기 전에, 범위 결정이 산출한 `self_scope.files[]`(§11 의 포함 버킷)를 그대로 `review_denominator[]` 로 옮겨 리뷰어 프롬프트에 싣는다. 리뷰어가 스스로 정하지 않는다. 산문은 애초에 이 집합에 들어오지 않으므로(§11) 분모에도 넣지 않는다.
 
 **2회차부터 분모는 회차 범위다.** 1회차의 분모는 위 `self_scope.files[]` 이고, 2회차부터는 `check_review_round` 가 정하는 회차 범위(FR-NODE-274 AC-2) — 직전 회차 리뷰가 읽은 스냅숏 `tree_sha` 와 이번 회차 리뷰가 읽는 스냅숏 `tree_sha` 사이에서 달라진 파일을 §11 부류 필터로 거르고 `.kiwi/` 아래 경로를 뺀 것과 그 변경이 닿는 파일 — 를 분모로 옮긴다. 전체 범위로 넓힌 회차(`scope` 가 `full`, 사유는 `scope_widen_reason`)만 다시 `self_scope.files[]` 를 분모로 쓴다.
+
+**기준 브랜치를 병합한 뒤의 회차.** since-prev 회차의 `check_review_round` 판정이 `CONTINUE`(이유 `scope`)이고 결과에 `scope.mergeGuidance` 가 붙으면(직전 회차와 이번 회차의 `head_sha` 사이에 병합 커밋이 있으면), 그 병합이 기준 브랜치를 들여온 것일 때 빠진 파일을 넣어 다시 리뷰하는 대신 그 회차를 전체 범위로 다시 리뷰하고 `scope: "full"` 과 `scope_widen_reason` 으로 기록한다 — 병합으로 들어온 다른 사람의 파일은 1회차 분모 `self_scope.files[]` 에 없으므로 전체 범위 회차의 분모에도 들지 않는다. 1회차 뒤에 이 브랜치가 처음 손댄 파일도 같은 까닭으로 그 분모에 없으므로, 그런 파일이 있으면 그 회차의 `files[]` 와 분모에 더해 함께 리뷰한다. 판정은 이 안내와 관계없이 그대로다.
 
 **`hunks_total` 은 루프가 센다 — 리뷰어가 세지 않는다.** 분모의 파일마다 아래 명령으로 세어 `review_denominator[]` 의 각 항목에 `hunks_total` 로 함께 싣는다.
 

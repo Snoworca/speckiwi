@@ -13,8 +13,12 @@ export interface ReviewRoundSources {
   readState(relativePath: string): Promise<string | undefined>;
   /** Whether `sha` names a tree object in the repository. */
   isTree(sha: string): Promise<boolean>;
+  /** Whether `sha` names a commit object in the repository. */
+  isCommit(sha: string): Promise<boolean>;
   /** The repository-relative POSIX paths that differ between two trees, or undefined when git cannot tell. */
   changedPaths(fromTree: string, toTree: string): Promise<string[] | undefined>;
+  /** The merge commits reachable from `toCommit` and not from `fromCommit`, or undefined when git cannot tell. */
+  mergeCommits(fromCommit: string, toCommit: string): Promise<string[] | undefined>;
   /** The first line of a file as a tree holds it, or undefined when the tree holds no such file. */
   firstLine(tree: string, posixPath: string): Promise<string | undefined>;
 }
@@ -39,6 +43,8 @@ export interface ReviewRoundReport {
     readonly missingFiles: string[];
     /** A `full` round whose widen reason is null or empty. */
     readonly widenReasonMissing: boolean;
+    /** Present only on a since-prev scope failure with merge commits between the two recorded heads (AC-9). */
+    readonly mergeGuidance?: { readonly mergeCommits: string[]; readonly text: string };
   };
   readonly counts: {
     readonly block: number;
@@ -64,6 +70,7 @@ interface RoundFinding {
 interface RoundEntry {
   readonly round: number;
   readonly treeSha: string;
+  readonly headSha: string | null;
   readonly scope: RoundScope;
   readonly scopeWidenReason: string | null;
   readonly files: string[];
@@ -81,7 +88,11 @@ interface RoundRecord {
 
 /** One path segment, so the run ID cannot leave `.kiwi/sessions/`. */
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const TREE_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+function isObjectId(value: unknown): value is string {
+  return typeof value === "string" && OBJECT_ID.test(value);
+}
 
 /** Where a run keeps its state, relative to the workspace root. */
 export function reviewRoundStatePath(runId: string): string {
@@ -121,7 +132,7 @@ const RECEIVED_HEAD = 80;
  * @req FR-NODE-341 AC-1 AC-2 — names the refused value without repairing it: a caller that captured
  * `git write-tree` together with a warning line sees that line instead of guessing.
  */
-function receivedTreeSha(value: unknown): string {
+function receivedObjectId(value: unknown, command: string): string {
   if (typeof value !== "string") {
     const characters = [...(JSON.stringify(value) ?? String(value))];
     return `received ${characters.length > RECEIVED_HEAD ? `${characters.slice(0, RECEIVED_HEAD).join("")}…` : characters.join("")}`;
@@ -131,14 +142,16 @@ function receivedTreeSha(value: unknown): string {
   // A lone CR counts: `$(git write-tree)` drops only the LF of a CRLF ending.
   const lines = value.split(/\r\n|\r|\n/).length;
   if (lines < 2) return `received ${head}`;
-  return `received ${head} (${lines} lines); record only the one-line object ID that git write-tree prints, without any warning line`;
+  return `received ${head} (${lines} lines); record only the one-line object ID that ${command} prints, without any warning line`;
 }
 
 function parseRound(value: unknown, index: number): RoundEntry | string {
   const at = `rounds[${index}]`;
   if (!isObject(value)) return `${at} must be an object`;
   if (value.round !== index + 1) return `${at}.round must be ${index + 1}: round numbers run 1, 2, … in order`;
-  if (typeof value.tree_sha !== "string" || !TREE_SHA.test(value.tree_sha)) return `${at}.tree_sha must be a git tree object ID; ${receivedTreeSha(value.tree_sha)}`;
+  if (!isObjectId(value.tree_sha)) return `${at}.tree_sha must be a git tree object ID; ${receivedObjectId(value.tree_sha, "git write-tree")}`;
+  const headSha = value.head_sha ?? null;
+  if (headSha !== null && !isObjectId(headSha)) return `${at}.head_sha must be a git commit object ID or null; ${receivedObjectId(headSha, "git rev-parse HEAD")}`;
   if (!isOneOf(value.scope, SCOPES)) return `${at}.scope must be "since-prev" or "full"`;
   if (value.scope_widen_reason !== null && typeof value.scope_widen_reason !== "string") return `${at}.scope_widen_reason must be a string or null`;
   if (!Array.isArray(value.files) || !value.files.every((file) => typeof file === "string")) return `${at}.files must be an array of paths`;
@@ -155,6 +168,7 @@ function parseRound(value: unknown, index: number): RoundEntry | string {
   return {
     round: value.round,
     treeSha: value.tree_sha,
+    headSha,
     scope: value.scope,
     scopeWidenReason: value.scope_widen_reason,
     files: value.files.map(posixPath),
@@ -212,6 +226,21 @@ async function judgeScope(record: RoundRecord, sources: ReviewRoundSources): Pro
   return { ...unchecked, checked: true, failed: missingFiles.length > 0, missingFiles };
 }
 
+/**
+ * @req FR-NODE-274 AC-9 — files a base merge brought in fail a since-prev scope; on a CONTINUE for that
+ * failure the merges between the two recorded heads point the lead at a full-scope round. It is read
+ * after the verdict and never feeds it.
+ */
+async function baseMergeGuidance(record: RoundRecord, sources: ReviewRoundSources): Promise<ReviewRoundReport["scope"]["mergeGuidance"]> {
+  const latest = record.rounds[record.rounds.length - 1] as RoundEntry;
+  const previous = record.rounds[record.rounds.length - 2];
+  if (previous === undefined || previous.headSha === null || latest.headSha === null) return undefined;
+  const mergeCommits = await sources.mergeCommits(previous.headSha, latest.headSha);
+  if (mergeCommits === undefined || mergeCommits.length === 0) return undefined;
+  const text = `Merge commits since round ${previous.round}'s head: ${mergeCommits.join(", ")}. If one of them merged the base branch, review round ${latest.round} again over the full scope and record it with scope "full" and a scope_widen_reason; the verdict above does not change.`;
+  return { mergeCommits, text };
+}
+
 /** @req FR-NODE-274 AC-4 — the round-cap and token-budget stops. */
 function limitStops(record: RoundRecord, counts: ReviewRoundReport["counts"], latest: RoundEntry): ReviewRoundStopReason[] {
   const stops: ReviewRoundStopReason[] = [];
@@ -251,6 +280,7 @@ export async function checkReviewRound(runId: string, sources: ReviewRoundSource
   if (typeof record === "string") return fail("VALIDATION", `${statePath}: ${record}`);
   for (const [index, entry] of record.rounds.entries()) {
     if (!(await sources.isTree(entry.treeSha))) return fail("VALIDATION", `${statePath}: rounds[${index}].tree_sha ${entry.treeSha} names no tree object in the repository`);
+    if (entry.headSha !== null && !(await sources.isCommit(entry.headSha))) return fail("VALIDATION", `${statePath}: rounds[${index}].head_sha ${entry.headSha} names no commit object in the repository`);
   }
   const scope = await judgeScope(record, sources);
   if (typeof scope === "string") return fail("IO", `${statePath}: ${scope}`);
@@ -265,5 +295,7 @@ export async function checkReviewRound(runId: string, sources: ReviewRoundSource
     tokenBudget: record.tokenBudget,
     roundCap: record.roundCap
   };
-  return ok({ statePath, round: latest.round, ...judgeVerdict(record, scope.failed, counts, latest), scope, counts });
+  const judged = judgeVerdict(record, scope.failed, counts, latest);
+  const mergeGuidance = judged.verdict === "CONTINUE" && judged.reasons.includes("scope") ? await baseMergeGuidance(record, sources) : undefined;
+  return ok({ statePath, round: latest.round, ...judged, scope: mergeGuidance === undefined ? scope : { ...scope, mergeGuidance }, counts });
 }
