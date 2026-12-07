@@ -11,7 +11,7 @@ import type { RequirementRecord } from "../types.js";
 import { compareStrings } from "./conflict.js";
 import { groundFiles, groundingHint, isGroundingRefusal, readDeclaredFile, type GroundingVerdict } from "./grounding.js";
 import { findDependencyCycle } from "./lane-plan.js";
-import { WORK_GRAPH_SCHEMA_VERSION } from "./wave-declaration.js";
+import { WORK_GRAPH_SCHEMA_VERSION, type WorkGraphScope } from "./wave-declaration.js";
 
 /** One requirement as the proposal reads it. Lists may hold IDs outside the set; they are ignored. */
 export interface ProposalRequirement {
@@ -25,7 +25,8 @@ export interface ProposalRequirement {
   readonly cites: readonly string[];
 }
 
-export type ProposalScope = { readonly target: string } | { readonly requirements: readonly string[] };
+/** The draft's scope is the graph's scope. @req FR-NODE-247 AC-14 */
+export type ProposalScope = WorkGraphScope;
 
 export interface ProposalCaps {
   readonly requirements: number;
@@ -178,7 +179,8 @@ function citedIds(record: ProposalRecord): string[] {
 
 export interface InvalidRequirementId {
   readonly id: string;
-  readonly reason: "not-a-requirement" | "discarded";
+  /** `not-a-live-ac` names a `scope.acs` entry whose requirement is live but whose criterion is not. */
+  readonly reason: "not-a-requirement" | "discarded" | "not-a-live-ac";
 }
 
 export type ProposalSelection =
@@ -194,14 +196,48 @@ function invalidNamedIds(records: readonly ProposalRecord[], named: readonly str
   });
 }
 
+/** @req FR-NODE-247 AC-14 — every listed entry of a live requirement whose criterion is not live, by requirement and AC number. */
+function deadListedAcs(records: readonly ProposalRecord[], listed: ReadonlySet<string> | null): InvalidRequirementId[] {
+  if (listed === null) return [];
+  return sortedAcReferences([...listed]).flatMap((entry): InvalidRequirementId[] => {
+    const [requirement, acId] = entry.split(" ") as [string, string];
+    const live = records.filter((record) => record.id === requirement && record.status !== "discarded");
+    if (live.length === 0) return [];
+    return live.some((record) => record.acceptanceCriteria.some((criterion) => criterion.id === acId)) ? [] : [{ id: entry, reason: "not-a-live-ac" }];
+  });
+}
+
+/** Each refused requirement as the listed entries that name it, in entry order. */
+function entriesOf(invalid: readonly InvalidRequirementId[], listed: ReadonlySet<string>): InvalidRequirementId[] {
+  return invalid.flatMap((violation) =>
+    sortedAcReferences([...listed].filter((entry) => entry.split(" ")[0] === violation.id)).map((entry) => ({ id: entry, reason: violation.reason }))
+  );
+}
+
+/** `<REQ-ID> AC-<n>` entries by requirement ID, then AC number. */
+function sortedAcReferences(entries: readonly string[]): string[] {
+  const parts = (entry: string): [string, number] => {
+    const [requirement, acId] = entry.split(" ") as [string, string];
+    return [requirement, acNumber(acId)];
+  };
+  return [...new Set(entries)].sort((left, right) => {
+    const [leftId, leftNumber] = parts(left);
+    const [rightId, rightNumber] = parts(right);
+    return compareStrings(leftId, rightId) || leftNumber - rightNumber;
+  });
+}
+
 /**
  * The scope's non-discarded requirements, by ID. Dependencies are read from `Requirement` /
  * `depends_on` rows only, the one form a dependency is read in; no SRS field supplies a path. A
  * named ID that is no requirement or a discarded one is refused, never dropped. @req FR-NODE-247 AC-2, AC-11
  */
 export function proposalRequirementsOf(records: readonly ProposalRecord[], scope: ProposalScope): ProposalSelection {
+  const listed = "target" in scope || scope.acs === undefined ? null : new Set(scope.acs);
   if (!("target" in scope)) {
-    const invalid = invalidNamedIds(records, scope.requirements);
+    const invalidIds = invalidNamedIds(records, scope.requirements);
+    // @req FR-NODE-247 AC-14 — a listed scope names its entries, so a refusal names each entry, not its requirement.
+    const invalid = [...(listed === null ? invalidIds : entriesOf(invalidIds, listed)), ...deadListedAcs(records, listed)];
     if (invalid.length > 0) return { ok: false, code: "invalid-requirement-id", violations: invalid };
   }
   const inScope = "target" in scope ? (record: ProposalRecord) => record.target === scope.target : (record: ProposalRecord) => scope.requirements.includes(record.id);
@@ -210,7 +246,8 @@ export function proposalRequirementsOf(records: readonly ProposalRecord[], scope
     .map((record) => ({
       id: record.id,
       title: record.title,
-      acs: record.acceptanceCriteria.map((criterion) => criterion.id),
+      // @req FR-NODE-247 AC-14 — a listed scope keeps only its criteria, so nodes and caps see no others.
+      acs: record.acceptanceCriteria.map((criterion) => criterion.id).filter((acId) => listed === null || listed.has(`${record.id} ${acId}`)),
       dependsOn: sortedDistinct(requirementDependencyIds(record)),
       cites: citedIds(record)
     }))
@@ -537,11 +574,15 @@ function crossNodeCitations(units: readonly Unit[], waveOf: ReadonlyMap<string, 
 }
 
 function canonicalScope(scope: ProposalScope): ProposalScope {
-  return "target" in scope ? { target: scope.target } : { requirements: sortedDistinct(scope.requirements) };
+  if ("target" in scope) return { target: scope.target };
+  const requirements = sortedDistinct(scope.requirements);
+  return scope.acs === undefined ? { requirements } : { requirements, acs: sortedAcReferences(scope.acs) };
 }
 
 function graphTitle(scope: ProposalScope): string {
-  return "target" in scope ? `Draft work graph for target ${scope.target}` : `Draft work graph for ${scope.requirements.length} named requirements`;
+  if ("target" in scope) return `Draft work graph for target ${scope.target}`;
+  if (scope.acs !== undefined) return `Draft work graph for ${scope.acs.length} named criteria of ${scope.requirements.length} requirements`;
+  return `Draft work graph for ${scope.requirements.length} named requirements`;
 }
 
 /**

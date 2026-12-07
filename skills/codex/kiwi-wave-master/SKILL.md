@@ -91,7 +91,7 @@ description: "PRD 로 제품 target 의 SRS 를 한 번 저작하고 그 요구 
 | `integration-test-user-consent` | 워커의 kiwi-coder 통합 테스트 동의 게이트 — `--auto-integration` 이나 `--drive` 가 **명시**되지 않으면 `--auto` 라도 여기서 멈춘다 | §7.1 / §7.4 / §7.5 |
 | `cost-warning-large-task` | 워커의 kiwi-coder 비용 경고(실행 시간 ≥10분) — `--auto-cost-warning` 이나 `--drive` 가 **명시**되지 않으면 `--auto` 라도 여기서 멈춘다 | §7.1 / §7.4 / §7.5 |
 | `wave-verify-fail-residual` | 웨이브 종료 검증이 상한 전에 kept finding 을 남기고 끝남(`verdict="fail-residual"`) — 그 wave 는 `complete` 를 append 할 수 없어 위원회에는 저널 규칙을 만족하는 선택지가 없다 | §5.5 |
-| `out-of-scope-user-consent` | run 이 제품 target 의 요구 일부만 그래프 `scope.requirements` 에 남김 — 빠진 요구는 어느 분모에도 들지 않으므로 `--auto` 라도 run 당 한 번 사용자 동의를 받는다 | §3 |
+| `out-of-scope-user-consent` | run 이 제품 target 의 요구 일부만 그래프 `scope.requirements` 에 남기거나 그래프 `scope.acs` 가 요구의 AC 일부만 남김 — 빠진 요구는 어느 분모에도 들지 않으므로 `--auto` 라도 run 당 한 번 사용자 동의를 받는다 | §3 |
 | `wave-append-cap-exhausted` | run 당 wave 추가 상한 **3** 소진 — 무인 실행의 종료를 보장하는 유일한 경계 | §0.5 · §5.6 |
 | `invalid-loop-option` | `--loops N` 이 정수 ≥1 이 아님 — `loop-option.md` §1 이 명령하는 HALT 를 게이트로 전사 | §0.7 / loop-option.md |
 | `requirement-not-ready` | PW-4 의 feasibility 승급 뒤에도 `orchestrate schedule waves` 가 노드의 요구(없음 · `draft` · `deprecated` · `discarded`)로 거절 — 그 wave 는 dispatch 전에 멈춘다(`parallel-waves.md` PW-4) | §5 |
@@ -340,7 +340,7 @@ Skill({ skill: "kiwi-review-fix-loop", args: "--base {run_diff_window.base_sha} 
 
 리뷰가 고친 것은 §5.6 앞에서 **커밋한다** — 커밋하지 않으면 §5.6 의 보존 검사가 읽는 창(커밋된 run 창) 밖에 남아 그 편집이 보이지 않는다.
 
-커밋한 **뒤** run 의 모든 노드 요구 집합을 범위로 테스트 충분성 확인을 한 번 돈다(`../_shared/kiwi/test-sufficiency.md`) — 공백이 남으면 `test-sufficiency-gap` 으로 멈추고, 최종 보고에 테스트 충분성 확인 결과를 적는다.
+커밋한 **뒤** run 의 모든 노드 요구 집합을 범위로 테스트 충분성 확인을 한 번 돈다(`../_shared/kiwi/test-sufficiency.md`) — 공백이 남으면(그래프에 `scope.acs` 가 있으면 그 밖 AC 의 공백은 세지 않는다) `test-sufficiency-gap` 으로 멈추고, 최종 보고에 테스트 충분성 확인 결과를 적는다.
 
 반환이 `NEEDS_USER` · `FAILED` 이면 §0.G 의 `child-review-fix-loop-needs-user-or-failed` 로 중단한다.
 
@@ -354,7 +354,7 @@ Skill({ skill: "kiwi-review-fix-loop", args: "--base {run_diff_window.base_sha} 
 
 최종 검증은 마지막 노드 뒤에 같은 기계 검사와 같은 검증자 모델을 run 의 모든 AC 와 모든 통합 항목의 합집합에 돈다 — 설계 기준선 분모는 없다. 범위는 **모든 노드** 의 `acs` 와 `prd_items` 합집합에, wave 경계를 가로지르는 **통합 항목** — 서로 다른 노드의 요구 사이 `Requirement` / `depends_on` 링크와 그래프 간선 — 을 더한 것이며, **검증자가 스스로 산정하지 않는다**.
 
-여기에 그래프 `scope.requirements` 가 뺀 요구 **전량**(§3 의 범위 좁힘)을 별도 계층으로 함께 싣고, 검증자가 "이 run 에서 구현되지 않음이 의도됨"을 항목마다 확인한다 — 배제는 run 전체에서 한 번도 검증되지 않는 유일한 경로이므로 최종 패스가 그 유일한 재검사 지점이다.
+여기에 그래프 `scope.requirements` 가 뺀 요구 **전량**과 `scope.acs` 가 뺀 AC 전량(§3 의 범위 좁힘)을 별도 계층으로 함께 싣고, 검증자가 "이 run 에서 구현되지 않음이 의도됨"을 항목마다 확인한다 — 배제는 run 전체에서 한 번도 검증되지 않는 유일한 경로이므로 최종 패스가 그 유일한 재검사 지점이다.
 
 루프 자체는 §5.5 를 그대로 재사용한다(엔진 SSOT: `../_shared/kiwi/verify-loop.md`): 기계 검사가 먼저이고, 라운드마다 검증자를 새로 띄우며(`--max` 면 둘), red 테스트만 kept finding 으로 남고, 통과 라운드는 **그 라운드에서 수정이 적용되지 않았을 것**을 요구한다. 라운드 상한과 `--mini` / `--loops N` 도 §5.5.4 를 따르고, finding 의 수정 라우팅은 §5.5.5 를, wave 로 귀속되는 finding 의 이월은 §5.5.7 을 그대로 쓴다 — 재사용 목록에서 이 둘이 빠지면 최종 패스의 finding 은 전부 HALT 로만 끝난다.
 

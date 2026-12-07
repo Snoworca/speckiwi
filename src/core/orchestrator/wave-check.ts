@@ -119,13 +119,31 @@ function holdersOf(graph: WorkGraph, valuesOf: (node: WorkGraph["nodes"][number]
   return holders;
 }
 
-/** The live ACs of the scope, as `<REQ-ID> AC-<n>`. @req FR-NODE-246 AC-4 */
+/** The live ACs of the scope, as `<REQ-ID> AC-<n>`; a listed scope keeps only its live entries. @req FR-NODE-246 AC-4 */
 function scopeAcs(graph: WorkGraph, byId: ReadonlyMap<string, CheckRecord>): string[] {
   const inScope =
     "target" in graph.scope
       ? [...byId.values()].filter((record) => record.target === (graph.scope as { target: string }).target)
       : graph.scope.requirements.flatMap((id) => byId.get(id) ?? []);
-  return inScope.filter((record) => record.status !== "discarded").flatMap((record) => record.acceptanceCriteria.map((criterion) => `${record.id} ${criterion.id}`));
+  const live = inScope.filter((record) => record.status !== "discarded").flatMap((record) => record.acceptanceCriteria.map((criterion) => `${record.id} ${criterion.id}`));
+  const listed = "acs" in graph.scope ? graph.scope.acs : undefined;
+  return listed === undefined ? live : listed.filter((ac) => live.includes(ac));
+}
+
+/**
+ * WG-02 for one `<REQ-ID> AC-<n>` that `where` lists: the error naming why it is no live AC, or
+ * undefined for a live one. @req FR-NODE-246 AC-3, AC-15
+ */
+function acReferenceFinding(ac: string, byId: ReadonlyMap<string, CheckRecord>, where: string, at: Record<string, unknown>): Diagnostic | undefined {
+  const { requirement, acId } = splitRef(ac);
+  const record = byId.get(requirement);
+  if (record === undefined) return finding("requirement-missing", "error", `${where} lists ${ac}, but ${requirement} does not exist`, at, requirement);
+  if (record.status === "discarded") return finding("requirement-discarded", "error", `${where} lists ${ac}, but ${requirement} is discarded`, at, requirement);
+  if (record.acceptanceCriteria.some((criterion) => criterion.id === acId)) return undefined;
+  const expired = record.expiredAcceptanceCriteria?.find((criterion) => criterion.id === acId);
+  if (expired === undefined) return finding("ac-missing", "error", `${where} lists ${ac}, which ${requirement} does not have`, at, requirement);
+  const successor = expired.successor === undefined ? "" : `; its successor is ${expired.successor}`;
+  return finding("ac-expired", "error", `${where} lists ${ac}, which is expired${successor}`, { ...at, ...(expired.successor === undefined ? {} : { successor: expired.successor }) }, requirement);
 }
 
 /** WG-02 and WG-03: every scope ID and `acs` entry against the SRS, and the partition of the scope's live ACs. @req FR-NODE-246 AC-3, AC-4, AC-14 */
@@ -137,29 +155,19 @@ function partitionDiagnostics(graph: WorkGraph, byId: ReadonlyMap<string, CheckR
       : graph.scope.requirements
           .filter((id) => !byId.has(id))
           .map((id) => finding("requirement-missing", "error", `the graph's scope names ${id}, which is not a requirement of the SRS`, { scope: id }, id));
+  // @req FR-NODE-246 AC-15 — a listed entry that is no live AC would leave the partition unreported.
+  for (const ac of "acs" in graph.scope ? (graph.scope.acs ?? []) : []) {
+    const problem = acReferenceFinding(ac, byId, "the graph's scope", { scope: ac });
+    if (problem !== undefined) found.push(problem);
+  }
   const scope = scopeAcs(graph, byId);
   const inScope = new Set(scope);
   for (const node of graph.nodes) {
     for (const ac of node.acs) {
-      const { requirement, acId } = splitRef(ac);
-      const record = byId.get(requirement);
       const at = { node: node.wave, ac };
-      if (record === undefined) {
-        found.push(finding("requirement-missing", "error", `${node.wave} lists ${ac}, but ${requirement} does not exist`, at, requirement));
-      } else if (record.status === "discarded") {
-        found.push(finding("requirement-discarded", "error", `${node.wave} lists ${ac}, but ${requirement} is discarded`, at, requirement));
-      } else if (record.acceptanceCriteria.some((criterion) => criterion.id === acId)) {
-        if (!inScope.has(ac)) found.push(finding("ac-out-of-scope", "error", `${node.wave} lists ${ac}, which is outside the graph's scope`, at, requirement));
-      } else {
-        const expired = record.expiredAcceptanceCriteria?.find((criterion) => criterion.id === acId);
-        if (expired === undefined) found.push(finding("ac-missing", "error", `${node.wave} lists ${ac}, which ${requirement} does not have`, at, requirement));
-        else {
-          const successor = expired.successor === undefined ? "" : `; its successor is ${expired.successor}`;
-          found.push(
-            finding("ac-expired", "error", `${node.wave} lists ${ac}, which is expired${successor}`, { ...at, ...(expired.successor === undefined ? {} : { successor: expired.successor }) }, requirement)
-          );
-        }
-      }
+      const problem = acReferenceFinding(ac, byId, node.wave, at);
+      if (problem !== undefined) found.push(problem);
+      else if (!inScope.has(ac)) found.push(finding("ac-out-of-scope", "error", `${node.wave} lists ${ac}, which is outside the graph's scope`, at, splitRef(ac).requirement));
     }
   }
   const holders = holdersOf(graph, (node) => node.acs);

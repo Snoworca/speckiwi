@@ -1245,9 +1245,10 @@ stable	-	kiwi-srs-from-code/references/extended-workflow.md	- draft → stable �
 stable	-	kiwi-srs/references/extended-workflow.md	는 draft 로 demote 됨. 폐기/재작성/수동 stable 복원 중 결정 필요" | §9.2 conflict |
 stable	-	kiwi-srs/references/extended-workflow.md	되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e)
 verified	-	_shared/kiwi/feasibility-policy-schema-v1.md	n_progress, implemented, or verified | keep current stability and r
+verified	-	_shared/kiwi/parallel-waves.md	e refuses to mark a requirement verified while its other ACs are uncheck
 verified	-	_shared/kiwi/parallel-waves.md	en every @req requirement is verified or discarded, the SDS file i
 verified	-	_shared/kiwi/parallel-waves.md	requirement is not written as verified and the AC is reported as a us
-verified	-	_shared/kiwi/parallel-waves.md	s not write its requirement as verified; --auto does not lift it.
+verified	-	_shared/kiwi/parallel-waves.md	s not write its requirement as verified; --auto does not lift it. Wh
 verified	-	_shared/kiwi/parallel-waves.md	uirement moves implemented → verified. The evidence is type="test"
 verified	-	_shared/kiwi/test-sufficiency.md	## 4. Callers that write verified — the citation is the test ide
 verified	-	_shared/kiwi/test-sufficiency.md	A caller that writes verified runs this check before it
@@ -1895,9 +1896,10 @@ stable	-	kiwi-srs-from-code/references/extended-workflow.md	- draft → stable �
 stable	-	kiwi-srs/references/extended-workflow.md	는 draft 로 demote 됨. 폐기/재작성/수동 stable 복원 중 결정 필요" | §9.2 conflict |
 stable	-	kiwi-srs/references/extended-workflow.md	되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e)
 verified	-	_shared/kiwi/feasibility-policy-schema-v1.md	n_progress, implemented, or verified | keep current stability and r
+verified	-	_shared/kiwi/parallel-waves.md	e refuses to mark a requirement verified while its other ACs are uncheck
 verified	-	_shared/kiwi/parallel-waves.md	en every @req requirement is verified or discarded, the SDS file i
 verified	-	_shared/kiwi/parallel-waves.md	requirement is not written as verified and the AC is reported as a us
-verified	-	_shared/kiwi/parallel-waves.md	s not write its requirement as verified; --auto does not lift it.
+verified	-	_shared/kiwi/parallel-waves.md	s not write its requirement as verified; --auto does not lift it. Wh
 verified	-	_shared/kiwi/parallel-waves.md	uirement moves implemented → verified. The evidence is type="test"
 verified	-	_shared/kiwi/test-sufficiency.md	## 4. Callers that write verified — the citation is the test ide
 verified	-	_shared/kiwi/test-sufficiency.md	A caller that writes verified runs this check before it
@@ -2551,9 +2553,10 @@ stable	-	kiwi-srs-from-code/references/extended-workflow.md	- draft → stable �
 stable	-	kiwi-srs/references/extended-workflow.md	는 draft 로 demote 됨. 폐기/재작성/수동 stable 복원 중 결정 필요" | §9.2 conflict |
 stable	-	kiwi-srs/references/extended-workflow.md	되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e)
 verified	-	_shared/kiwi/feasibility-policy-schema-v1.md	n_progress, implemented, or verified | keep current stability and r
+verified	-	_shared/kiwi/parallel-waves.md	e refuses to mark a requirement verified while its other ACs are uncheck
 verified	-	_shared/kiwi/parallel-waves.md	en every @req requirement is verified or discarded, the SDS file i
 verified	-	_shared/kiwi/parallel-waves.md	requirement is not written as verified and the AC is reported as a us
-verified	-	_shared/kiwi/parallel-waves.md	s not write its requirement as verified; --auto does not lift it.
+verified	-	_shared/kiwi/parallel-waves.md	s not write its requirement as verified; --auto does not lift it. Wh
 verified	-	_shared/kiwi/parallel-waves.md	uirement moves implemented → verified. The evidence is type="test"
 verified	-	_shared/kiwi/test-sufficiency.md	## 4. Callers that write verified — the citation is the test ide
 verified	-	_shared/kiwi/test-sufficiency.md	A caller that writes verified runs this check before it

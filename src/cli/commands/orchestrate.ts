@@ -72,6 +72,7 @@ import {
   isWaveName,
   parseWaveDeclaration,
   parseWorkGraph,
+  requirementsOfReferences,
   waveReadiness,
   WORK_GRAPH_SCHEMA_VERSION,
   type WaveDeclaration,
@@ -83,7 +84,7 @@ import { actionCounts, actionRows, completionActionsOf } from "../../core/orches
 import { selectNodes, waveShowNode, waveStatusRows, waveStatusSummary, WAVE_STATUS_REPORT_VERSION, type NodeSelector } from "../../core/orchestrator/wave-report.js";
 import { rationalePrdItems } from "../../core/prd/coverage.js";
 import { checkWorkGraph } from "../../core/orchestrator/wave-check.js";
-import { DEFAULT_PROPOSAL_CAPS, proposalRequirementsOf, proposeWaves, readExpectedFiles, type ProposalCaps } from "../../core/orchestrator/wave-propose.js";
+import { DEFAULT_PROPOSAL_CAPS, proposalRequirementsOf, proposeWaves, readExpectedFiles, type ProposalCaps, type ProposalScope } from "../../core/orchestrator/wave-propose.js";
 import { checkPreservation, formatPreservationReport, type PreservationReport } from "../../core/orchestrator/preservation.js";
 import { loadPrdFile } from "../../core/prd/files.js";
 import { checkTestSufficiency, type TestSufficiencyReport } from "../../core/testing/test-sufficiency.js";
@@ -375,7 +376,7 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
   // @req FR-NODE-246 AC-1 — read-only; the journal is read only with run_id.
   { tool: "orchestrate_wave_check", description: "Checks a 2.0.0 work graph against the SRS and, with run_id, the run journal, and reports each defect under a named code: the graph's own parse refusals (duplicate node, unknown edge endpoint, self or duplicate edge, cycle), acceptance criteria that do not exist, are discarded or expired, the partition (every live criterion of the scope in exactly one node), a requirement split across nodes (warning), a dependency held by a later node, a secret or an http(s) URL in the graph, a repeated action id or an unknown message placeholder, a journal wave missing from the graph, and a draft requirement (warning). It also previews every node's stage without writing a lanes lock. Diagnostics are bounded to 50, errors first, with a per-code summary; allDiagnostics returns them all. The answer is not ok, and the command exits 1, exactly when an error diagnostic is reported. Read-only.", path: ["wave", "check"], kind: "read", options: [o("--waves", "waves", "string", true), RUN_ID_OPTION, ENGINE_OPTION, JOURNAL_OPTION, o("--all-diagnostics", "allDiagnostics", "boolean")] },
   // @req FR-NODE-247 AC-1 — read-only: the draft is printed, never written.
-  { tool: "orchestrate_wave_propose", description: `Computes a draft 2.0.0 work graph for a run from exactly one of target (its non-discarded requirements) or requirements (a comma-separated ID list) and files, a JSON file mapping each requirement ID to the paths it is expected to touch: whole requirements are grouped by a deterministic greedy merge under the caps (maxRequirements 5, maxAcs 25, maxFiles 25 by default), a dependency cycle stays in one node, nodes are ordered by their dependencies and edges carry the requirement IDs behind them, so the same input always yields the same graph and the agent only rewrites the descriptive fields. A named ID that is no requirement or is discarded is a usage error; a requirement with no live criterion, a cycle over a cap, and an expected path that does not exist at HEAD while a tracked path lies within Levenshtein distance 2 of it are refusals; an expected path with no such neighbour is accepted as a new file. A path the run creates is listed as ${NEW_FILE_ITEM_FORM}: it skips the near-miss check, is refused when it exists at HEAD, and keeps the marker in the draft. Prints the draft and the hub paths left out of affinity, and writes no file. Read-only.`, path: ["wave", "propose"], kind: "read", options: [o("--target", "target"), o("--requirements", "requirements"), o("--files", "files", "string", true), o("--run-id", "runId", "string", true), o("--max-requirements", "maxRequirements"), o("--max-acs", "maxAcs"), o("--max-files", "maxFiles")] },
+  { tool: "orchestrate_wave_propose", description: `Computes a draft 2.0.0 work graph for a run from exactly one of target (its non-discarded requirements), requirements (a comma-separated ID list) or acs (comma-separated "<REQ-ID> AC-<n>" entries, each named requirement keeping only its listed criteria) and files, a JSON file mapping each requirement ID to the paths it is expected to touch: whole requirements are grouped by a deterministic greedy merge under the caps (maxRequirements 5, maxAcs 25, maxFiles 25 by default), a dependency cycle stays in one node, nodes are ordered by their dependencies and edges carry the requirement IDs behind them, so the same input always yields the same graph and the agent only rewrites the descriptive fields. A named ID that is no requirement or is discarded is a usage error; a requirement with no live criterion, a cycle over a cap, and an expected path that does not exist at HEAD while a tracked path lies within Levenshtein distance 2 of it are refusals; an expected path with no such neighbour is accepted as a new file. A path the run creates is listed as ${NEW_FILE_ITEM_FORM}: it skips the near-miss check, is refused when it exists at HEAD, and keeps the marker in the draft. Prints the draft and the hub paths left out of affinity, and writes no file. Read-only.`, path: ["wave", "propose"], kind: "read", options: [o("--target", "target"), o("--requirements", "requirements"), o("--acs", "acs"), o("--files", "files", "string", true), o("--run-id", "runId", "string", true), o("--max-requirements", "maxRequirements"), o("--max-acs", "maxAcs"), o("--max-files", "maxFiles")] },
   // @req FR-NODE-252 AC-1 — read-only: git is asked, nothing is written.
   { tool: "orchestrate_preservation_check", description: "Reports the preservation layer of the diff between two revisions (head defaulting to HEAD): every file that existed at base and is deleted or renamed, every exported name of a JavaScript or TypeScript file that is gone or whose parameter list or type text changed, and every deleted test file, removed test case, assertion removed from a case that remains, added skip or focus marker and commented-out case. A changed source file in another language is listed as unchecked and does not pass; a replaced expected value or a loosened predicate is not checked and stays the verifier's to judge. The same two revisions give the same rows. Read-only.", path: ["preservation", "check"], kind: "read", options: [o("--base", "base", "string", true), o("--head", "head")] },
   { tool: "orchestrate_duplication_plan", description: "Audits lane diffs against the lanes' declared write sets, which bound each lane's candidates to the paths it said it would touch, and proposes the duplication candidates a reviewer should look at. Which wave that is comes from how the caller assembled the diff file; this tool applies no wave filter of its own. Read-only.", path: ["duplication", "plan"], kind: "read", options: [o("--diffs", "diffs", "string", true), o("--write-sets", "writeSets", "string", true), o("--wave", "wave")] },
@@ -756,6 +757,16 @@ function capOption(value: unknown, flag: string, cap: keyof ProposalCaps): Parti
   if (value === undefined) return {};
   if (typeof value !== "string" || !/^[1-9][0-9]*$/.test(value)) throw new OperationalError(`${flag} must be a positive whole number, not ${String(value)}`);
   return { [cap]: Number.parseInt(value, 10) };
+}
+
+/** The scope of `wave propose`; `--acs` names its requirements through its entries. @req FR-NODE-247 AC-1, AC-14 */
+function proposalScopeOption(options: { target?: unknown; requirements?: unknown; acs?: unknown }): ProposalScope {
+  if (typeof options.target === "string") return { target: options.target };
+  if (typeof options.requirements === "string") return { requirements: options.requirements.split(",").map((id) => id.trim()) };
+  const acs = String(options.acs).split(",").map((entry) => entry.trim());
+  const requirements = requirementsOfReferences(acs, "--acs");
+  if (typeof requirements === "string") throw new OperationalError(requirements);
+  return { requirements, acs };
 }
 
 /**
@@ -2679,6 +2690,7 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
   addCommonOptions(wave.command("propose"))
     .option("--target <target>", "draft from the target's non-discarded requirements")
     .option("--requirements <ids>", "draft from these requirements, comma-separated")
+    .option("--acs <entries>", 'draft from these acceptance criteria only, comma-separated "<REQ-ID> AC-<n>" entries; each named requirement keeps only its listed criteria')
     .requiredOption("--files <path>", `the expected-files map, as JSON: requirement ID to path list; a file the run creates is ${NEW_FILE_ITEM_FORM}`)
     .requiredOption("--run-id <id>", "the run the draft is for")
     .option("--max-requirements <n>", `at most this many requirements per node (default ${DEFAULT_PROPOSAL_CAPS.requirements})`)
@@ -2687,8 +2699,8 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
     .action(async (options) => {
       await read(orchestrate, options, async () => {
         // @req FR-NODE-247 AC-1 — decided before anything is read.
-        if ((typeof options.target === "string") === (typeof options.requirements === "string")) {
-          throw new OperationalError("give exactly one of --target or --requirements");
+        if ([options.target, options.requirements, options.acs].filter((value) => typeof value === "string").length !== 1) {
+          throw new OperationalError("give exactly one of --target, --requirements or --acs");
         }
         const caps = {
           ...capOption(options.maxRequirements, "--max-requirements", "requirements"),
@@ -2696,12 +2708,17 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           ...capOption(options.maxFiles, "--max-files", "files")
         };
         const root = runRoot(command);
-        const scope = typeof options.target === "string" ? { target: options.target } : { requirements: (options.requirements as string).split(",").map((id) => id.trim()) };
+        const scope = proposalScopeOption(options);
         const workspace = await parseWorkspace({ root });
         const selection = proposalRequirementsOf(workspace.records, scope);
-        // @req FR-NODE-247 AC-11 — a usage error naming every such ID.
+        // @req FR-NODE-247 AC-11 AC-14 — a usage error naming every such ID or entry.
         if (!selection.ok) {
-          throw new OperationalError(`--requirements names ${selection.violations.map((entry) => `${entry.id} (${entry.reason})`).join(", ")}: each must be a requirement that is not discarded`);
+          const named = selection.violations.map((entry) => `${entry.id} (${entry.reason})`).join(", ");
+          throw new OperationalError(
+            typeof options.acs === "string"
+              ? `--acs names ${named}: each must be a live acceptance criterion of a requirement that is not discarded`
+              : `--requirements names ${named}: each must be a requirement that is not discarded`
+          );
         }
         const expected = readExpectedFiles(await readJsonFile(path.resolve(root, options.files as string), "--files"));
         if (!expected.ok) throw new OperationalError(`--files ${options.files as string}: ${expected.message}`);

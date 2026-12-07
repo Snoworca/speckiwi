@@ -284,7 +284,8 @@ export interface WorkGraphEdge {
   readonly reason?: string;
 }
 
-export type WorkGraphScope = { readonly target: string } | { readonly requirements: readonly string[] };
+/** `acs`, when present, narrows the requirements to the listed criteria. @req FR-NODE-244 AC-9 */
+export type WorkGraphScope = { readonly target: string } | { readonly requirements: readonly string[]; readonly acs?: readonly string[] };
 
 /** A parsed 2.0.0 work graph: every field it declares, and the declaration it normalizes to. */
 export interface WorkGraph {
@@ -333,16 +334,30 @@ function missingKey(record: Record<string, unknown>, required: readonly string[]
   return required.find((key) => record[key] === undefined);
 }
 
-/** The scope: exactly one of `target` or a non-empty requirement list. @req FR-NODE-244 AC-1 */
+/** The scope: exactly one of `target` or a non-empty requirement list, which `acs` may narrow. @req FR-NODE-244 AC-1, AC-9 */
 function scopeProblem(value: unknown): string | null {
   const wrong = "scope must hold exactly one of target (a string) or requirements (a non-empty list of requirement ids)";
-  if (!isRecord(value) || unknownKey(value, ["target", "requirements"]) !== undefined) return wrong;
+  if (!isRecord(value) || unknownKey(value, ["target", "requirements", "acs"]) !== undefined) return wrong;
   const hasTarget = value.target !== undefined;
   if (hasTarget === (value.requirements !== undefined)) return wrong;
-  if (hasTarget) return nonEmptyText(value.target) ? null : wrong;
+  if (hasTarget) {
+    if (value.acs !== undefined) return "scope.acs narrows scope.requirements and cannot stand beside scope.target";
+    return nonEmptyText(value.target) ? null : wrong;
+  }
   const requirements = value.requirements;
   const valid = Array.isArray(requirements) && requirements.length > 0 && requirements.every((id) => typeof id === "string" && REQUIREMENT_ID.test(id));
-  return valid ? null : wrong;
+  if (!valid) return wrong;
+  return value.acs === undefined ? null : scopeAcsProblem(requirements as string[], value.acs);
+}
+
+/** `scope.acs` names exactly the requirements of `scope.requirements`. @req FR-NODE-244 AC-9 */
+function scopeAcsProblem(requirements: readonly string[], acs: unknown): string | null {
+  const named = requirementsOfReferences(acs, "scope.acs");
+  if (typeof named === "string") return named;
+  const unlisted = named.find((id) => !requirements.includes(id));
+  if (unlisted !== undefined) return `scope.acs names ${unlisted}, which scope.requirements does not list`;
+  const uncovered = requirements.find((id) => !named.includes(id));
+  return uncovered === undefined ? null : `scope.requirements lists ${uncovered}, which has no entry in scope.acs`;
 }
 
 /** A completion action list of the two closed kinds, `notify` and `instruction`. @req FR-NODE-244 AC-5 */
@@ -372,14 +387,22 @@ function readActions(value: unknown, at: string): CompletionAction[] | string {
   return actions;
 }
 
-/** The requirement set of `acs`, in first-occurrence order, or the message naming the bad item. @req FR-NODE-244 AC-3 */
+/** The requirement set of a node's `acs`. @req FR-NODE-244 AC-3 */
 function requirementsOfAcs(value: unknown, wave: string): string[] | string {
-  if (!Array.isArray(value) || value.length === 0) return `${wave}.acs must be a non-empty list of "<REQ-ID> AC-<n>"`;
+  return requirementsOfReferences(value, `${wave}.acs`);
+}
+
+/**
+ * The requirement set of a `<REQ-ID> AC-<n>` list, in first-occurrence order, or the message naming
+ * the bad item under `label`. One reading for node `acs`, `scope.acs` and `--acs`. @req FR-NODE-244 AC-3, AC-9
+ */
+export function requirementsOfReferences(value: unknown, label: string): string[] | string {
+  if (!Array.isArray(value) || value.length === 0) return `${label} must be a non-empty list of "<REQ-ID> AC-<n>"`;
   const requirements: string[] = [];
   for (const item of value) {
     const match = typeof item === "string" ? AC_REFERENCE.exec(item) : null;
-    if (match === null) return `${wave}.acs item ${JSON.stringify(item)} is not of the form "<REQ-ID> AC-<n>"`;
-    if (value.indexOf(item) !== value.lastIndexOf(item)) return `${wave}.acs lists ${item} twice`;
+    if (match === null) return `${label} item ${JSON.stringify(item)} is not of the form "<REQ-ID> AC-<n>"`;
+    if (value.indexOf(item) !== value.lastIndexOf(item)) return `${label} lists ${item} twice`;
     const requirement = match[1] as string;
     if (!requirements.includes(requirement)) requirements.push(requirement);
   }
@@ -551,7 +574,10 @@ export function parseWorkGraph(value: unknown): WorkGraphParse {
     graph: {
       runId: value.run_id as string,
       title: value.title as string,
-      scope: scope.target === undefined ? { requirements: scope.requirements as string[] } : { target: scope.target as string },
+      scope:
+        scope.target === undefined
+          ? { requirements: scope.requirements as string[], ...(scope.acs === undefined ? {} : { acs: scope.acs as string[] }) }
+          : { target: scope.target as string },
       ...(value.engine === undefined ? {} : { engine: value.engine as string }),
       ...(value.prd === undefined ? {} : { prd: value.prd as string }),
       ...(defaultOnComplete === undefined ? {} : { defaultOnComplete }),

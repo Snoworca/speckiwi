@@ -49,13 +49,41 @@ describe("FR-NODE-247 AC-1 the draft on stdout", () => {
   });
 
   // @req FR-NODE-247 AC-1
-  it("FR-NODE-247 AC-1 accepts exactly one of --target and --requirements, refusing the other cases at parse time with exit 1", async () => {
+  it("FR-NODE-247 AC-1 accepts exactly one of --target, --requirements and --acs, refusing the other cases at parse time with exit 1", async () => {
     const root = await repository([A], { "FR-ARCH-001": ["src/a.ts"] });
-    for (const scope of [[], ["--target", "v1.0.0", "--requirements", "FR-ARCH-001"]]) {
+    for (const scope of [
+      [],
+      ["--target", "v1.0.0", "--requirements", "FR-ARCH-001"],
+      ["--target", "v1.0.0", "--acs", "FR-ARCH-001 AC-1"],
+      ["--requirements", "FR-ARCH-001", "--acs", "FR-ARCH-001 AC-1"]
+    ]) {
       const run = await orchestrate(root, ["wave", "propose", ...scope, "--files", "missing.json", "--run-id", "r9"]);
       expect(run.exit, scope.join(" ")).toBe(1);
-      expect(String(run.payload.error)).toMatch(/exactly one of --target or --requirements/);
+      expect(String(run.payload.error)).toMatch(/exactly one of --target, --requirements or --acs/);
     }
+  });
+
+  // @req FR-NODE-247 AC-14
+  it("FR-NODE-247 AC-14 --acs drafts a graph over the listed ACs, refuses a malformed entry with exit 1 and an AC that is not live by name", async () => {
+    const root = await repository([A, B], { "FR-ARCH-001": ["src/a.ts"], "FR-ARCH-002": ["src/b.ts"] });
+    const before = await listing(root);
+    const run = await orchestrate(root, ["wave", "propose", "--acs", "FR-ARCH-001 AC-2, FR-ARCH-002 AC-1", "--files", FILES, "--run-id", "r9"]);
+    expect(run.exit, JSON.stringify(run.payload)).toBe(0);
+    const graph = run.payload.graph as { scope: unknown; nodes: { acs: string[] }[] };
+    expect(graph.scope).toEqual({ requirements: ["FR-ARCH-001", "FR-ARCH-002"], acs: ["FR-ARCH-001 AC-2", "FR-ARCH-002 AC-1"] });
+    expect(graph.nodes.flatMap((node) => node.acs).sort()).toEqual(["FR-ARCH-001 AC-2", "FR-ARCH-002 AC-1"]);
+    expect(parseWorkGraph(run.payload.graph).ok).toBe(true);
+
+    const malformed = await orchestrate(root, ["wave", "propose", "--acs", "FR-ARCH-001/AC-2", "--files", FILES, "--run-id", "r9"]);
+    expect(malformed.exit).toBe(1);
+    expect(String(malformed.payload.error)).toContain('--acs item "FR-ARCH-001/AC-2"');
+    const dead = await orchestrate(root, ["wave", "propose", "--acs", "FR-ARCH-001 AC-7", "--files", FILES, "--run-id", "r9"]);
+    expect(dead.exit).toBe(1);
+    expect(String(dead.payload.error)).toContain("FR-ARCH-001 AC-7 (not-a-live-ac)");
+    const missing = await orchestrate(root, ["wave", "propose", "--acs", "FR-NOPE-001 AC-1", "--files", FILES, "--run-id", "r9"]);
+    expect(missing.exit).toBe(1);
+    expect(String(missing.payload.error)).toContain("FR-NOPE-001 AC-1 (not-a-requirement)");
+    expect(await listing(root)).toEqual(before);
   });
 
   // @req FR-NODE-247 AC-1
@@ -63,7 +91,7 @@ describe("FR-NODE-247 AC-1 the draft on stdout", () => {
     expect(orchestrateVerbKind(["wave", "propose"])).toBe("read");
     const binding = ORCHESTRATE_TOOL_BINDINGS.find((entry) => entry.tool === "orchestrate_wave_propose");
     expect(binding?.kind).toBe("read");
-    expect(binding?.options.map((option) => option.flag).sort()).toEqual(["--files", "--max-acs", "--max-files", "--max-requirements", "--requirements", "--run-id", "--target"]);
+    expect(binding?.options.map((option) => option.flag).sort()).toEqual(["--acs", "--files", "--max-acs", "--max-files", "--max-requirements", "--requirements", "--run-id", "--target"]);
   });
 
   // @req FR-NODE-247 AC-2

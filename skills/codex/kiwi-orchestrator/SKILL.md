@@ -99,7 +99,7 @@ wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispat
 | `design-not-frozen` | `P-DESIGN-FROZEN` 성립 전에 구현 동사 시도 | any |
 | `convergence-without-recipe` | 선언된 수렴점에 닫힌 enum 의 recipe 가 없음 | Phase 2.c |
 | `wave-decomposition-coverage-gap` | PRD 항목을 제품 target 의 요구도 다른 어느 target 의 요구도 인용하지 않음(`wave-decomposition.md §5`) | Phase 2.b / 3.i′ |
-| `out-of-scope-user-consent` | 설계 항목을 `out_of_scope` 로 배제, 또는 그래프 `scope.requirements` 가 제품 target 의 요구 일부만 남김 — `--auto` 라도 사용자 확인 | Phase 2.d / 승격 봉인 |
+| `out-of-scope-user-consent` | 설계 항목을 `out_of_scope` 로 배제, 또는 그래프 `scope.requirements` 가 제품 target 의 요구 일부만 남김, 또는 그래프 `scope.acs` 가 요구의 AC 일부만 남김 — `--auto` 라도 사용자 확인 | Phase 2.d / 승격 봉인 |
 | `decomposition-input-missing` | 설계도 없고 흡수할 입력도 없음 — 하한에서의 유일한 명시적 거부 | Phase 2.e |
 | `child-srs-needs-user-or-failed` | 직접 호출한 `$kiwi-srs` 또는 `$kiwi-srs-feasibility` 가 `NEEDS_USER` 또는 `FAILED` 반환 | Phase 2.a / 2.a′ / 3.c′ / 3.i′ |
 | `requirement-not-ready` | 파생 readiness 가 네 원인 중 하나를 보고 (요구 자신의 status·stability 가 디스패치 집합 밖 = `lifecycleReady` 거짓, 미충족 hard dependency = `hardDependenciesSatisfied` 거짓, 증거 드리프트 = `evidenceDrift`, 미검증 소유권 = `ownershipVerified` 거짓) | Phase 3.c′ |
@@ -942,6 +942,8 @@ Skill({ skill: "kiwi-sds", args: "--close {run_id}-wave-{n} --no-pipeline-emit [
 | `planned` / `in_progress` | `implemented` | 3.n 에서 **그 wave 가 landed** |
 | `implemented` | `verified` | **추가로** 이 wave 의 **loop P verdict 가 `pass`** 이고 그 요구를 **지명하는 잔여가 없으며**, 그 wave 가 통과한 `verification_cmd` 를 운반 |
 
+그래프에 `scope.acs` 가 있는 run 은 이 전이를 하지 않는다 — 요구의 Status 는 그대로 두고 맡은 AC 만 체크한다(`parallel-waves.md` PW-16).
+
 **증거 두 행**:
 
 - `type="test"` — `test-sufficiency.md` §4 대로 AC 마다 한 행이다 — 참조는 1 이 그 AC 에 돌려준 인용의 테스트 파일(`경로` 또는 `경로:줄`), `covers` 는 그 AC, notes 는 `verification_cmd` 와 워커의 `docs/analysis/kiwi-pm-…` 번들(3.g 에서 수확한 사본)이다. **`verification_cmd` 는 참조에 넣지 않는다** — `verified` 전이는 test 증거의 참조를 파일 경로로 해석해, 파일로 풀리지 않는 명령을 거절한다;
@@ -1276,7 +1278,7 @@ Skill({ skill: "kiwi-review-fix-loop", args: "--base {run_diff_window.base_sha} 
 
 `--close-reqs` 는 주지 않는다 — run 스코프에서 그것은 run 의 모든 요구 status 를 한 호출로 뒤집는 bulk-finalize 다. `--regression-baseline` 은 P.4 가 run 시작에 고정한 값을 준다: 주지 않으면 자식이 run 끝에서 스스로 baseline 을 잡아 wave 1..N 이 만든 실패를 전부 "기존"으로 승격시킨다.
 
-리뷰 뒤 **커밋한 다음** run 의 모든 노드 요구 집합을 범위로 테스트 충분성 확인을 돈다(`../_shared/kiwi/test-sufficiency.md`) — 공백이 남으면 `test-sufficiency-gap` 으로 멈추고 run 리포트에 그 결과를 적는다. 그 뒤 loop F 를 돌리고 run 종료 줄을 쓴다 — 리뷰가 고친 것이 커밋되지 않으면 `terminal_review.head` 가 자기 결과를 담지 않은 커밋을 가리킨다.
+리뷰 뒤 **커밋한 다음** run 의 모든 노드 요구 집합을 범위로 테스트 충분성 확인을 돈다(`../_shared/kiwi/test-sufficiency.md`) — 공백이 남으면(그래프에 `scope.acs` 가 있으면 그 밖 AC 의 공백은 세지 않는다) `test-sufficiency-gap` 으로 멈추고 run 리포트에 그 결과를 적는다. 그 뒤 loop F 를 돌리고 run 종료 줄을 쓴다 — 리뷰가 고친 것이 커밋되지 않으면 `terminal_review.head` 가 자기 결과를 담지 않은 커밋을 가리킨다.
 
 #### run 종료 줄과 그것을 판정하는 검증기 — 이 절이 진술하는 규칙은 `FR-FLOW-155` 가 소유한다
 
