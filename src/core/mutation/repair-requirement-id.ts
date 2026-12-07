@@ -18,6 +18,7 @@ import { withSrsMutationLock } from "./srs-lock.js";
 import { checkRequirementIdAvailable, nextFreeRequirementId } from "./requirement-id-availability.js";
 import { isRequirementType } from "../schema.js";
 import { CODE_AND_TEST_FILE_GLOBS, findTestFiles, type IgnoreRulesReason } from "../testing/test-citations.js";
+import { referenceOrigins, type ReferenceOrigin } from "./reference-origin.js";
 
 export interface RequirementOccurrenceIdentity {
   filePath: string;
@@ -88,7 +89,8 @@ export interface RequirementIdCollisionRepairPlan {
   keepReferences: RequirementKeepReference[];
   touchedFiles: string[];
   operations: Array<{ filePath: string; line: number; original?: string; replacement: string }>;
-  ambiguousReferences: RequirementReferenceLine[];
+  /** @req FR-NODE-348 AC-1 — `origin` is a hint; absent in a plan file written before it existed. */
+  ambiguousReferences: Array<RequirementReferenceLine & { origin?: ReferenceOrigin }>;
   /** @req FR-NODE-317 AC-5 AC-6 */
   keptReferences: Array<RequirementReferenceLine & { source: "kept-block" | "keepReferences" }>;
   /** @req FR-NODE-317 AC-7 */
@@ -644,7 +646,34 @@ export async function diagnoseRequirementIdCollisions(root: ProjectRoot): Promis
   };
 }
 
-export async function planRequirementIdCollisionRepair(root: ProjectRoot, input: RequirementIdCollisionRepairPlanInput): Promise<MutationResult<RequirementIdCollisionRepairPlan>> {
+/**
+ * @req FR-NODE-348 AC-4 — a plan that leaves ambiguous lines is refused at apply; it says so now, with the
+ * two ways to name a line, rather than ending ok and silent.
+ */
+function ambiguousWarning(count: number): Diagnostic[] {
+  if (count === 0) return [];
+  return [
+    diagnostic(
+      "SRS-W088",
+      "warning",
+      `${count} ambiguous reference${count === 1 ? "" : "s"} remain: apply refuses this plan with SRS-E076 until each line is named, as a rewrite to the replacement id with --reference-edit or as meaning the kept requirement with --keep-reference (MCP referenceEdits, keepReferences). Each entry's origin says which side of history wrote the line; it is a hint and does not decide what the line means.`,
+      {}
+    )
+  ];
+}
+
+/** @req FR-NODE-348 AC-1 — each ambiguous line with the origin git gives it; apply plans without them. */
+async function withOrigins(root: ProjectRoot, input: RequirementIdCollisionRepairPlanInput, ambiguous: RequirementReferenceLine[]): Promise<Array<RequirementReferenceLine & { origin: ReferenceOrigin }>> {
+  if (ambiguous.length === 0) return [];
+  const origins = await referenceOrigins(root.root, { filePath: input.keep.filePath, line: input.keep.headingLine }, { filePath: input.rename.filePath, line: input.rename.headingLine }, ambiguous);
+  return ambiguous.map((entry, index) => ({ ...entry, origin: origins[index]! }));
+}
+
+export async function planRequirementIdCollisionRepair(
+  root: ProjectRoot,
+  input: RequirementIdCollisionRepairPlanInput,
+  options: { origins?: boolean } = {}
+): Promise<MutationResult<RequirementIdCollisionRepairPlan>> {
   const workspace = await parseWorkspace(root);
   if (hasConflictMarkers(workspace)) return mutationFail("MUTATION_DENIED", "Resolve Git conflict markers before planning Requirement ID collision repair");
   const groups = toGroups(workspace, duplicateDiagnostics(workspace));
@@ -689,21 +718,25 @@ export async function planRequirementIdCollisionRepair(root: ProjectRoot, input:
   );
   const touchedFiles = [...operationsByFile.keys()].map((operationFile) => operationFile.relativePath).sort();
   const pendingDuplicateGroups = groups.filter((item) => item.duplicateId !== input.duplicateId).map((item) => item.duplicateId);
-  return mutationOk({
-    duplicateId: input.duplicateId,
-    keep: input.keep,
-    rename: input.rename,
-    replacementId: replacement.value,
-    referenceEdits: input.referenceEdits ?? [],
-    keepReferences: input.keepReferences ?? [],
-    touchedFiles,
-    operations,
-    ambiguousReferences: ambiguous,
-    keptReferences: resolved.value.keptReferences,
-    remainingReferences: resolved.value.remainingReferences,
-    pendingDuplicateGroups,
-    written: false
-  });
+  const located = options.origins === false ? ambiguous : await withOrigins(root, input, ambiguous);
+  return mutationOk(
+    {
+      duplicateId: input.duplicateId,
+      keep: input.keep,
+      rename: input.rename,
+      replacementId: replacement.value,
+      referenceEdits: input.referenceEdits ?? [],
+      keepReferences: input.keepReferences ?? [],
+      touchedFiles,
+      operations,
+      ambiguousReferences: located,
+      keptReferences: resolved.value.keptReferences,
+      remainingReferences: resolved.value.remainingReferences,
+      pendingDuplicateGroups,
+      written: false as const
+    },
+    ambiguousWarning(ambiguous.length)
+  );
 }
 
 export async function applyRequirementIdCollisionRepair(root: ProjectRoot, input: RequirementIdCollisionRepairApplyInput): Promise<MutationResult<RequirementIdCollisionRepairOutput>> {
@@ -718,7 +751,8 @@ export async function applyRequirementIdCollisionRepair(root: ProjectRoot, input
         }
       }
     }
-    const planned = await planRequirementIdCollisionRepair(root, input);
+    // Apply only counts the ambiguous lines (FR-NODE-348 AC-5); their origins are the plan's to show.
+    const planned = await planRequirementIdCollisionRepair(root, input, { origins: false });
     if (!planned.ok && planned.error?.code === "AMBIGUOUS_REQUIREMENT_DUPLICATE" && input.replacementId) {
       const workspace = await parseWorkspace(root);
       const file = findFile(workspace, input.rename.filePath);

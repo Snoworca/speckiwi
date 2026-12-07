@@ -1784,10 +1784,11 @@ Validation items:
 | `SRS-W085` | info | Acceptance criterion head removed from the written text |
 | `SRS-W086` | warning | Checked acceptance criterion reworded |
 | `SRS-W087` | warning | Lines still name the old id after a Requirement ID collision repair |
+| `SRS-W088` | warning | Collision repair plan leaves ambiguous references |
 
 This table lists every code `validate-spec` can emit, and only those. A code the runtime cannot produce is not listed, because a listed code reads as an enforced check.
 
-Two rows above are the exception: they are registered `SRS-` codes that a writing tool reports with its own result and `validate-spec` never emits, `SRS-W086` when `edit_acceptance_criterion` rewords a checked criterion, and `SRS-W087` when a Requirement ID collision repair leaves code, test or completed-work lines naming the old id.
+Three rows above are the exception: they are registered `SRS-` codes that a writing tool reports with its own result and `validate-spec` never emits, `SRS-W086` when `edit_acceptance_criterion` rewords a checked criterion, `SRS-W087` when a Requirement ID collision repair leaves code, test or completed-work lines naming the old id, and `SRS-W088` when a collision repair plan leaves ambiguous references that apply will refuse.
 
 Three surfaces report findings that this table does not cover, and none is a gap in it:
 

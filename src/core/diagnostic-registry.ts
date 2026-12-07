@@ -938,6 +938,16 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
       "Read each line in followUp.codeReferences and followUp.historyReferences and change the ones that meant the renamed requirement to its replacement id by hand; the tool does not guess which requirement a line meant. Check the requirements in followUp.rewordedRequirements and record a Change Note where the meaning changed. The warning never blocks the repair."
   },
   {
+    code: "SRS-W088",
+    severity: "warning",
+    title: "Collision repair plan leaves ambiguous references",
+    messageTemplate: "{count} ambiguous references remain: apply refuses this plan with SRS-E076 until each line is named",
+    sourceRule: "FR-NODE-348",
+    since: "v5.11.1",
+    remediation:
+      "Name each line in ambiguousReferences with --reference-edit when it meant the renamed requirement, or with --keep-reference when it meant the kept one (MCP referenceEdits and keepReferences), and plan again. Each entry's origin says which side of history wrote the line; it is a hint and does not decide what the line means. The warning never blocks the plan."
+  },
+  {
     code: "SRS-E077",
     severity: "error",
     title: "MCP server unbound",
