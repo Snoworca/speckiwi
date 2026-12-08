@@ -22,7 +22,7 @@ SKILL.md 에서 옮긴 절을 문장 그대로 담는다. 언제 읽는지는 SK
 | `resume-card-missing-or-invalid` | run 의 이벤트는 있는데 재개 카드가 읽히지 않거나 상한을 넘음 | Phase 0 |
 | `ledger-reconciliation-divergent` | 현재 `(wave, stage)` 에 대해 저널·git ref·커밋 trailer 가 불일치 | Phase 0 |
 | `run-invariant-drift` | 재계산한 `invariant_digest` 가 카드가 **현재 지시하는** lock 들과 불일치 | Phase 0 |
-| `interrupted-external-action` | externally-visible 동사의 `intent` 에 `result` 가 없고, 그 동사가 선언한 점검으로도 외부 효과가 해소되지 않음 | Phase 0 / 3.f ~ 3.j |
+| `interrupted-external-action` | externally-visible 동사의 `intent` 에 `result` 가 없고, 그 동사가 선언한 점검으로도 외부 효과가 해소되지 않음. `violations` 의 `klass` 가 `lane-possibly-live` 이고 `evidence.reason` 이 `locked-worktree` 인 lane 은 `lane-worker-possibly-live` 다 — 그 lane 을 다시 dispatch 하지 않고 워크트리의 잠금을 풀지 않으며, 워크트리 경로와 pid(`evidence.lockReason`)를 보고하고 멈춘다(§V.dispatch-lane 복구, `run-ledger.md` 의 `dispatch-lane`) | Phase 0 / 3.f ~ 3.j |
 | `integration-branch-unavailable` | run 의 통합 브랜치를 `--base-branch` 에서 생성하거나 채택할 수 없음 | Phase 0.b |
 | `bug-not-reproduced` | 버그 입력을 `kiwi-bug-repro` 가 세 단계 끝까지 재현하지 못했거나 자동 테스트 없이만 재현함. 그 스킬의 질문(환경·버전·입력 데이터·재현 절차)을 사용자에게 그대로 낸다. 모자란 정보는 사용자만 갖고 있으므로 `--auto` 도 넘기지 못한다. 자동 테스트 없이 재현됐으면 질문에 재현 스크립트를 근거로 계속하는 선택지를 더한다 | Phase 1.a |
 | `bug-not-a-bug` | `kiwi-bug-repro` 가 재현한 동작이 SRS 나 문서화된 계약이 정한 그대로라고 보고함. 고칠 버그가 없다. 요구사항 변경으로 계속할지 사용자에게 묻는다 | Phase 1.a |

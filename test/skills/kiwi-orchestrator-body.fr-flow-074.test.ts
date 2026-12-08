@@ -284,9 +284,33 @@ describe("FR-FLOW-075 — the resume procedure is the first operative content", 
   it("AC-4 — on a blocking result only next_action.verb runs, otherwise only its §V section is read", () => {
     for (const variant of VARIANTS) {
       const body = section(variant.body, /^##\s*1\.\s.*재개/m);
-      expect(tiedTogether(body, /blocking/, [/next_action\.verb/, /그 밖의 어떤 것도|nothing else/]), `${variant.id}: the blocking branch must be exclusive`).toBe(true);
+      expect(tiedTogether(body, /blocking/, [/그 밖의 어떤 것도|nothing else/]), `${variant.id}: the blocking branch must be exclusive`).toBe(true);
+      expect(tiedTogether(body, /blocking/, [/카드의 동사(를 수행하지 않| 대신)/]), `${variant.id}: the blocking branch must not run the card's verb`).toBe(true);
+      // A blocking resume answer carries no next action (the refusal is a gate and its violations), so
+      // the old "perform only next_action.verb" sent a session to the card's verb — measured, a locked
+      // lane worktree whose card said dispatch-lane. The branch reads the gate's guidance instead.
+      expect(body, `${variant.id}: the blocking branch must send the session to gates.md`).toMatch(/blocking 이면[^\n]{0,160}gates\.md/);
+      // Each place that states the branch is held on its own line: measured, inverting the step-4
+      // line or the line-74 half toward the card's verb stayed green while the paragraph sentence held.
+      expect(body, `${variant.id}: the step-4 line no longer sends a blocking result to the gate's guidance`).toMatch(/4\. blocking 이면: 카드의 동사 대신 게이트 안내를 따른다\./);
+      expect(body, `${variant.id}: the line-74 half no longer limits a blocking result to stopping and reporting`).toMatch(/결과가 blocking 이면 세션은 게이트 안내대로 멈추고 보고하는 것 말고는 \*\*그 밖의 어떤 것도 하지 않는다\*\*/);
+      expect(body, `${variant.id}: the blocking branch still performs next_action.verb`).not.toMatch(/blocking 이면[^\n]{0,60}next_action\.verb`? 만 수행/);
       expect(body).toMatch(/§V\.<next_action\.verb>/);
       expect(body).toMatch(/그 섹션만|that section only/);
+    }
+  });
+
+  it("AC-8 — the gate a blocking resume sends a session to says what to report for a possibly-live lane", () => {
+    // The blocking branch sends a resumed session to the gate's guidance. For a locked lane worktree
+    // the tool's gate is interrupted-external-action, and the report items lived only in verbs.md and
+    // run-ledger.md, which the map does not send a blocking session to.
+    for (const variant of VARIANTS) {
+      const row = variant.body.split("\n").find((line) => line.startsWith("| `interrupted-external-action` |")) ?? "";
+      expect(row, `${variant.id}: the gate table has no interrupted-external-action row`).not.toBe("");
+      expect(row, `${variant.id}: the row does not name the possibly-live lane class`).toMatch(/`lane-possibly-live`[^|]*`lane-worker-possibly-live`/);
+      expect(row, `${variant.id}: the row does not say to report the worktree path and pid`).toMatch(/워크트리 경로[^|]*pid/);
+      expect(row, `${variant.id}: the row does not forbid unlocking the worktree`).toMatch(/잠금을 풀지 않/);
+      expect(row, `${variant.id}: the row does not forbid dispatching the lane again`).toMatch(/다시 dispatch 하지 않/);
     }
   });
 

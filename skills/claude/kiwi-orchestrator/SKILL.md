@@ -57,13 +57,13 @@ wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispat
 2. speckiwi orchestrate preflight --mcp-root <path>
                                   --git-root <git rev-parse --show-toplevel> --json
 3. speckiwi orchestrate resume --json
-4. blocking 이면: next_action.verb 만 수행한다.
+4. blocking 이면: 카드의 동사 대신 게이트 안내를 따른다.
    아니면:       references/verbs.md §V.<next_action.verb> — 그 섹션만 읽는다.
 5. 그 섹션이 지명한 아티팩트 2~3 개를 읽는다.
 6. 행동한다.
 ```
 
-컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 4 단계가 읽기를 좁히는 것은 run 상태를 대화나 다른 절에서 복원하지 말라는 뜻이고, 이 문서의 가리킴 줄이 지명하는 references 파일은 그 제한에 들지 않는다. 재개한 세션은 5 단계까지 마친 뒤 6 단계에서 행동하기 전에, 그 행동이 이 문서의 가리킴 줄(지도)이 적은 상황에 해당하면 그 references 파일을 다시 읽는다. 4 단계가 blocking 이면 `next_action.verb` 만 수행하고 더 읽지 않는다.
+컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 4 단계가 읽기를 좁히는 것은 run 상태를 대화나 다른 절에서 복원하지 말라는 뜻이고, 이 문서의 가리킴 줄이 지명하는 references 파일은 그 제한에 들지 않는다. 재개한 세션은 5 단계까지 마친 뒤 6 단계에서 행동하기 전에, 그 행동이 이 문서의 가리킴 줄(지도)이 적은 상황에 해당하면 그 references 파일을 다시 읽는다. 4 단계가 blocking 이면 응답에 `next_action` 이 없으므로 카드의 동사를 수행하지 않는다 — 그 게이트 이름으로 gates.md 와 지도가 지명한 절을 읽고, 그 절이 시키는 대로 멈추고 보고한다.
 
 1 단계에서 `{work}` 가 없으면 2 단계로 가서 **재개 카드의 `work_root` 를 읽는다** — 경로를 추측하지 않는다.
 
@@ -71,7 +71,7 @@ wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispat
 
 2 단계의 두 값은 세션이 스스로 읽어서 넘긴다 — `--mcp-root` 는 MCP `mcp_workspace_info` 의 `workspaceRoot`, `--git-root` 는 `git rev-parse --show-toplevel` 의 출력이다. `--mcp-root` 와 `--git-root` 는 **둘 다 필수이며 어느 쪽도 기본값을 갖지 않는다**: P.1 은 한쪽을 다른 쪽과 대조하는 검사이므로, 한쪽을 도구가 스스로 채우게 두면 대조의 두 변이 한 출처에서 나오고 P.1 이 잡으려는 불일치는 영원히 발화하지 못한다.
 
-4 단계에서 결과가 blocking 이면 세션은 `next_action.verb` 만 수행하고 **그 밖의 어떤 것도 하지 않는다**. blocking 이 아니면 `§V.<next_action.verb>` 를 읽되 **그 섹션만** 읽고, 그 섹션이 지명한 아티팩트만 읽는다.
+4 단계에서 결과가 blocking 이면 세션은 게이트 안내대로 멈추고 보고하는 것 말고는 **그 밖의 어떤 것도 하지 않는다**. blocking 이 아니면 `§V.<next_action.verb>` 를 읽되 **그 섹션만** 읽고, 그 섹션이 지명한 아티팩트만 읽는다.
 
 진행 상황과 재개 상태는 `speckiwi orchestrate wave status --json` 으로 읽고, `kiwi/waves.jsonl` 과 그래프 파일을 손으로 읽지 않는다 — 카드가 가리키는 wave 의 상태도 그 출력으로 확인한다.
 

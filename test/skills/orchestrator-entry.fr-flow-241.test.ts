@@ -14,7 +14,7 @@ describe("FR-FLOW-241 — a resumed session reads again what the entry document 
     const resume = flat(skillSection(rendering, "kiwi-orchestrator", /^##\s*1\. 재개 절차/));
     expect(resume, `${rendering}: §1 is missing`).not.toBe("");
     expect(resume, `${rendering}: §1 does not say what a resumed session reads again`).toMatch(
-      /컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 4 단계가 읽기를 좁히는 것은 run 상태를 대화나 다른 절에서 복원하지 말라는 뜻이고, 이 문서의 가리킴 줄이 지명하는 references 파일은 그 제한에 들지 않는다\. 재개한 세션은 5 단계까지 마친 뒤 6 단계에서 행동하기 전에, 그 행동이 이 문서의 가리킴 줄\(지도\)이 적은 상황에 해당하면 그 references 파일을 다시 읽는다\. 4 단계가 blocking 이면 `next_action\.verb` 만 수행하고 더 읽지 않는다\./
+      /컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 4 단계가 읽기를 좁히는 것은 run 상태를 대화나 다른 절에서 복원하지 말라는 뜻이고, 이 문서의 가리킴 줄이 지명하는 references 파일은 그 제한에 들지 않는다\. 재개한 세션은 5 단계까지 마친 뒤 6 단계에서 행동하기 전에, 그 행동이 이 문서의 가리킴 줄\(지도\)이 적은 상황에 해당하면 그 references 파일을 다시 읽는다\. 4 단계가 blocking 이면 응답에 `next_action` 이 없으므로 카드의 동사를 수행하지 않는다 — 그 게이트 이름으로 gates\.md 와 지도가 지명한 절을 읽고, 그 절이 시키는 대로 멈추고 보고한다\./
     );
   });
 

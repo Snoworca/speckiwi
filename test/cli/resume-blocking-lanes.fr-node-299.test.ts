@@ -127,6 +127,10 @@ describe("FR-NODE-299 AC-1 — a locked lane worktree is named with its path and
     expect(entry.evidence.reason).toBe("locked-worktree");
     expect(path.resolve(entry.evidence.worktree).toLowerCase()).toBe(path.resolve(worktreePath).toLowerCase());
     expect(entry.evidence.lockReason).toBe("pid 4242");
+    // FR-FLOW-075 AC-4: a blocking answer carries no next action, while the same run's
+    // non-blocking answer does — the resume procedure must not send a session to the card's verb.
+    expect(JSON.stringify(before.payload)).toContain("\"nextAction\"");
+    expect(JSON.stringify(refused.payload)).not.toMatch(/nextAction|next_action/);
     git(root, "worktree", "unlock", worktreePath);
     git(root, "worktree", "remove", "--force", worktreePath);
   }, 120_000);
