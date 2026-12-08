@@ -500,3 +500,57 @@ describe("FR-FLOW-171 AC-2 · AC-6 — the reference file the abridged rendering
     );
   });
 });
+
+// @req FR-FLOW-171 AC-11 — the anchor definition reaches the reviewer, and an invalid round tells the
+// next reviewer what failed. GitHub issue 64: an honest reviewer filed the function name git appends to
+// an `@@` header as an anchor, the rule refused it twice and the loop stopped with
+// review-coverage-mismatch, because the definition sat in §12 and not in what the reviewer is given,
+// and nothing told the next reviewer why the round failed.
+const ANCHOR_FOR_REVIEWER: ReadonlyArray<readonly [string, string]> = [
+  ["the section names the paragraph that goes to the reviewer", "**리뷰어에게 가는 앵커 정의.** 리뷰어 프롬프트에는 다음 문단을 그대로 싣는다"],
+  ["anchors come from the +/- lines of that hunk in a zero-context diff", "앵커는 `git diff -U0 <범위>` 에서 그 hunk 의 `+`·`-` 줄에서 고른다 — 그 줄 하나를 통째로 옮기거나, 그 줄에 토큰으로 있는 심볼 이름을 쓴다."],
+  ["a name only in the @@ header context or on a context line is not an anchor", "`@@` 헤더 끝에 git 이 붙이는 함수·클래스 맥락에만 나오는 이름과, 컨텍스트 줄에만 있는 이름은 앵커가 아니다."],
+  ["one wrong example with its valid counterpart", "틀린 예: 헤더가 `@@ -250,2 +250,3 @@ def compute_total(items, rate):` 이고 `+`·`-` 줄에 `compute_total` 이 없으면 그 이름은 무효이고, 바뀐 `return` 줄을 통째로 옮긴 것이 유효하다."],
+  ["after an invalid round the next reviewer gets what failed, never an anchor that passed comparison 1", "**무효 회차 다음 회차의 리뷰어 입력에는, 앵커 문자열은 어느 행에서도 검사 1 을 통과하지 않은 것만 싣고 그 밖의 실패는 행(파일)과 사유만 싣는다** — 맞은 앵커를 넘기면 다음 리뷰어가 diff 를 열지 않고 행을 채울 수 있다. 사유는 `+`·`-` 줄에 없음, `@@` 헤더 맥락에만 있음, 개수 불일치, 서로 다른 hunk 에 대응하지 않음, 한 행에서 재사용 같은 것이다."],
+];
+
+describe.each(COPIES)("FR-FLOW-171 AC-11 — the anchor definition goes to the reviewer (%s)", (copy) => {
+  it.each(ANCHOR_FOR_REVIEWER)("%s", (_label, sentence) => {
+    expect(flat(coverage(copy))).toContain(flat(sentence));
+  });
+
+  it("does not hand a correct anchor to the next reviewer", () => {
+    expect(flat(coverage(copy))).not.toMatch(/(검사 1 을 통과한|맞은) 앵커( 문자열)?(을|를|도|와)?\s*(함께\s*)?(싣는다|넘긴다)/);
+  });
+});
+
+describe("FR-FLOW-171 AC-11 — each rendering's reviewer instruction carries the definition", () => {
+  it("the full rendering's reviewer input lists the definition and the failed anchors", () => {
+    const body = flat(bodyOf(FULL_COPY));
+    for (const item of [
+      "- §12 의 「리뷰어에게 가는 앵커 정의」 문단 — 그대로 싣는다",
+      "- 직전 회차가 무효였으면 그 회차에서 어긋난 것과 사유(§12) — 어느 행에서든 검사 1 을 통과한 앵커 문자열은 싣지 않는다",
+      "예시의 `readHolderAt` 같은 심볼 이름은 그 hunk 의 `+`·`-` 줄에 토큰으로 있을 때만 앵커다."
+    ]) {
+      expect(body, `${FULL_COPY} lacks ${item}`).toContain(flat(item));
+    }
+  });
+
+  it("no reviewer instruction hands over an anchor that passed comparison 1", () => {
+    expect(flat(bodyOf(FULL_COPY))).not.toMatch(/(검사 1 을 통과한|맞은) 앵커( 문자열)?(을|를|도|와)?\s*(함께\s*)?(싣는다|넘긴다)/);
+    for (const relPath of REFERENCES) {
+      expect(flat(readRepoFile(relPath)), relPath).not.toMatch(/(also|and) (the )?(correct|passed|passing) anchors?( strings?)? (too|as well)|carries (the )?(correct|passed|passing) anchors?/i);
+    }
+  });
+  it.each(REFERENCES)("%s: the reviewer prompt carries the definition and, after an invalid round, the failures", (relPath) => {
+    expect(flat(readRepoFile(relPath))).toContain(
+      flat(
+        "The reviewer prompt does carry that section's anchor-definition paragraph (리뷰어에게 가는 앵커 정의) verbatim, wrong example included; after an invalid round it also carries what failed in the previous round as that section says, never an anchor string that passed comparison 1 in any row."
+      )
+    );
+  });
+
+  it("the references corpus is not empty", () => {
+    expect(REFERENCES.length).toBeGreaterThanOrEqual(3);
+  });
+});

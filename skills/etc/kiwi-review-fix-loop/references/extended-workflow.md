@@ -73,6 +73,7 @@ The reviewer also returns `coverage_rows[]`, one row per file of
 `review_denominator[]`, each carrying one anchor per distinct hunk body. The rule and the
 three comparisons the loop runs over those anchors are in the SKILL.md
 리뷰 커버리지 분모 section; do not restate them here.
+The reviewer prompt does carry that section's anchor-definition paragraph (리뷰어에게 가는 앵커 정의) verbatim, wrong example included; after an invalid round it also carries what failed in the previous round as that section says, never an anchor string that passed comparison 1 in any row.
 
 The reviewer also returns `clean_code[]`, one entry per clean-code finding with `principle` and `location`; these entries are not findings of the keep/drop verdict (SKILL.md 클린 코드 라운드 block). Each later clean-code round passes the reviewer the findings already `dismissed`; a re-raised one (same principle, same location) is not a finding of that round, and a `dismissed` finding is never reported `unresolved` (same block).
 
