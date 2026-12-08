@@ -14,12 +14,18 @@ describe("FR-FLOW-241 — a resumed session reads again what the entry document 
     const resume = flat(skillSection(rendering, "kiwi-orchestrator", /^##\s*1\. 재개 절차/));
     expect(resume, `${rendering}: §1 is missing`).not.toBe("");
     expect(resume, `${rendering}: §1 does not say what a resumed session reads again`).toMatch(
-      /컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 재개한 세션은 행동하기 전에 4 단계가 지명한 `references\/verbs\.md` 의 절과, 이 문서의 가리킴 줄\(지도\) 가운데 지금 상황에 맞는 references 파일을 다시 읽는다/
+      /컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 4 단계가 읽기를 좁히는 것은 run 상태를 대화나 다른 절에서 복원하지 말라는 뜻이고, 이 문서의 가리킴 줄이 지명하는 references 파일은 그 제한에 들지 않는다\. 재개한 세션은 5 단계까지 마친 뒤 6 단계에서 행동하기 전에, 그 행동이 이 문서의 가리킴 줄\(지도\)이 적은 상황에 해당하면 그 references 파일을 다시 읽는다\. 4 단계가 blocking 이면 `next_action\.verb` 만 수행하고 더 읽지 않는다\./
     );
   });
 
   // Only the claude rendering of auto-option.md lists where critical_gates[] may be declared (§5.0.1);
   // the codex and etc renderings, and the mirror built from codex, require the declaration and name no place.
+  it.each(RENDERINGS)("FR-FLOW-241 AC-3 %s: a moved convention names the skill, not the file it now lives in", (rendering) => {
+    const common = flat(skillSection(rendering, "kiwi-orchestrator", /^##\s*0\. 공통 규약/));
+    expect(common, `${rendering}: §0 is missing`).not.toBe("");
+    expect(common, `${rendering}: §0.1 still says "본 문서" for the skill`).toMatch(/본 스킬은 오케스트레이션 로직만 담당한다/);
+    expect(common, `${rendering}: a moved §0 sentence still says "본 문서"`).not.toMatch(/본 문서/);
+  });
   it.each(RENDERINGS)("FR-FLOW-241 AC-1 %s: auto-option.md allows critical_gates[] in a references file the entry points to", (rendering) => {
     const text = readFileSync(path.join(REPO_ROOT, rendering, "_shared", "kiwi", "auto-option.md"), "utf8").replace(/\r\n/g, "\n");
     if (!text.includes("### 5.0.1")) {

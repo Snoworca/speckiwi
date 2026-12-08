@@ -66,7 +66,7 @@ wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispat
 6. 행동한다.
 ```
 
-컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 재개한 세션은 행동하기 전에 4 단계가 지명한 `references/verbs.md` 의 절과, 이 문서의 가리킴 줄(지도) 가운데 지금 상황에 맞는 references 파일을 다시 읽는다.
+컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 4 단계가 읽기를 좁히는 것은 run 상태를 대화나 다른 절에서 복원하지 말라는 뜻이고, 이 문서의 가리킴 줄이 지명하는 references 파일은 그 제한에 들지 않는다. 재개한 세션은 5 단계까지 마친 뒤 6 단계에서 행동하기 전에, 그 행동이 이 문서의 가리킴 줄(지도)이 적은 상황에 해당하면 그 references 파일을 다시 읽는다. 4 단계가 blocking 이면 `next_action.verb` 만 수행하고 더 읽지 않는다.
 
 1 단계에서 `{work}` 가 없으면 2 단계로 가서 **재개 카드의 `work_root` 를 읽는다** — 경로를 추측하지 않는다.
 
@@ -92,6 +92,6 @@ wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispat
 
 > 이 절은 [references/close.md](references/close.md) 의 「15-17」에 있다 — 통합 브랜치 · 커밋 · 중단을 다룰 때, 옵션을 해석할 때, pipeline 이벤트를 남길 때 읽는다.
 
-> 이 절은 [references/verbs.md](references/verbs.md) 의 「V」에 있다 — 재개 때 `next_action.verb` 의 절 하나만 읽는다.
+> 이 절은 [references/verbs.md](references/verbs.md) 의 「V」에 있다 — 재개 때 `next_action.verb` 의 절 하나만 읽고, Phase 4 에서 run 창 종료 리뷰를 돌리거나 run 종료 줄을 쓸 때는 §V.final-verify 를 읽는다.
 
 > 이 절은 [references/worktree.md](references/worktree.md) 의 「18」에 있다 — 워커 워크트리를 만들거나 되돌려줄 때 읽는다.
