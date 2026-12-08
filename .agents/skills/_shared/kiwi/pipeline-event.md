@@ -108,7 +108,7 @@ kiwi-tdd
 | kiwi-commit-auto-pr | TASK_DONE | `kiwi-pipeline` (다음 작업 or 종료) |
 | kiwi-tdd | TASK_DONE | `kiwi-review-fix-loop` (step 승격 후 셀프 리뷰 게이트) |
 | kiwi-wave-master | TASK_DONE | `null` (종료) |
-| kiwi-orchestrator | TASK_DONE | `null` (종료) — run 은 **자기 통합 브랜치** 위에서 검증까지 마치고 끝난다. base 브랜치로의 commit·push 와 PR 생성은 **의도적으로** 자동 연결하지 않는다 |
+| kiwi-orchestrator | TASK_DONE | `null` (종료) — run 은 **자기 통합 브랜치** 위에서 검증까지 마치고 끝난다. base 브랜치로의 commit·push 와 PR 생성은 **의도적으로** 자동 연결하지 않는다. run 없이 `kiwi-pipeline` 에 넘길 때 남기는 판정 줄도 `null` 이다 — 다음 단계는 넘겨받은 `kiwi-pipeline` 이 정한다 |
 | any | NEEDS_USER | `null` |
 | any | FAILED | `null` |
 | any | DRY_RUN | (직전 동일 skill 의 실제 실행) |

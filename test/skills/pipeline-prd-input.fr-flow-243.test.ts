@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { RENDERINGS, flat, sentenceWith, skillSection } from "./kiwi-renderings.js";
+import { RENDERINGS, flat, sentenceWith, skillFiles, skillSection } from "./kiwi-renderings.js";
 
 // @req FR-FLOW-243 — kiwi-pipeline takes an approved PRD path as a work input, hands it to the
 // cycle's first kiwi-srs as PRD_PATH without calling kiwi-prd itself, and runs the chain without
@@ -32,6 +32,15 @@ describe("FR-FLOW-243 — a PRD path is a work input handed to kiwi-srs", () => 
     );
     expect(text, `${rendering}: kiwi-pipeline is allowed to call kiwi-prd`).toMatch(/본 스킬은 `kiwi-prd` 를 부르지 않는다/);
     expect(text, `${rendering}: the once-only effect is not stated`).toMatch(/`kiwi-prd` 는 한 번만 돈다/);
+  });
+
+  // The issue hand-off (FR-FLOW-205) and every other entry pass no PRD_PATH; only the PRD work input does.
+  it.each(RENDERINGS)("FR-FLOW-243 AC-2 %s: PRD_PATH appears nowhere in kiwi-pipeline outside §7.2.1", (rendering) => {
+    const whole = skillFiles(rendering, "kiwi-pipeline").map((file) => file.text).join("\n");
+    const own = prdSection(rendering);
+    expect(own, `${rendering}: §7.2.1 is missing`).not.toBe("");
+    const outside = whole.replace(own, "");
+    expect(outside.includes("PRD_PATH"), `${rendering}: PRD_PATH is passed outside the PRD work input`).toBe(false);
   });
 
   it.each(RENDERINGS)("FR-FLOW-243 AC-3 %s: an approved PRD lifts the between-stages question and the real gates still halt", (rendering) => {

@@ -1,6 +1,6 @@
 ---
 name: kiwi-orchestrator
-description: "OpenCode/Hermes local-LLM variant of the design-first orchestrator. Takes a thin intent, a research document, or a GitHub issue and drives one resumable run through intake, routing, design freeze, one SRS authoring, decomposition of the requirements into a work graph (one SDS per wave under --sds), a published stage plan, one worker per wave in its own worktree, host merge and replay, post-execution verification, a test-sufficiency check, and requirement promotion. Judges scale and scope itself and routes to R-STEP ($kiwi-tdd) or R-ORCH (the shared wave engine). Progress is persisted in ./kiwi/waves.jsonl and a resume card, so a compacted session resumes. Requires working `speckiwi mcp` when SRS state is touched. Defaults to --max and runs its waves one at a time, because this profile never fans out to multiple workers. Triggers: kiwi orchestrator, orchestrate run, design-to-implementation run, large task orchestration. Options: --auto (auto-decide user gates, safety gates still apply), --max, --mini / --loops N, --serial, --work, --base-branch, --lanes N."
+description: "OpenCode/Hermes local-LLM variant of the design-first orchestrator. Takes a thin intent, a research document, or a GitHub issue and drives one resumable run through intake, routing, design freeze, one SRS authoring, decomposition of the requirements into a work graph (one SDS per wave under --sds), a published stage plan, one worker per wave in its own worktree, host merge and replay, post-execution verification, a test-sufficiency check, and requirement promotion. Judges scale and scope itself and routes to R-STEP ($kiwi-tdd) or R-ORCH (the shared wave engine). A simple change to a few existing requirements is handed to kiwi-pipeline with the PRD, without creating a run. Progress is persisted in ./kiwi/waves.jsonl and a resume card, so a compacted session resumes. Requires working `speckiwi mcp` when SRS state is touched. Defaults to --max and runs its waves one at a time, because this profile never fans out to multiple workers. Triggers: kiwi orchestrator, orchestrate run, design-to-implementation run, large task orchestration. Options: --auto (auto-decide user gates, safety gates still apply), --max, --mini / --loops N, --serial, --work, --base-branch, --lanes N."
 ---
 
 # kiwi-orchestrator v0.1
@@ -28,6 +28,23 @@ intake 가 받은 요청에 PRD 경로가 없으면 조사보다 먼저 `kiwi-pr
 wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispatch, join, 판정, 병합, 재생, 설계 적합 검증, 테스트 충분성, 승급 — 는 `_shared/kiwi/parallel-waves.md` 가 소유하고 본 문서는 그것을 지목한다. lane 하나는 wave 하나의 워커다.
 
 **run 의 target 은 제품 target 하나다.** 요구는 모두 제품 target 에 저작하고, 재생(PW-10)이 `--frozen-target` 으로 동결하는 것도 제품 target 이다 — `wave-{n}` 은 노드 이름이지 target 이 아니다. 제품 target 의 요구가 이미 PRD 를 덮으면 `--existing-srs <제품 target>` 으로 들어와 2.a 처음 저작을 건너뛴다(§16).
+
+---
+
+## 판정 — run 을 만들기 전에 넘길지 정한다 (FR-FLOW-242)
+
+§1 재개 절차의 3 단계가 재개할 run 이 없다고 답한 새 호출이면, Preflight P.1 · P.2 를 거친 뒤 핵심 규칙대로 `kiwi-prd` 로 PRD 를 받고(`--auto` 면 `kiwi-prd` 가 돌려준 직후), run lock(P.5) · 통합 브랜치(0.b) · 재개 카드 · 저널보다 먼저, 값싼 조사(요구 검색과 읽기, 관련 파일 검색, `get_work_mode`)만으로 이 작업을 `kiwi-pipeline` 에 넘길지 판정한다. 아래가 모두 참이면 넘긴다.
+
+- 기존 요구 몇 개를 고치는 일이고 scope 하나 안이다.
+- 정할 설계가 없다: 공개 인터페이스, 저장 형식, 모듈 경계를 바꾸지 않는다.
+- 나눠서 병렬로 돌릴 이유가 없다.
+- 요청에 모호한 곳이 남아 있지 않다.
+
+새 기능은 작아도 넘기지 않고 §4 의 라우팅을 따른다. 하나라도 확신이 없으면 넘기지 않는다.
+
+넘길 때는 판정과 이유를 한 줄로 알리고 묻지 않는다. 알림 끝에 "단계별로 하려면 같은 PRD 로 `--full` 을 주어 다시 부르세요" 를 붙인다. 넘기기 전에 MCP `workflow_pipeline_emit` 으로 판정 줄 하나를 남긴다 — `skill` 은 `kiwi-orchestrator`, `status` 는 `TASK_DONE`, `next_hint` 는 `null`, `notes` 는 `judgement=handoff; reason=<이유>; handed_to=kiwi-pipeline`, `summary` 는 판정 한 줄, `artifacts` 는 `{"spec_files":[],"sds_files":[],"analysis_dir":null}`, `dry_run` 은 `false` 이고, `run_id` 는 호출마다 새로 `handoff-{prd}.{UTC 시각 YYYYMMDDTHHMMSSZ}` 로 만든다 — 같은 `run_id` 의 줄은 중복으로 보고 쓰지 않기 때문이다. 그다음 `Skill({ skill: "kiwi-pipeline", args: "docs/prd/{prd}.prd.md [--auto] [--max] [--mini | --loops N] [--sds] [--model <name>] [--auto-integration] [--auto-cost-warning] [--force] [--regression-baseline <path>]" })` 한 번으로 넘기고 끝난다. `--auto` 는 이 호출이 `--auto` 일 때만 붙이고, 나머지도 이 호출이 받은 것만 그대로 붙인다(`--wt` 는 붙이지 않는다). 넘긴 뒤에는 run lock(P.5) · 통합 브랜치 · 재개 카드 · 저널을 만들지 않고 아무것도 소유하지 않는다. 일이 커지면 같은 PRD 로 `--full` 을 주어 다시 부른다. 넘긴 호출은 §17 의 종료 emit 을 하지 않는다 — 판정 줄이 그것을 대신한다.
+
+바닥에 걸리면 넘기지 않는다: 저장소 밖에 쓰는 작업, Stability 가 `deprecated` 나 `frozen` 인 요구를 고치는 작업, 되돌릴 수 없는 작업이다. 저장소 밖에 쓰는 작업과 되돌릴 수 없는 작업(데이터 이전, 저장된 데이터의 형식 변경, 삭제)은 넘겨받는 쪽에 전용 게이트가 없으므로, 그런 작업인지 확신이 없으면 `--full` 쪽으로 판정한다. 사용자가 `--fast` 를 주면 바닥에 걸리지 않는 한 넘기고, `--full` 을 주면 넘기지 않는다.
 
 ---
 
@@ -66,7 +83,7 @@ wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispat
 
 **이 렌더링은 기본이 직렬이다.** etc 프로파일(`../_shared/kiwi/local-llm-profile.md`)은 워커를 동시에 여럿 띄우지 않으므로 `probe-isolation` 은 `isolation.profile` 을 `worktree-serial` 로, `isolation.reason` 을 그 프로파일로 적는다 — 실행 경로는 같고 동시성만 1 이다.
 
-**`--wt` 는 절대 전달하지 않는다.** 오케스트레이터는 `kiwi-pipeline` 에 wave 를 위임하지 않으므로(§4.5.3) 전달할 자리 자체가 없다. 사용자가 `kiwi-pipeline --wt` 위임을 **요청해 오면** Preflight P.2 에서 `wt-delegation-refused` 로 거부한다 — 이 게이트의 술어는 우리가 만드는 위임이 아니라 들어오는 요청이다. 근거는 본 스킬 자신의 것이다: **cycle 스코프 worktree 를 lane 스코프 worktree 안에 중첩시키는 위상**을 이 설계가 지원하지 않는다.
+**`--wt` 는 절대 전달하지 않는다.** 오케스트레이터는 `kiwi-pipeline` 에 wave 를 위임하지 않고(§4.5.3), 맨 앞 「판정」 절의 넘기기에도 `--wt` 를 붙이지 않는다. 사용자가 `kiwi-pipeline --wt` 위임을 **요청해 오면** Preflight P.2 에서 `wt-delegation-refused` 로 거부한다 — 이 게이트의 술어는 우리가 만드는 위임이 아니라 들어오는 요청이다. 근거는 본 스킬 자신의 것이다: **cycle 스코프 worktree 를 lane 스코프 worktree 안에 중첩시키는 위상**을 이 설계가 지원하지 않는다.
 
 ## 0.G `critical_gates[]` (auto-option.md §5 인터페이스)
 
@@ -249,6 +266,7 @@ Preflight
                                             wt-delegation-refused (자식 --wt)       C
                                             invalid-loop-option                     C
                                             invalid-run-scope-option                C
+  P.2′ (새 호출) PRD → 판정 — 맨 앞 「판정」 절. 넘기면 Skill(kiwi-pipeline) 한 번으로 끝나고, 아래는 넘기지 않을 때만 돈다
   P.3  work-mode READ                (읽기 전용 — probe 필드 S1. rung 을 제거하지 않고,
                                       오케스트레이터는 set_work_mode 를 스스로 호출하지 않는다)
   P.4  회귀 baseline pin             (baseline 부재는 기록하되 치명적이지 않다)      W
@@ -800,6 +818,8 @@ run 이 `docs/research/{work}/` 아래에 저작하는 모든 아티팩트는 `c
 | `--subagent-budget N` | run 전체 서브에이전트 spawn 상한. 소진 시 현재 루프를 `verdict = fail-cap` 과 `reason_class = "budget-exhausted"` 로 닫고, 다음 stage 경계에서 `abort_gate` 를 `subagent-budget-exhausted` 로 놓고 `abort-run` 으로 멈춘다 |
 | `--strict-grounding` | wave 선언 항목의 `files[]`(`--sds` 면 SDS 가 선언한 경로도)가 모두 dispatch base 에 존재할 것을 요구한다 — `orchestrate schedule waves --strict-grounding` 으로 넘긴다 |
 | `--existing-srs <target>` | off — 제품 target 의 요구가 이미 PRD 를 덮을 때 켠다("이미 저작된 SRS 로", "기존 요구로", "with the existing SRS"). `<target>` 이 제품 target 이 되고, 2.a 처음 저작(`wave-srs-registration.md §1`)을 건너뛰어 SRS 를 바꾸지 않는다 — `kiwi-srs` 의 네 분류가 모두 `add_requirement` 로 시작하므로, 이미 덮인 target 에 2.a 를 돌리면 요구가 새로 생기거나 기존 요구가 대체된다. 2.a′ feasibility · 2.b PRD 커버리지 · 2.d 분해는 그대로 돈다 — 2.b 가 빠진 PRD 항목을 찾으면 `wave-decomposition-coverage-gap` 으로 멈춘다 |
+| `--fast` | 간단히 하라는 사용자 선택("간단히", "빠르게", "quick"). 바닥에 걸리지 않으면 run 을 만들지 않고 `kiwi-pipeline` 에 넘긴다 (맨 앞 「판정」 절) |
+| `--full` | 단계별로 하라는 사용자 선택("단계별로", "전부 다", "full"). 넘기지 않고 run 을 만든다 (맨 앞 「판정」 절) |
 
 `run_id` 는 기본값 `{YYYY-MM-DD}.{git-toplevel-basename}.{work}` 로 **Preflight P.0 에서** 생성되고 `--run-id` 가 이를 덮어쓴다. `--run-id` 는 `frozen.integration_branch` 에 박히므로 Preflight 에서 검증한다.
 
@@ -807,7 +827,7 @@ run 이 `docs/research/{work}/` 아래에 저작하는 모든 아티팩트는 `c
 
 ## 17. Pipeline emit (의무)
 
-종료 시 MCP `workflow_pipeline_emit` 으로 이벤트 **1건**을 emit 한다 — `pipeline-event.md` §5.1 의 손수 만든 bash append 블록은 MCP 와 CLI 를 모두 쓸 수 없을 때의 폴백이다. run 수준 이벤트는 bare `{run_id}` 를 쓰고 재개 시 `{run_id}#r{n}` 을 쓴다. `next_hint` 는 `null` 이다 — run 은 자기 통합 브랜치 위에서 검증된 채로 끝나고, base 브랜치로의 commit·push 와 PR 생성은 의도적으로 자동 연쇄되지 않는다. 워커는 pipeline 이벤트를 쓰지 않는다.
+종료 시 MCP `workflow_pipeline_emit` 으로 이벤트 **1건**을 emit 한다 — `pipeline-event.md` §5.1 의 손수 만든 bash append 블록은 MCP 와 CLI 를 모두 쓸 수 없을 때의 폴백이다. run 수준 이벤트는 bare `{run_id}` 를 쓰고 재개 시 `{run_id}#r{n}` 을 쓴다. `next_hint` 는 `null` 이다 — run 은 자기 통합 브랜치 위에서 검증된 채로 끝나고, base 브랜치로의 commit·push 와 PR 생성은 의도적으로 자동 연쇄되지 않는다. 워커는 pipeline 이벤트를 쓰지 않는다. 맨 앞 「판정」 절에서 넘긴 호출은 판정 줄이 이 이벤트를 대신하고 더 쓰지 않는다.
 
 ---
 

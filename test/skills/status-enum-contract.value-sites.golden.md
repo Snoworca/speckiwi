@@ -60,6 +60,7 @@ deprecated	-	kiwi-coder/SKILL.md	le-gate-deprecated-or-frozen | deprecated / fro
 deprecated	-	kiwi-commit-auto-push/SKILL.md	| deprecated | WARN 만 출력하고 trailer 부착 skip
 deprecated	-	kiwi-commit-auto-push/SKILL.md	자체는 자동 — clarification), draft/deprecated stability WARN 시 trailer skip v
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
+deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	- §4 lifecycle gate deprecated/frozen 차단 (draft 는 §4.3 요구
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
@@ -315,6 +316,7 @@ frozen	-	kiwi-commit-auto-push/references/conditional-sections.md	rollback-confi
 frozen	-	kiwi-commit-auto-push/references/conditional-sections.md	| frozen REQ → AskUserQuestion 3옵션 | NEE
 frozen	-	kiwi-orchestrator/SKILL.md	, 자연어 요청, 런타임 사유)를 기록한다. 그 값은 frozen 에 들어간다. 조용히 직렬로 내리지 않는다.
 frozen	-	kiwi-orchestrator/SKILL.md	stability 가 deprecated 또는 frozen 인 요구 |
+frozen	-	kiwi-orchestrator/SKILL.md	작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수 없는 작업이다. 저
 frozen	-	kiwi-pm/SKILL.md	) REQ stability=deprecated / frozen 차단 (§4 lifecycle gate) — 정책 위반
 frozen	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 / 의도된 제거, §0.
 frozen	-	kiwi-pm/SKILL.md	HALT(f"deprecated/frozen REQ 발견 (즉시 차단): {[r.id for r in
@@ -735,6 +737,7 @@ deprecated	-	kiwi-commit-auto-push/references/extended-workflow.md	| deprecated 
 deprecated	-	kiwi-hot-fix/SKILL.md	draft or deprecated, halt unless the user explicit
 deprecated	-	kiwi-hot-fix/SKILL.md	lifecycle-gate-draft | draft/deprecated impacted REQ cannot be implemen
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
+deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
 deprecated	-	kiwi-pm/SKILL.md	kiwi-sds 요구 필터로 돌려보낸다 (§3.6), deprecated / frozen 은 즉시 HALT.
@@ -987,6 +990,7 @@ frozen	-	kiwi-commit-auto-push/references/extended-workflow.md	| frozen REQ → 
 frozen	-	kiwi-commit-auto-push/references/extended-workflow.md	| frozen | Codex clarification gate 3
 frozen	-	kiwi-orchestrator/SKILL.md	, 자연어 요청, 런타임 사유)를 기록한다. 그 값은 frozen 에 들어간다. 조용히 직렬로 내리지 않는다.
 frozen	-	kiwi-orchestrator/SKILL.md	stability 가 deprecated 또는 frozen 인 요구 |
+frozen	-	kiwi-orchestrator/SKILL.md	작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수 없는 작업이다. 저
 frozen	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 / 의도된 제거, §0.
 frozen	-	kiwi-pm/SKILL.md	args) # §4 — draft/deprecated/frozen 차단
 frozen	-	kiwi-pm/SKILL.md	le gate 의 정책 차단(deprecated / frozen)은 §0.G7 critical_gates lifecy
@@ -1408,6 +1412,7 @@ deprecated	-	kiwi-commit-auto-push/references/extended-workflow.md	| deprecated 
 deprecated	-	kiwi-hot-fix/SKILL.md	draft or deprecated, halt unless the user explicit
 deprecated	-	kiwi-hot-fix/SKILL.md	lifecycle-gate-draft | draft/deprecated impacted REQ cannot be implemen
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
+deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
 deprecated	-	kiwi-pm/SKILL.md	kiwi-sds 요구 필터로 돌려보낸다 (§3.6), deprecated / frozen 은 즉시 HALT.
@@ -1648,6 +1653,7 @@ frozen	-	kiwi-commit-auto-push/references/extended-workflow.md	| frozen REQ → 
 frozen	-	kiwi-commit-auto-push/references/extended-workflow.md	| frozen | User clarification gate 3옵
 frozen	-	kiwi-orchestrator/SKILL.md	, 자연어 요청, 런타임 사유)를 기록한다. 그 값은 frozen 에 들어간다. 조용히 직렬로 내리지 않는다.
 frozen	-	kiwi-orchestrator/SKILL.md	stability 가 deprecated 또는 frozen 인 요구 |
+frozen	-	kiwi-orchestrator/SKILL.md	작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수 없는 작업이다. 저
 frozen	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 / 의도된 제거, §0.
 frozen	-	kiwi-pm/SKILL.md	args) # §4 — draft/deprecated/frozen 차단
 frozen	-	kiwi-pm/SKILL.md	le gate 의 정책 차단(deprecated / frozen)은 §0.G7 critical_gates lifecy
@@ -2060,6 +2066,7 @@ deprecated	-	kiwi-commit-auto-push/references/extended-workflow.md	| deprecated 
 deprecated	-	kiwi-hot-fix/SKILL.md	draft or deprecated, halt unless the user explicit
 deprecated	-	kiwi-hot-fix/SKILL.md	lifecycle-gate-draft | draft/deprecated impacted REQ cannot be implemen
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
+deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
 deprecated	-	kiwi-pm/SKILL.md	kiwi-sds 요구 필터로 돌려보낸다 (§3.6), deprecated / frozen 은 즉시 HALT.
@@ -2302,6 +2309,7 @@ frozen	-	kiwi-commit-auto-push/references/extended-workflow.md	| frozen REQ → 
 frozen	-	kiwi-commit-auto-push/references/extended-workflow.md	| frozen | Codex clarification gate 3
 frozen	-	kiwi-orchestrator/SKILL.md	, 자연어 요청, 런타임 사유)를 기록한다. 그 값은 frozen 에 들어간다. 조용히 직렬로 내리지 않는다.
 frozen	-	kiwi-orchestrator/SKILL.md	stability 가 deprecated 또는 frozen 인 요구 |
+frozen	-	kiwi-orchestrator/SKILL.md	작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수 없는 작업이다. 저
 frozen	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 / 의도된 제거, §0.
 frozen	-	kiwi-pm/SKILL.md	args) # §4 — draft/deprecated/frozen 차단
 frozen	-	kiwi-pm/SKILL.md	le gate 의 정책 차단(deprecated / frozen)은 §0.G7 critical_gates lifecy
