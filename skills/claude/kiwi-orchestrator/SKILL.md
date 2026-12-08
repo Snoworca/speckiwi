@@ -179,6 +179,8 @@ wave 의 실행 절차 — (`--sds` 면) SDS 작성, stage 계산, 워커 dispat
 6. 행동한다.
 ```
 
+컴팩션 뒤에는 이 진입 문서만 다시 붙는다 — 재개한 세션은 행동하기 전에 4 단계가 지명한 `references/verbs.md` 의 절과, 이 문서의 가리킴 줄(지도) 가운데 지금 상황에 맞는 references 파일을 다시 읽는다.
+
 1 단계에서 `{work}` 가 없으면 2 단계로 가서 **재개 카드의 `work_root` 를 읽는다** — 경로를 추측하지 않는다.
 
 2 단계가 3 단계보다 먼저인 이유: **run-root 검사가 저널 경로 해소보다 먼저** 일어나야 한다. 불일치한 root 에서 저널을 해소하면 run 이 잘못된 저장소에 고정된다.
@@ -260,7 +262,7 @@ Preflight
                                             wt-delegation-refused (자식 --wt)       C
                                             invalid-loop-option                     C
                                             invalid-run-scope-option                C
-  P.2′ (새 호출) PRD → 판정 — 맨 앞 「판정」 절. 넘기면 Skill(kiwi-pipeline) 한 번으로 끝나고, 아래는 넘기지 않을 때만 돈다
+  P.2′ (새 호출: §1 3 단계의 resume 이 재개할 run 이 없다고 답했을 때) PRD → 판정 — 맨 앞 「판정」 절. 넘기면 Skill(kiwi-pipeline) 한 번으로 끝나고, 아래는 넘기지 않을 때만 돈다
   P.3  work-mode READ                (읽기 전용 — probe 필드 S1. rung 을 제거하지 않고,
                                       오케스트레이터는 set_work_mode 를 스스로 호출하지 않는다)
   P.4  회귀 baseline pin             (baseline 부재는 기록하되 치명적이지 않다)      W

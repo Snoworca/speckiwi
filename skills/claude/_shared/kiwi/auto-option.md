@@ -256,6 +256,7 @@ spread 가 큰 상태의 잔여 효과는 §4.1.1 의 위원별 보정과 위 go
 | §0.AG 별도 절 | kiwi-pipeline (§0.G 표가 없는 평면 구조) |
 | §1.X 절 신설 | kiwi-srs-from-code §1.4, kiwi-srs-feasibility §1.5, kiwi-srs-research §1.7 (옵션 표 §1.2 와 인접 배치) |
 | §0.X 본문 인라인 | kiwi-srs-sync §0.16 (단일 표가 짧을 때) |
+| 진입 문서가 가리키는 references 파일 | kiwi-orchestrator §0.G · §0.S (`references/gates.md`) — 진입 문서를 컴팩션 예산 안에 두려고 옮겼을 때만 쓴다 |
 | §N.M kiwi 통합 절 | kiwi-commit-auto-pr §14.9, kiwi-commit-auto-push §11.10 (§0 SSOT 표가 없는 스킬) |
 
 SSOT 가 요구하는 것은 `critical_gates[]` **존재** 와 **gate_id / reason / 발생 위치** 3열 표 형식. 위치 라벨은 스킬 컨텍스트에 맞게 자유롭게 선택.

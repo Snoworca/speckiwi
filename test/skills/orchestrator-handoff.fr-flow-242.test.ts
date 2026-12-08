@@ -118,7 +118,7 @@ describe("FR-FLOW-242 — the orchestrator hands simple work to kiwi-pipeline be
   it.each(RENDERINGS)("FR-FLOW-242 AC-5 %s: the Phase flow shows the judgement, section 16 lists --fast and --full, no fast-path.md", (rendering) => {
     const flow = section(entry(rendering), /^##\s*3\. Phase 흐름/);
     const lines = flow.split("\n");
-    const judged = lines.findIndex((line) => /^\s+P\.2′ \(새 호출\) PRD → 판정/.test(line));
+    const judged = lines.findIndex((line) => /^\s+P\.2′ \(새 호출: §1 3 단계의 resume 이 재개할 run 이 없다고 답했을 때\) PRD → 판정/.test(line));
     const p2 = lines.findIndex((line) => /^\s+P\.2\s/.test(line));
     const p3 = lines.findIndex((line) => /^\s+P\.3\s/.test(line));
     expect(judged, `${rendering}: the Phase flow has no judgement step`).toBeGreaterThan(-1);
