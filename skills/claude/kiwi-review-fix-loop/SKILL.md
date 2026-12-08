@@ -172,6 +172,7 @@ self_scope.source enum 매핑 (§3.1):
 | `--close-reqs` + Phase 7.4 결과의 `nonTest` 에 `evidenced=false` AC 가 있음 | 그 요구만 `verified` 로 쓰지 않는다 — `eligible` 에서 빼고 `excluded` 에 `non-test-unevidenced` 로 계상하며, 그 AC 를 사용자 확인 항목으로 보고한다. `--auto` 로 풀지 않는다 (§6.5.1) |
 | `--close-reqs` + `scoped` 0건 | §6.6 skip + 보고. **"close 대상 REQ 없음" 한 줄로 끝내지 않는다** — `denominator` 의 크기와 교차가 0이 된 사유를 함께 적는다. 분모가 0이면 그 자체가 신호다 (`FR-NODE-198` 참조: enum 밖 status 로 쓰인 REQ 는 분모에 애초에 들어오지 않는다) |
 | `--close-reqs` + `eligible` 1건 이상 + 전이 0건 | **`TASK_DONE` 이 아니다.** `FAILED` 로 종료 + 보고 (§7.3) |
+| `--close-reqs` + 승급 0건 | `transitioned` 가 0 이면 완료 보고와 pipeline 이벤트 `summary` 에 0건과 그 이유를 함께 적는다 — `scoped` 가 비었으면 `scoped` 0건 행대로 분모 크기와 교차가 0이 된 사유, 아니면 `excluded` 의 사유. 요구별 사유는 완료 보고에 적고, `summary` 에는 그 이유를 한 문장으로 줄여 적는다. 개수만 적고 넘기지 않는다 |
 | `--close-reqs` + 처분 대조 불일치 (`전이 성공 수 + 제외 수 ≠ scoped 크기`) | 그 실행은 **무효**. `FAILED` 로 종료 + 처분 없는 REQ 열거 |
 | `--close-reqs` + 영향 REQ 중 stability=draft 1건 이상 | 해당 REQ skip + 사용자 보고 (draft 는 verified 부적격), 나머지 진행 |
 | `--close-reqs` + 영향 REQ 중 현재 status 가 implemented 가 아닌 항목 (예: verified 이미 / planned) | 해당 REQ skip + 보고, 나머지 진행. **이 항목은 분모 밖이므로 `scoped` 에도 처분 대조에도 들어오지 않는다** |

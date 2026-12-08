@@ -39,11 +39,13 @@
 
 **분모 획득 (§6.6 진입 직전 의무, 후보 추출보다 먼저)**: MCP `get_active_target` 으로 이번 실행의 target 을 해소하고, `list_requirements({ target: <해소한 target>, status: "implemented" })` 로 **분모**를 받는다. 이 둘은 read 이므로 §0.8 의 mutation 금지 밖이며 `--close-reqs` 없이도 호출한다. target 을 해소하지 못하면 **분모를 만들지 못했다고 보고하고 멈춘다** — 임의의 값으로 진행하지 않는다. 분모를 스킬이 스스로 만들지 않는 이유는 하나다: 후보를 자기가 추출하는 한 **덜 추출하면 어떤 게이트도 피할 수 있고**, 같은 주체에게 보고 의무를 더해 봐야 자기선언이 둘로 늘 뿐이다. 이 절차는 Phase 7.4 테스트 충분성 확인(SKILL.md §6.5.1)이 범위를 정하려고 먼저 돌리며, 여기서는 그때 만든 집합을 그대로 쓴다.
 
+**`--req-filter` 로 요구를 지명했을 때의 분모**: 위 두 호출 대신 `--req-filter` 의 ID 를 하나씩 `get_requirement` 로 읽는다 — 그 요구가 어느 target 에 있든 읽고, status 가 `implemented` 인 것이 분모다. 이 분모는 활성 target 과 교차하지 않는다(`kiwi-pm` 이 같은 ID 를 읽는 방식과 같다). `implemented` 가 아닌 ID 는 분모 밖이다(SKILL.md 의 해당 행). 요구별 증거와 `eligible` 의 Stability 제외는 그대로다. `--req-filter` 가 없으면 위 절차 그대로다.
+
 네 집합을 이 이름으로 쓴다.
 
 | 이름 | 무엇인가 |
 |---|---|
-| `denominator` | `list_requirements` 가 돌려준 집합. 스킬이 만들지 않는다 |
+| `denominator` | `list_requirements` 가 돌려준 집합. 스킬이 만들지 않는다. 요구 필터로 지명한 실행의 분모는 바로 위 문단이 정한 집합이다 |
 | `scoped` | `denominator` 를 이번 실행의 리뷰 범위와 교차한 부분집합. 교차 근거는 아래 `match_confidence` 이며 `high` 미만은 교차에서 빠지되 **제외로 계상한다**. 호출자가 `--sds` 나 `--req-filter` 로 범위를 지명했으면 교차 상대는 그 ID 집합(`--sds` 면 그 SDS 의 `@req` 요구)이고 아래 휴리스틱을 쓰지 않는다 — 지명된 요구가 휴리스틱에 빠져 승급되지 않으면 SDS 가 run 뒤에도 남는다(`kiwi-sds` §3.2) |
 | `eligible` | `scoped` 에서 산문 증거 REQ 와 `stability` 가 `draft`·`deprecated` 인 REQ 를 뺀 것. status 가 `implemented` 가 아닌 REQ 는 분모가 이미 걸러 냈다. Phase 7.4 결과의 `nonTest` 에 `evidenced=false` AC 가 있는 REQ 도 그 확인 뒤에 빼고 `excluded` 에 `non-test-unevidenced` 로 계상한다 |
 | `transitioned` | 실제로 `verified` 전이에 성공한 수 |

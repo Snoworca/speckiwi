@@ -161,6 +161,7 @@ Before `--close-reqs` mutations (the test-sufficiency step runs steps 1-4 and ap
    proceed on a guessed value. The skill does not build this set itself: while
    it does, extracting less is a way past any gate keyed on it, and a reporting
    duty laid on the same actor only produces a second self-declaration.
+   When the caller named the requirements with `--req-filter`, read each named ID with `get_requirement` instead, whatever target holds it; the ones whose status is `implemented` are the denominator, which is not intersected with the active target (the way `kiwi-pm` reads the same IDs). An ID that is not `implemented` is outside the denominator. The per-requirement evidence and the stability exclusions of `eligible` stay as they are; without `--req-filter` the two calls above build the denominator.
 2. Build the trace-link index from the `list_requirements` records already in
    hand: each record carries `traceReferences`. Do not call `summarize_target`
    for it - that reader returns counts and identifier lists and carries no trace
@@ -177,7 +178,7 @@ Four names, used exactly:
 
 | Name | What it is |
 |---|---|
-| `denominator` | what `list_requirements` returned; the skill does not build it |
+| `denominator` | what `list_requirements` returned; the skill does not build it. In a run that names its requirements with `--req-filter`, it is those IDs read one by one whose status is implemented (step 1) |
 | `scoped` | the denominator intersected with this run's review scope. When the caller named the scope with `--sds` or `--req-filter`, the intersection is taken with that ID set (for `--sds`, the SDS's `@req` requirements) and the heuristics of step 3 are not used — a named requirement the heuristics missed would stay unpromoted and keep the SDS alive after the run (`kiwi-sds` §3.2) |
 | `eligible` | `scoped` minus prose-evidence requirements and those whose stability is `draft` or `deprecated`; a status other than `implemented` was already filtered by the denominator. A requirement whose test-sufficiency `nonTest` lists an AC with `evidenced=false` also leaves it after the check, counted in `excluded` as `non-test-unevidenced` |
 | `transitioned` | how many actually reached `verified` |

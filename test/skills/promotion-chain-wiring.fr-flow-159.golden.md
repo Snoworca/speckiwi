@@ -32,6 +32,7 @@ Skip or halt when:
 | a target requirement rests on **prose** as verification **evidence** | this skill does not close it; report the omission instead — it reviews only code (파일 부류 경계), so it cannot run the full-document audit `FR-FLOW-136` AC-6 gates the close with, and an obligation a skill cannot discharge is not a gate. **No pipeline path closes such a requirement automatically** — a person audits and closes it. Say so in the report, so an unclosed requirement does not read as a failure |
 | `scoped` is empty | skip, and report the denominator's size and why the intersection came out zero |
 | `eligible` is at least one and `transitioned` is zero | NOT `TASK_DONE`; end `FAILED` and report |
+| `transitioned` is zero | When `transitioned` is zero, write that zero and its reason in the completion report and in the pipeline event `summary`: the denominator's size and why the intersection came out zero when `scoped` is empty, otherwise the `excluded` reasons. The completion report carries the reason of each requirement; the `summary` carries the reason in one sentence. A count alone is not a reason |
 | `transitioned + excluded` does not equal `scoped` | the run is invalid; end `FAILED` and enumerate the requirements that received no disposition |
 | impacted REQ stability is `draft` or `deprecated` | skip that REQ |
 | impacted REQ status is not `implemented` | skip that REQ. It is outside the denominator, so it enters neither `scoped` nor the accounting identity |
@@ -68,6 +69,7 @@ Before `--close-reqs` mutations (the test-sufficiency step runs steps 1-4 and ap
    proceed on a guessed value. The skill does not build this set itself: while
    it does, extracting less is a way past any gate keyed on it, and a reporting
    duty laid on the same actor only produces a second self-declaration.
+   When the caller named the requirements with `--req-filter`, read each named ID with `get_requirement` instead, whatever target holds it; the ones whose status is `implemented` are the denominator, which is not intersected with the active target (the way `kiwi-pm` reads the same IDs). An ID that is not `implemented` is outside the denominator. The per-requirement evidence and the stability exclusions of `eligible` stay as they are; without `--req-filter` the two calls above build the denominator.
 2. Build the trace-link index from the `list_requirements` records already in
    hand: each record carries `traceReferences`. Do not call `summarize_target`
    for it - that reader returns counts and identifier lists and carries no trace
@@ -84,7 +86,7 @@ Four names, used exactly:
 
 | Name | What it is |
 |---|---|
-| `denominator` | what `list_requirements` returned; the skill does not build it |
+| `denominator` | what `list_requirements` returned; the skill does not build it. In a run that names its requirements with `--req-filter`, it is those IDs read one by one whose status is implemented (step 1) |
 | `scoped` | the denominator intersected with this run's review scope. When the caller named the scope with `--sds` or `--req-filter`, the intersection is taken with that ID set (for `--sds`, the SDS's `@req` requirements) and the heuristics of step 3 are not used — a named requirement the heuristics missed would stay unpromoted and keep the SDS alive after the run (`kiwi-sds` §3.2) |
 | `eligible` | `scoped` minus prose-evidence requirements and those whose stability is `draft` or `deprecated`; a status other than `implemented` was already filtered by the denominator. A requirement whose test-sufficiency `nonTest` lists an AC with `evidenced=false` also leaves it after the check, counted in `excluded` as `non-test-unevidenced` |
 | `transitioned` | how many actually reached `verified` |
@@ -141,6 +143,7 @@ Skip or halt when:
 | a target requirement rests on **prose** as verification **evidence** | this skill does not close it; report the omission instead — it reviews only code (파일 부류 경계), so it cannot run the full-document audit `FR-FLOW-136` AC-6 gates the close with, and an obligation a skill cannot discharge is not a gate. **No pipeline path closes such a requirement automatically** — a person audits and closes it. Say so in the report, so an unclosed requirement does not read as a failure |
 | `scoped` is empty | skip, and report the denominator's size and why the intersection came out zero |
 | `eligible` is at least one and `transitioned` is zero | NOT `TASK_DONE`; end `FAILED` and report |
+| `transitioned` is zero | When `transitioned` is zero, write that zero and its reason in the completion report and in the pipeline event `summary`: the denominator's size and why the intersection came out zero when `scoped` is empty, otherwise the `excluded` reasons. The completion report carries the reason of each requirement; the `summary` carries the reason in one sentence. A count alone is not a reason |
 | `transitioned + excluded` does not equal `scoped` | the run is invalid; end `FAILED` and enumerate the requirements that received no disposition |
 | impacted REQ stability is `draft` or `deprecated` | skip that REQ |
 | impacted REQ status is not `implemented` | skip that REQ. It is outside the denominator, so it enters neither `scoped` nor the accounting identity |
@@ -177,6 +180,7 @@ Before `--close-reqs` mutations (the test-sufficiency step runs steps 1-4 and ap
    proceed on a guessed value. The skill does not build this set itself: while
    it does, extracting less is a way past any gate keyed on it, and a reporting
    duty laid on the same actor only produces a second self-declaration.
+   When the caller named the requirements with `--req-filter`, read each named ID with `get_requirement` instead, whatever target holds it; the ones whose status is `implemented` are the denominator, which is not intersected with the active target (the way `kiwi-pm` reads the same IDs). An ID that is not `implemented` is outside the denominator. The per-requirement evidence and the stability exclusions of `eligible` stay as they are; without `--req-filter` the two calls above build the denominator.
 2. Build the trace-link index from the `list_requirements` records already in
    hand: each record carries `traceReferences`. Do not call `summarize_target`
    for it - that reader returns counts and identifier lists and carries no trace
@@ -193,7 +197,7 @@ Four names, used exactly:
 
 | Name | What it is |
 |---|---|
-| `denominator` | what `list_requirements` returned; the skill does not build it |
+| `denominator` | what `list_requirements` returned; the skill does not build it. In a run that names its requirements with `--req-filter`, it is those IDs read one by one whose status is implemented (step 1) |
 | `scoped` | the denominator intersected with this run's review scope. When the caller named the scope with `--sds` or `--req-filter`, the intersection is taken with that ID set (for `--sds`, the SDS's `@req` requirements) and the heuristics of step 3 are not used — a named requirement the heuristics missed would stay unpromoted and keep the SDS alive after the run (`kiwi-sds` §3.2) |
 | `eligible` | `scoped` minus prose-evidence requirements and those whose stability is `draft` or `deprecated`; a status other than `implemented` was already filtered by the denominator. A requirement whose test-sufficiency `nonTest` lists an AC with `evidenced=false` also leaves it after the check, counted in `excluded` as `non-test-unevidenced` |
 | `transitioned` | how many actually reached `verified` |
@@ -250,6 +254,7 @@ Skip or halt when:
 | a target requirement rests on **prose** as verification **evidence** | this skill does not close it; report the omission instead — it reviews only code (파일 부류 경계), so it cannot run the full-document audit `FR-FLOW-136` AC-6 gates the close with, and an obligation a skill cannot discharge is not a gate. **No pipeline path closes such a requirement automatically** — a person audits and closes it. Say so in the report, so an unclosed requirement does not read as a failure |
 | `scoped` is empty | skip, and report the denominator's size and why the intersection came out zero |
 | `eligible` is at least one and `transitioned` is zero | NOT `TASK_DONE`; end `FAILED` and report |
+| `transitioned` is zero | When `transitioned` is zero, write that zero and its reason in the completion report and in the pipeline event `summary`: the denominator's size and why the intersection came out zero when `scoped` is empty, otherwise the `excluded` reasons. The completion report carries the reason of each requirement; the `summary` carries the reason in one sentence. A count alone is not a reason |
 | `transitioned + excluded` does not equal `scoped` | the run is invalid; end `FAILED` and enumerate the requirements that received no disposition |
 | impacted REQ stability is `draft` or `deprecated` | skip that REQ |
 | impacted REQ status is not `implemented` | skip that REQ. It is outside the denominator, so it enters neither `scoped` nor the accounting identity |
@@ -286,6 +291,7 @@ Before `--close-reqs` mutations (the test-sufficiency step runs steps 1-4 and ap
    proceed on a guessed value. The skill does not build this set itself: while
    it does, extracting less is a way past any gate keyed on it, and a reporting
    duty laid on the same actor only produces a second self-declaration.
+   When the caller named the requirements with `--req-filter`, read each named ID with `get_requirement` instead, whatever target holds it; the ones whose status is `implemented` are the denominator, which is not intersected with the active target (the way `kiwi-pm` reads the same IDs). An ID that is not `implemented` is outside the denominator. The per-requirement evidence and the stability exclusions of `eligible` stay as they are; without `--req-filter` the two calls above build the denominator.
 2. Build the trace-link index from the `list_requirements` records already in
    hand: each record carries `traceReferences`. Do not call `summarize_target`
    for it - that reader returns counts and identifier lists and carries no trace
@@ -302,7 +308,7 @@ Four names, used exactly:
 
 | Name | What it is |
 |---|---|
-| `denominator` | what `list_requirements` returned; the skill does not build it |
+| `denominator` | what `list_requirements` returned; the skill does not build it. In a run that names its requirements with `--req-filter`, it is those IDs read one by one whose status is implemented (step 1) |
 | `scoped` | the denominator intersected with this run's review scope. When the caller named the scope with `--sds` or `--req-filter`, the intersection is taken with that ID set (for `--sds`, the SDS's `@req` requirements) and the heuristics of step 3 are not used — a named requirement the heuristics missed would stay unpromoted and keep the SDS alive after the run (`kiwi-sds` §3.2) |
 | `eligible` | `scoped` minus prose-evidence requirements and those whose stability is `draft` or `deprecated`; a status other than `implemented` was already filtered by the denominator. A requirement whose test-sufficiency `nonTest` lists an AC with `evidenced=false` also leaves it after the check, counted in `excluded` as `non-test-unevidenced` |
 | `transitioned` | how many actually reached `verified` |

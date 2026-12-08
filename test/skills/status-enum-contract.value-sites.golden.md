@@ -437,9 +437,11 @@ implemented	-	kiwi-pm/SKILL.md	을 보고하지 않고 그것을 인용한 테�
 implemented	-	kiwi-review-fix-loop/SKILL.md	S + finding 0건 시 영향 REQ status를 implemented→verified 전이 + verification evid
 implemented	-	kiwi-review-fix-loop/SKILL.md	se-reqs + 영향 REQ 중 현재 status 가 implemented 가 아닌 항목 (예: verified 이미 / plann
 implemented	-	kiwi-review-fix-loop/SKILL.md	시 시 셀프 모드 한정으로 update_status (implemented→verified, forward-only) + add_
+implemented	-	kiwi-review-fix-loop/references/conditional-sections.md	kiwi-pm 이 같은 ID 를 읽는 방식과 같다). implemented 가 아닌 ID 는 분모 밖이다(SKILL.md 의 해당
 implemented	-	kiwi-review-fix-loop/references/conditional-sections.md	medium|low", "current_status": "implemented", "stability": "evolving" }
 implemented	-	kiwi-review-fix-loop/references/conditional-sections.md	recated 인 REQ 를 뺀 것. status 가 implemented 가 아닌 REQ 는 분모가 이미 걸러 냈다. Phase
 implemented	-	kiwi-review-fix-loop/references/conditional-sections.md	target: <해소한 target>, status: "implemented" }) 로 분모를 받는다. 이 둘은 read 이
+implemented	-	kiwi-review-fix-loop/references/conditional-sections.md	구가 어느 target 에 있든 읽고, status 가 implemented 인 것이 분모다. 이 분모는 활성 target 과 교차
 implemented	-	kiwi-sds/SKILL.md	자가 둘 중 하나를 고른다: 그 요구를 저장소 절차대로 implemented 로 내리고 --close 를 다시 부른 뒤 다시
 implemented	-	kiwi-srs-feasibility/SKILL.md	ed + REQ.status ∈ {in_progress, implemented, verified} | stability mutation
 implemented	-	kiwi-srs-feasibility/SKILL.md	locked | status ∈ {in_progress, implemented, verified} | keep + 충돌 보고 | ❌
@@ -1112,8 +1114,11 @@ implemented	-	kiwi-review-fix-loop/SKILL.md	ce and move eligible REQs from imple
 implemented	-	kiwi-review-fix-loop/SKILL.md	s named), and update_status (implemented to verified, forward-only).
 implemented	-	kiwi-review-fix-loop/SKILL.md	| close implemented REQs | --close-reqs | off |
 implemented	-	kiwi-review-fix-loop/SKILL.md	| impacted REQ status is not implemented | skip that REQ. It is outside
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	e same IDs). An ID that is not implemented is outside the denominator. Th
 implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	precated; a status other than implemented was already filtered by the de
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	read one by one whose status is implemented (step 1) |
 implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	requirements({ target, status: "implemented" }). What it returns is the
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	s it; the ones whose status is implemented are the denominator, which is
 implemented	-	kiwi-sds/SKILL.md	3 AC-1) — a design exists to be implemented, and the pre-implementation sta
 implemented	-	kiwi-sds/SKILL.md	Closes an implemented SDS. It is idempotent and i
 implemented	-	kiwi-sds/SKILL.md	Only a run that implemented from the SDS (--sds) calls th
@@ -1772,8 +1777,11 @@ implemented	-	kiwi-review-fix-loop/SKILL.md	from implemented to verified.
 implemented	-	kiwi-review-fix-loop/SKILL.md	s named), and update_status (implemented to verified, forward-only).
 implemented	-	kiwi-review-fix-loop/SKILL.md	| close implemented REQs | --close-reqs | off |
 implemented	-	kiwi-review-fix-loop/SKILL.md	| impacted REQ status is not implemented | skip that REQ. It is outside
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	e same IDs). An ID that is not implemented is outside the denominator. Th
 implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	precated; a status other than implemented was already filtered by the de
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	read one by one whose status is implemented (step 1) |
 implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	requirements({ target, status: "implemented" }). What it returns is the
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	s it; the ones whose status is implemented are the denominator, which is
 implemented	-	kiwi-sds/SKILL.md	3 AC-1) — a design exists to be implemented, and the pre-implementation sta
 implemented	-	kiwi-sds/SKILL.md	Closes an implemented SDS. It is idempotent and i
 implemented	-	kiwi-sds/SKILL.md	Only a run that implemented from the SDS (--sds) calls th
@@ -2431,8 +2439,11 @@ implemented	-	kiwi-review-fix-loop/SKILL.md	ce and move eligible REQs from imple
 implemented	-	kiwi-review-fix-loop/SKILL.md	s named), and update_status (implemented to verified, forward-only).
 implemented	-	kiwi-review-fix-loop/SKILL.md	| close implemented REQs | --close-reqs | off |
 implemented	-	kiwi-review-fix-loop/SKILL.md	| impacted REQ status is not implemented | skip that REQ. It is outside
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	e same IDs). An ID that is not implemented is outside the denominator. Th
 implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	precated; a status other than implemented was already filtered by the de
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	read one by one whose status is implemented (step 1) |
 implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	requirements({ target, status: "implemented" }). What it returns is the
+implemented	-	kiwi-review-fix-loop/references/extended-workflow.md	s it; the ones whose status is implemented are the denominator, which is
 implemented	-	kiwi-sds/SKILL.md	3 AC-1) — a design exists to be implemented, and the pre-implementation sta
 implemented	-	kiwi-sds/SKILL.md	Closes an implemented SDS. It is idempotent and i
 implemented	-	kiwi-sds/SKILL.md	Only a run that implemented from the SDS (--sds) calls th

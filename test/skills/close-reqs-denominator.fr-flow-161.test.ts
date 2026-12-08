@@ -229,6 +229,49 @@ describe("FR-FLOW-161 AC-5 — the accounting is enumerated, not summarised", ()
   });
 });
 
+describe("FR-FLOW-161 AC-10 — named requirements are read by ID, not through the active target", () => {
+  it.each(SHIPPED)("%s: with --req-filter the denominator is read per ID and not intersected with the active target", (rendering) => {
+    const text = body(rendering);
+    expect(
+      /`--req-filter`[^|]{0,200}`get_requirement`[^|]{0,160}(어느 target 에 있든|whatever target holds it)/.test(text),
+      `${rendering}/${SKILL}: nothing says a requirement named with \`--req-filter\` is read with \`get_requirement\` whatever target holds it. kiwi-pipeline passes the cycle's IDs to this hop, and a requirement of an earlier target then falls outside an active-target denominator and is never promoted.`
+    ).toBe(true);
+    expect(
+      /활성 target 과 교차하지 않는다|not intersected with the active target/.test(text),
+      `${rendering}/${SKILL}: the named denominator may still be intersected with the active target, which is the defect this criterion removes.`
+    ).toBe(true);
+    expect(
+      // Keyed on the sentence that makes `implemented` the membership rule: measured, a bare
+      // `implemented` within reach also matched the next sentence ("an ID that is not
+      // `implemented` is outside"), so deleting the filter itself left this green.
+      /`get_requirement`[^|]{0,200}(status 가 `implemented` 인 것이 분모|status is `implemented` are the denominator)/.test(text),
+      `${rendering}/${SKILL}: the per-ID read is not bound to status \`implemented\`, so planned or already verified requirements could enter the denominator.`
+    ).toBe(true);
+    expect(
+      /`--req-filter` 가 없으면 위 절차 그대로다|without `--req-filter` the two calls above build the denominator/.test(text),
+      `${rendering}/${SKILL}: nothing keeps the run without \`--req-filter\` on the active-target denominator of AC-1, so the per-ID read could spread to every run.`
+    ).toBe(true);
+  });
+});
+
+describe("FR-FLOW-161 AC-11 — a run that promoted none says why", () => {
+  it.each(SHIPPED)("%s: zero transitions are reported with a reason in the report and the event summary", (rendering) => {
+    const text = body(rendering);
+    expect(
+      /`transitioned` 가 0 이면[^|]{0,200}`summary`[^|]{0,200}(이유|사유)|`transitioned` is zero[^|]{0,200}`summary`[^|]{0,200}reason/.test(text),
+      `${rendering}/${SKILL}: a run that transitioned no requirement may end with a bare count. A person reading the report then cannot tell an empty denominator from a set that was excluded.`
+    ).toBe(true);
+    expect(
+      /개수만 적고 넘기지 않는다|A count alone is not a reason/.test(text),
+      `${rendering}/${SKILL}: nothing refuses a bare count as the reason, so a report that says only "0 promoted" satisfies the rule.`
+    ).toBe(true);
+    expect(
+      /요구별 사유는 완료 보고에 적고, `summary` 에는 그 이유를 한 문장으로|completion report carries the reason of each requirement; the `summary` carries the reason in one sentence/.test(text),
+      `${rendering}/${SKILL}: the per-requirement reasons may be routed into the event \`summary\`, which the shared event contract holds to one to three sentences.`
+    ).toBe(true);
+  });
+});
+
 describe("FR-FLOW-161 AC-6 — the terminal value comes from the shared contract", () => {
   /** The status enum the shared event contract declares, read rather than restated. */
   function contractStatuses(rendering: string): string[] {
