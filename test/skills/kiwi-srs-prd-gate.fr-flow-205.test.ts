@@ -350,7 +350,7 @@ describe("FR-FLOW-205 AC-8 — the loop ends on pass/fail, not on severity label
   it.each(LOOP_CARRIERS)("%s: §11.3 routes a (b) drop to its removal from the SRS and fixes only kept findings", (rel) => {
     const text = read(rel);
     expect(text).toContain("kept finding 만 고친다 — drop 한 finding 은 고치지 않는다.");
-    expect(text).toContain("- **PRD 판정 (b) drop**: 개선 단계가 drop 된 요구·AC 를 SRS 에서 제거한다 — 이번 실행이 추가한 요구는 `update_status(discarded)` 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록의 `replace_acceptance_criteria` 로 지우고, 이번 실행이 바꾼 기존 AC 는 바꾸기 전 문장으로 되돌린다.");
+    expect(text).toContain("- **PRD 판정 (b) drop**: 개선 단계가 drop 된 요구·AC 를 SRS 에서 제거한다 — 이번 실행이 추가한 요구는 `update_status(discarded)` 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록의 `replace_acceptance_criteria` 로 지우고, 이번 실행이 바꾼 기존 AC 와 제자리 수정으로 바꾼 기존 요구의 필드는 바꾸기 전 문장으로 되돌린다 — 기존 요구는 폐기하지 않는다.");
   });
 
   // @req FR-FLOW-205 AC-8 FR-FLOW-204 AC-5 — the report lists kept and dropped findings and carries the PRD state as it is.

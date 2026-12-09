@@ -69,7 +69,7 @@ pipeline 이벤트 기록의 **정상 경로**는 MCP `workflow_pipeline_emit` �
 | §0.11 | **Multi-aspect 요구사항 분리**. 1개 사용자 문장이 ≥2 코드 표면(예: addTodo + listTodos)을 다루면 기본은 표면당 1개 REQ로 분리하고 `depends_on` 으로 연결. 합치는 경우 `classification.rationale` 에 사유 기록 |
 | §0.12 | **`[INFERRED:level]` 배치 위치**. Markdown SRS에서는 (a) 추론 항목이 AC 라인 → 해당 AC 끝에 ` [INFERRED:high\|med\|low]` 부착, (b) 기본값/검증 정책 등 statement 차원 → §6 Open Questions 에 별도 등재 + REQ의 `rationale` 필드에도 동일 라벨 명시 |
 | §0.13 | **[INFERRED] 2단계 분류**. 라벨 뒤에 `:user_required` 또는 `:advisory` 추가. `user_required` = `status: planned → in_progress` 승격 **전 사용자 답변 필수**. `advisory` = 참고용, 승급 가능. 예: `[INFERRED:med:user_required]` |
-| §0.14 | **Trace intent 분리**. `add_trace_link` 에는 `trace_intent` 인자가 없다. 스키마가 받는 것은 `id` · `type` · `reference` · `relation` · `notes` · `dryRun` · `ignoreLock` 이며, 이 일곱에 없는 인자는 조용히 버려진다. intent 는 `notes` 안에 `trace_intent=<값>` 으로 적는다. Code 타입 trace entry 에만 적용 — Requirement 타입 trace_link 의 `notes` 에는 `trace_intent` 미부착. Code trace `trace_intent` enum: `verifies` (기존 코드가 statement 동작 수행) / `addition_site` (해당 위치에 구현 추가 예정) / `negative` (의도된 부재). **Dual-intent split**: 동일 file:line-range 가 두 intent 를 동시에 가지면 범위 폭이 다른 별도 entry로 분리 등록. **Status cap**: 어느 trace 라도 `trace_intent=addition_site` 잔존 시 해당 REQ 의 status 는 `planned` 상한. 라이브 모드에서 `update_status(in_progress\|implemented)` 호출 시도 → 차단 + AskUserQuestion "구현 증거가 있습니까? (코드 path:line)" |
+| §0.14 | **Trace intent 분리**. `add_trace_link` 에는 `trace_intent` 인자가 없다. 스키마가 받는 것은 `id` · `type` · `reference` · `relation` · `notes` · `dryRun` · `ignoreLock` 이며, 이 일곱에 없는 인자는 조용히 버려진다. intent 는 `notes` 안에 `trace_intent=<값>` 으로 적는다. Code 타입 trace entry 에만 적용 — Requirement 타입 trace_link 의 `notes` 에는 `trace_intent` 미부착. Code trace `trace_intent` enum: `verifies` (기존 코드가 statement 동작 수행) / `addition_site` (해당 위치에 구현 추가 예정) / `negative` (의도된 부재). **Dual-intent split**: 동일 file:line-range 가 두 intent 를 동시에 가지면 범위 폭이 다른 별도 entry로 분리 등록. **Status cap**: 이번 실행이 새로 만든 REQ 의 어느 trace 라도 `trace_intent=addition_site` 잔존 시 그 REQ 의 status 는 `planned` 상한 — 기존 요구를 고치는 update(§9.2 제자리 수정)는 이 상한 밖이다(§0.G3). 라이브 모드에서 `update_status(in_progress\|implemented)` 호출 시도 → 차단 + AskUserQuestion "구현 증거가 있습니까? (코드 path:line)" |
 | §0.15 | **Fabricated AC → OQ 강제**. AC 항목에 코드 증거 없거나 사용자 prompt 에 명시 없는 구체 값(예: 400-error body shape, 특정 timeout 초)이 포함되면 AC 라인에 포함 금지 — 대신 §6 Open Questions 에 `[NEEDS-USER]` 라벨로 등재. AC는 결정 가능 명제만. **Canonical placeholder grammar**: AC 본문이 OQ 결정을 참조하면 `{{OQ-N}}` 형식만 허용. `<default per OQ-1>`, `pending decision`, `TBD` 등 자유 형식 금지 |
 | §0.16 | **Discarded/Draft 마커 정책**. kiwi-srs 는 본문 마커(strikethrough / `[DISCARDED]` / `[DRAFT]`) 적용을 skip — speckiwi `Status=discarded` + `add_completed_work` Change Notes 기록을 SSOT 로 간주. 인덱스 (`00.index.md`) `(discarded)`/`(draft)` 접미사도 speckiwi mutation 이 자동 처리 |
 | §0.17 | **finding_hash 정확화**. `finding_hash = sha1(utf8_bytes(f"{req_id or '_'}|{axis}|{evidence_path or '_'}"))` — lowercase hex digest 40자 결과 문자열, 포뮬러 리터럴(`"sha1('...')"`) 금지. **Test vector**: `sha1_hex("FR-TODO-004|ac|src/api.ts:7-11")` = `29430d304a3a6670c054ab111dca51e5b27fed3d`. 평가자는 동일 입력으로 디지스트 계산 → 불일치 시 자체 거절 |
@@ -99,7 +99,8 @@ pipeline 이벤트 기록의 **정상 경로**는 MCP `workflow_pipeline_emit` �
 | IF (감지 채널) | THEN (동작) |
 |---|---|
 | trace 후보가 cwd 외부 path | 즉시 중단 + AskUserQuestion |
-| conflict/update 대상 REQ 가 다른 scope/target | 즉시 중단 + AskUserQuestion |
+| conflict 대상 REQ 가 다른 scope/target 이거나, update 대상 REQ 가 다른 scope 이거나, update 대상 REQ 가 다른 target 인데 작업 입력이 승인된 PRD 가 아니거나 그 범위에 이 수정이 없음 | 즉시 중단 + AskUserQuestion |
+| update 대상 REQ 가 같은 scope 의, 다른 target 인 요구이고, 작업 입력이 승인된 PRD 이며 그 범위가 이 기존 요구의 수정을 담음 | 묻지 않고 그 자리에서 고친다 — 활성 target 으로 옮기지 않고(target 을 옮기는 도구를 부르지 않는다) 완료 보고에 그 요구의 원래 target 을 적는다 |
 | feasibility 판정이 외부 모듈 변경을 전제 | 즉시 중단 + AskUserQuestion |
 | Phase 1 code-context analyst 가 외부 경로를 relevant_files 로 보고 | 즉시 중단 + AskUserQuestion |
 
@@ -109,10 +110,11 @@ AskUserQuestion 3옵션: `(1) 진행 승인` / `(2) 외부 변경 제외하고 c
 
 | IF | THEN |
 |---|---|
-| REQ 의 어느 Code trace 라도 `notes` 에 `trace_intent=addition_site` 잔존 | status 상한 = `planned` |
-| 위 상태에서 `update_status(in_progress\|implemented)` 호출 시도 | 차단 + AskUserQuestion "구현 증거 path:line 제시 가능?" |
+| 이번 실행이 새로 만든 REQ 의 어느 Code trace 라도 `notes` 에 `trace_intent=addition_site` 잔존 | status 상한 = `planned` |
+| 위 상한 행의 상태에서 `update_status(in_progress\|implemented)` 호출 시도 | 차단 + AskUserQuestion "구현 증거 path:line 제시 가능?" |
 | 사용자가 path:line 제시 → 검증 통과 | `addition_site` → `verifies` 로 trace 갱신 → status 승급 허용 |
 | 동일 file:line-range 가 두 intent 동시 보유 | 범위 폭이 다른 별도 entry 로 분리 등록 (단일 entry `verifies+addition_site` 금지) |
+| 기존 요구를 고치는 update(§9.2 제자리 수정) | 상한 밖이다 — 고칠 지점에 `addition_site` Code trace 를 달아도 내린 `implemented` 상태를 그대로 둔다 |
 
 #### §0.G4 — Scope boundary impact (§6.4)
 
@@ -527,6 +529,20 @@ scope-boundary 변경을 Open Questions 에만 기록하고 진행 = §0.7 위�
 
 #### update
 
+기존 요구를 고치는 update 는 두 갈래다. 정본은 SRS-MD §11.4-3(같은 요구의 문장을 고쳐도 ID 를 유지한다)과 도구의 verified 수정 안내(내리기 → 수정 → Change Note → 재승격)다.
+
+**(1) 제자리 수정 (기본)** — 같은 요구의 문장·AC 를 고칠 때 (SRS-MD §11.4-3)
+
+1. `get_requirement { id: REQ-X }`
+2. REQ-X 가 `verified` 면 먼저 `update_status { id: REQ-X, status: "implemented", reason: "{delta}" }` 로 내린다 — 도구는 verified 요구의 세부 편집을 거절한다. `implemented` 이하인 요구는 상태를 바꾸지 않는다.
+3. `edit_requirement_fields`(statement 등) · `edit_acceptance_criterion`(기존 AC 문장) · `append_acceptance_criterion`(새 AC) 로 제자리에서 고친다. ID 는 바꾸지 않는다. 체크된 AC 를 `edit_acceptance_criterion` 로 고치면 체크가 남으므로(SRS-W086), 기존 증거가 새 문장을 덮지 않으면 체크를 풀고 증거를 더한다(SRS-MD §21.3-6).
+4. `add_change_note { id: REQ-X, change: "{delta}", reason: "{근거}" }`
+5. 상태는 내린 `implemented` 로 두고, 재승격은 리뷰 홉 `--close-reqs` 가 한다.
+6. 고칠 코드 지점의 Code trace 는 new-feature 와 같이 `add_trace_link` 의 `notes` 에 `trace_intent=<값>` 으로 단다 — 이 갈래는 §0.G3 의 상한 밖이다.
+7. **Markdown sync** (§9.4) → **Final `validate_spec`**
+
+**(2) 대체 (쪼개기·다른 요구로 바꾸기)** — 요구를 둘로 쪼개거나 다른 요구로 바꿀 때만 새 ID 를 만든다 (SRS-MD §11.4-4)
+
 1. `get_requirement { id: REQ-X }`
 2. `add_requirement` — new REQ
    - `status: "planned"`
@@ -534,7 +550,7 @@ scope-boundary 변경을 Open Questions 에만 기록하고 진행 = §0.7 위�
    - `rationale: "Supersedes REQ-X: {delta}"`
    - **`acceptanceCriteria` 정책**: 원본 REQ-X 의 AC를 재진술 + 신규 AC 추가 (참조 형식 금지). `check_acceptance_criteria` 가 REQ별 독립 AC를 요구하므로 ID-참조는 검증 불가
 3. `add_trace_link { id: NEW-ID, type: "Requirement", reference: "REQ-X", relation: "supersedes", notes: "{delta}; re_stated_from: REQ-X#AC1, REQ-X#AC2" }`
-4. `update_status { id: REQ-X, status: "discarded" }` — Change Notes에 NEW-ID 참조 (SRS-MD §11.4 ID 재사용 금지). status 만 변경, `stability` 불변
+4. `update_status { id: REQ-X, status: "discarded" }` — Change Notes에 NEW-ID 참조 (한 번 쓴 ID 는 다시 쓰지 않는다, SRS-MD §11.4-2). status 만 변경, `stability` 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은 `confirmDiscardVerified: true` 없이 `MUTATION_DENIED` 로 거절된다 — 그 인자를 준다. 2~4단계 대신 `supersede_requirement` 한 번으로 후속 요구를 만들고 기존 요구를 `discarded` 로 바꿀 수도 있다(그때는 2~4단계를 따로 부르지 않는다)
 5. `add_trace_link { id: NEW-ID, type: "Code", reference: "{path:line}", relation: "implements", notes: "trace_intent=verifies|addition_site" }` — `add_trace_link` 에는 `trace_intent` 인자가 없다. 스키마가 받는 것은 `id` · `type` · `reference` · `relation` · `notes` · `dryRun` · `ignoreLock` 이며, 이 일곱에 없는 인자는 조용히 버려진다. intent 는 `notes` 안에 `trace_intent=<값>` 으로 적는다.
 6. **Markdown sync** (§9.4)
 7. **Final `validate_spec`** — Markdown sync 완료 후 재호출
@@ -658,7 +674,7 @@ speckiwi 보장 사항:
 3. **Trace link validity** — 코드 path:line 실존?
 4. **AC verifiability** — AC 코드/테스트 검증 가능? `[NON-TEST]` 표식 AC 는 표식 사유가 이 저장소의 자동 시험으로 재현할 수 없는 확인(실제 외부 서비스, 사람의 눈)인지 검토한다 — 테스트로 할 수 있는 확인이면 표식이 틀린 것이다. 다른 시스템의 동작이나 한계·범위 진술은 AC 로 쓰지 않는다 — 다른 시스템의 동작은 그 시스템의 요구로 옮기고, 한계·범위 진술은 Rationale·Implementation Notes·Out of Scope 에 둔다.
 5. **Scope fit** — 할당 scope 적합? cross-scope 누수 없음?
-6. **Incremental delta consistency** — update 시 supersede 명시? 용어 일관성?
+6. **Incremental delta consistency** — update 시 제자리 수정은 Change Note, 대체는 supersede 명시? 용어 일관성?
 7. **Feasibility grounding** — 구현 가능성/제품 적합성 코드 증거 뒷받침?
 8. **MCP call completeness + SRS-MD compliance** — 필수 MCP 호출 완료? §10-11 준수?
 9. **Requirement internal coherence** — 작성된 신규/갱신 REQ 자체의 내부 일관성 검증:
@@ -725,7 +741,7 @@ finding 은 증거가 붙을 때만 keep 한다(핵심 규칙 블록 **종료**)
 | 처분 | 증거 | 예 |
 |---|---|---|
 | **keep** | 도구 진단 — `validate_spec` · `links check` 가 이번 변경으로 새로 낸 진단, 그리고 이번 실행이 추가하거나 바꾼 요구에 남은 FR-PARSE-045 경고(이미 있던 것도, 핵심 규칙 블록 FR-FLOW-208) | REQ-ID 중복, trace path 비존재 |
-| **keep** | 실패한 검사 — 입력만 있으면 답이 하나로 정해지는 대조 | 필수 MCP 호출 누락(`srs_delta.json` ↔ §9.2), 황금률 위반(axis 10), conflict 인데 `conflicts_with` 없음, update 인데 supersede·Change Notes 없음, `{{OQ-N}}` ↔ §6 불일치 |
+| **keep** | 실패한 검사 — 입력만 있으면 답이 하나로 정해지는 대조 | 필수 MCP 호출 누락(`srs_delta.json` ↔ §9.2), 황금률 위반(axis 10), conflict 인데 `conflicts_with` 없음, 제자리 수정 update 인데 Change Note 없음, 대체 update 인데 `supersedes` 없음, `{{OQ-N}}` ↔ §6 불일치 |
 | **keep** | 서로 모순되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e) |
 | **drop** | 증거 없음 — 사유와 함께 보고만 한다 | 분류 rationale 약함, 모호 어휘, 제목·tag·Change Notes 형식, wording |
 
@@ -754,9 +770,9 @@ kept finding 만 고친다 — drop 한 finding 은 고치지 않는다. 처리:
   - 누락 evidence → `add_verification_evidence`
   - AC 추가/검증 → `check_acceptance_criteria`
   - status 변경 → `update_status`
-  - statement 변경 필요 → 신규 `add_requirement` + 기존 `update_status(discarded)` (SRS-MD §11.4)
+  - statement 변경 필요 → §9.2 update 의 제자리 수정 갈래(verified 면 `implemented` 로 내리고 `edit_requirement_fields` + Change Note). 쪼개기·대체일 때만 신규 `add_requirement` + 기존 `update_status(discarded)` (SRS-MD §11.4-3·§11.4-4)
 - **golden_rule 축**: 작성자 재spawn, mutation only 강제
-- **PRD 판정 (b) drop**: 개선 단계가 drop 된 요구·AC 를 SRS 에서 제거한다 — 이번 실행이 추가한 요구는 `update_status(discarded)` 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록의 `replace_acceptance_criteria` 로 지우고, 이번 실행이 바꾼 기존 AC 는 바꾸기 전 문장으로 되돌린다.
+- **PRD 판정 (b) drop**: 개선 단계가 drop 된 요구·AC 를 SRS 에서 제거한다 — 이번 실행이 추가한 요구는 `update_status(discarded)` 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록의 `replace_acceptance_criteria` 로 지우고, 이번 실행이 바꾼 기존 AC 와 제자리 수정으로 바꾼 기존 요구의 필드는 바꾸기 전 문장으로 되돌린다 — 기존 요구는 폐기하지 않는다.
 
 산출물: `improvement_iter{N}.json`.
 
@@ -838,7 +854,7 @@ emit 실패는 best-effort — 본 작업 (SRS 갱신·사용자 보고) 의 성
 | B | 분류 = `conflict` 이면서 기존 REQ {X} 의 status = `verified` | "기존 REQ {X} 는 verified 라 `draft` demote 를 시도하지 않았음 (`update_stability` 가 `MUTATION_DENIED` 로 거부하는 조합). `conflicts_with` trace link 만 등록됨 — 폐기/재작성 결정 필요" | §9.2 conflict |
 | B | 분류 = `update` 이면서 영향 REQ status = discarded | "기존 REQ {X} discarded. NEW-ID 가 SoT — 의존 REQ trace 갱신 검토" | §9.2 update |
 | B | 분류 = `new-scope` | "신규 scope `{S}` 진입. `set_active_target` 또는 scope 인덱스 갱신 검토" | §7 Scope gate |
-| C | 신규 또는 영향 REQ 중 `addition_site` trace 잔존 | "{N}건 REQ 가 구현 증거 부재로 `planned` 상한. 코드 추가 후 evidence 등록 → `update_status` 가능" | §0.14 trace cap |
+| C | 이번 실행이 만든 신규 REQ 중 `addition_site` trace 잔존 | "{N}건 REQ 가 구현 증거 부재로 `planned` 상한. 코드 추가 후 evidence 등록 → `update_status` 가능" | §0.14 trace cap |
 | C | 신규 REQ 의 `feasibility.implementability ∈ {medium, low}` OR blocker 모호 | "구현 가능성 모호 — `/kiwi-srs-feasibility` (target 전수 평가) 또는 `/kiwi-srs-research --req-id {NEW-ID}` (블로커 심화)" | pipeline §4.1 |
 | C | 신규 REQ 의 `stability = draft` (초기) | "stability 라이프사이클 진행은 `/kiwi-srs-feasibility` 책임. draft → evolving 승급 평가 권장" | pipeline §3.2 |
 | D | 위 권고 모두 부재 + 신규 REQ status = `planned` + addition_site 없음 | "AC + trace 검토 후 `update_status(in_progress\|implemented)` 진행 가능. 구현은 `kiwi-srs` → `/kiwi-pm --req-filter <신규 REQ-ID>` (stability ≥ evolving 시)" | pipeline §4.2 |
@@ -877,7 +893,7 @@ emit 실패는 best-effort — 본 작업 (SRS 갱신·사용자 보고) 의 성
 - `validate_spec` PASS
 - Normal: 루프 ≤ 5 iter; Max: ≤ 15 iter
 - 종료: PRD 판정 통과 ∧ kept finding = 0 (Normal·Max 공통)
-- update 분류 시 discarded REQ에 NEW-ID 참조 명시
+- update 분류 중 대체(쪼개기·다른 요구로 바꾸기) 갈래는 discarded REQ에 NEW-ID 참조 명시, 제자리 수정 갈래는 Change Note 명시
 - 신규 REQ trace path 실존 확인
 
 ---
@@ -886,7 +902,7 @@ emit 실패는 best-effort — 본 작업 (SRS 갱신·사용자 보고) 의 성
 
 - 신규 REQ 기본 status = `planned`, 기본 stability = `draft`. 사용자 검토 후 `update_stability` 로 `evolving` 승급, 착수 시 `update_status` 로 `in_progress`/`implemented` 승격
 - conflict 시 자동 discard 금지 — `draft` demote + 사용자 결정
-- update 시 기존 REQ는 `discarded` (재사용 금지)
+- update 는 기존 REQ 를 제자리에서 고치고 ID 를 유지한다(SRS-MD §11.4-3). 쪼개기·대체일 때만 기존 REQ 를 `discarded` 로 둔다(SRS-MD §11.4-4)
 - Phase 1 분석가 결론은 평가자에게 전달 금지 (§0.2)
 - 잔존 모호성은 `kiwi-prd` 가 PRD 의 proposal 로 기록한 뒤 진행
 - `/snoworca-*` 호출 절대 금지 (§0.8)

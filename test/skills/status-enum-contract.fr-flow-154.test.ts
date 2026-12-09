@@ -791,7 +791,6 @@ const TOOL_AXIS_NON_VALUES = [
   // claiming an occurrence, and had to be read once.
   "TARGET",
   "USAGE",
-  "addition_site",
   "apply_patch",
   "args",
   "args_hash",
@@ -3471,7 +3470,6 @@ describe("FR-FLOW-154 AC-1 — every value beside a lifecycle call names somethi
       "REQ-X",
       "TARGET",
       "USAGE",
-      "addition_site",
       "apply_patch",
       "args",
       "args_hash",

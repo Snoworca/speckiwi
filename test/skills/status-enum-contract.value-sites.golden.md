@@ -121,14 +121,15 @@ discarded	-	kiwi-srs-from-code/SKILL.md	| discarded ratio | <15% | ...% | WARN i
 discarded	-	kiwi-srs-from-code/SKILL.md	| file | requirements | draft | discarded |
 discarded	-	kiwi-srs-from-code/SKILL.md	| 처리 | update_status 로 discarded + Change Notes "거짓 사실 진술" | u
 discarded	-	kiwi-srs-from-code/SKILL.md	사항 전수 삭제 — 정보 손실 비가역 | §6 draft↔discarded 결정 트리 |
-discarded	-	kiwi-srs/SKILL.md	- update 분류 시 discarded REQ에 NEW-ID 참조 명시
-discarded	-	kiwi-srs/SKILL.md	- update 시 기존 REQ는 discarded (재사용 금지)
 discarded	-	kiwi-srs/SKILL.md	= update 이면서 영향 REQ status = discarded | "기존 REQ {X} discarded. NEW-ID
 discarded	-	kiwi-srs/SKILL.md	SOT 로 간주. 인덱스 (00.index.md) (discarded)/(draft) 접미사도 speckiwi mutat
 discarded	-	kiwi-srs/SKILL.md	]) 적용을 skip — speckiwi Status=discarded + add_completed_work Change
-discarded	-	kiwi-srs/SKILL.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4)
+discarded	-	kiwi-srs/SKILL.md	ate 분류 중 대체(쪼개기·다른 요구로 바꾸기) 갈래는 discarded REQ에 NEW-ID 참조 명시, 제자리 수정 갈래는 C
+discarded	-	kiwi-srs/SKILL.md	ement 한 번으로 후속 요구를 만들고 기존 요구를 discarded 로 바꿀 수도 있다(그때는 2~4단계를 따로 부르지 않
+discarded	-	kiwi-srs/SKILL.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4-3·§11.4-4)
 discarded	-	kiwi-srs/SKILL.md	tatus = discarded | "기존 REQ {X} discarded. NEW-ID 가 SoT — 의존 REQ trace 갱신
 discarded	-	kiwi-srs/SKILL.md	te_status { id: REQ-X, status: "discarded" } — Change Notes에 NEW-ID 참조 (
+discarded	-	kiwi-srs/SKILL.md	§11.4-3). 쪼개기·대체일 때만 기존 REQ 를 discarded 로 둔다(SRS-MD §11.4-4)
 discarded	-	kiwi-srs/SKILL.md	— 이번 실행이 추가한 요구는 update_status(discarded) 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록
 discarded	-	kiwi-wave-master/SKILL.md	(없음 · draft · deprecated · discarded)로 거절 — 그 wave 는 dispatch 전에 멈춘
 draft	-	_shared/kiwi/auto-option.md	ecycle-gate-draft 는 철회됐다 — draft 차단은 per-REQ skip 으로 대체되었고(FR-FL
@@ -356,6 +357,7 @@ frozen	-	kiwi-srs-sync/SKILL.md	ckward 차단 위반 시도 (§10.1 step 0 — f
 frozen	-	kiwi-srs-sync/SKILL.md	new-scope 옵션 (2) 기존 scope 확장 / frozen REQ AC skip / blocking_question
 frozen	-	kiwi-srs-sync/SKILL.md	y > 제안 stability 면 backward 차단 (frozen → evolving 금지). 단 deprecated 로의
 frozen	-	kiwi-srs-sync/SKILL.md	사용자가 별도로 update_stability 강등 (frozen→deprecated 또는 명시적 unfreeze 의사결정
+frozen	-	kiwi-srs/SKILL.md	ty 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	iant_digest": "sha256:…over the frozen block…",
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	그 값을 뺀 카드 페이로드에 card write 가 frozen 블록 위에서 계산해 조용한 설계 드리프트를 시끄럽게 만
 frozen	card-frozen-block	kiwi-orchestrator/SKILL.md	frozen 블록에 기록 게이트: integratio
@@ -451,8 +453,14 @@ implemented	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | im
 implemented	-	kiwi-srs-sync/SKILL.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemented/verified) + update_stability
 implemented	-	kiwi-srs-sync/SKILL.md	us 면 backward 차단 (예: verified → implemented 금지)
+implemented	-	kiwi-srs/SKILL.md	5. 상태는 내린 implemented 로 두고, 재승격은 리뷰 홉 --close-reqs
 implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
+implemented	-	kiwi-srs/SKILL.md	rified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은 confirmDiscardVerified
+implemented	-	kiwi-srs/SKILL.md	te_status { id: REQ-X, status: "implemented", reason: "{delta}" } 로 내린다 —
+implemented	-	kiwi-srs/SKILL.md	tion_site Code trace 를 달아도 내린 implemented 상태를 그대로 둔다 |
+implemented	-	kiwi-srs/SKILL.md	update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_requirement_fields
 implemented	-	kiwi-srs/SKILL.md	update_status 로 in_progress/implemented 승격
+implemented	-	kiwi-srs/SKILL.md	도구는 verified 요구의 세부 편집을 거절한다. implemented 이하인 요구는 상태를 바꾸지 않는다.
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + AskUserQuestion
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + AskUserQuestion
 implemented	-	kiwi-srs/SKILL.md	토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi-srs → /kiw
@@ -481,9 +489,9 @@ in_progress	-	kiwi-srs/SKILL.md	"AC + trace 검토 후 update_status(in_progress
 in_progress	-	kiwi-srs/SKILL.md	(이 표가 비어 있어야만 planned → in_progress 승급 가능)
 in_progress	-	kiwi-srs/SKILL.md	004 | priority 기본값? | planned → in_progress 차단 |
 in_progress	-	kiwi-srs/SKILL.md	_required = status: planned → in_progress 승격 전 사용자 답변 필수. advisory
-in_progress	-	kiwi-srs/SKILL.md	ed 상한. 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Ask
 in_progress	-	kiwi-srs/SKILL.md	ng 승급, 착수 시 update_status 로 in_progress/implemented 승격
-in_progress	-	kiwi-srs/SKILL.md	| 위 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Ask
+in_progress	-	kiwi-srs/SKILL.md	| 위 상한 행의 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Ask
+in_progress	-	kiwi-srs/SKILL.md	§0.G3). 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Ask
 in_progress	-	kiwi-srs/SKILL.md	≥ 1 | "{N}건 OQ 미해결로 planned → in_progress 차단. OQ 표 참조 후 답변 제공" | §0.G3 t
 in_progress	journal-status	_shared/kiwi/waves-event.md	pending → in_progress → complete
 in_progress	journal-status	_shared/kiwi/waves-event.md	r":1,"target":"5.3.0","status":"in_progress","phase":"wave-verify","sds_id"
@@ -514,7 +522,7 @@ planned	-	kiwi-srs/SKILL.md	- 신규 REQ 기본 status = planned, 기본 stabili
 planned	-	kiwi-srs/SKILL.md	ace 잔존 | "{N}건 REQ 가 구현 증거 부재로 planned 상한. 코드 추가 후 evidence 등록 → upd
 planned	-	kiwi-srs/SKILL.md	ddition_site 잔존 | status 상한 = planned |
 planned	-	kiwi-srs/SKILL.md	equired OQ ≥ 1 | "{N}건 OQ 미해결로 planned → in_progress 차단. OQ 표 참조 후 답변
-planned	-	kiwi-srs/SKILL.md	n_site 잔존 시 해당 REQ 의 status 는 planned 상한. 라이브 모드에서 update_status(in
+planned	-	kiwi-srs/SKILL.md	on_site 잔존 시 그 REQ 의 status 는 planned 상한 — 기존 요구를 고치는 update(§9.2 제자
 planned	-	kiwi-srs/SKILL.md	| FR-TODO-004 | priority 기본값? | planned → in_progress 차단 |
 planned	-	kiwi-srs/SKILL.md	| 위 권고 모두 부재 + 신규 REQ status = planned + addition_site 없음 | "AC + tra
 planned	-	kiwi-srs/SKILL.md	신규 REQ 기본 status: planned (Status enum 에 미승인을 뜻하는 값은 없
@@ -565,6 +573,7 @@ stable	-	kiwi-srs-from-code/SKILL.md	- draft → stable 승격은 사용자가 �
 stable	-	kiwi-srs-from-code/SKILL.md	path:line + AC 코드 검증 가능 | 없음 | stable |
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | yes | stable | implemented — add_requireme
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | implemented |
+stable	-	kiwi-srs/SKILL.md	stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면
 stable	-	kiwi-srs/SKILL.md	는 draft 로 demote 됨. 폐기/재작성/수동 stable 복원 중 결정 필요" | §9.2 conflict |
 stable	-	kiwi-srs/SKILL.md	되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e)
 verified	-	_shared/kiwi/feasibility-policy-schema-v1.md	n_progress, implemented, or verified | keep current stability and r
@@ -662,12 +671,17 @@ verified	-	kiwi-srs-sync/SKILL.md	는 REQ 는 그 AC 를 사용자 확인 항목
 verified	-	kiwi-srs-sync/SKILL.md	으로 멈추면 1~3번은 이미 적용된 채이고 그 REQ 는 verified 로 가지 않는다 — 보고서 6번에 적는다.
 verified	-	kiwi-srs-sync/SKILL.md	채우기 1회 뒤에도 인용 gap 잔존 — 그 REQ 는 verified 로 쓰지 않는다 (§10.1 step 4, _shared
 verified	-	kiwi-srs-sync/SKILL.md	코드면 평가자가 MEDIUM 경고만 발행 (차단 X). verified 직전 테스트 충분성 확인(§10.1 4번)의 채우기만은
+verified	-	kiwi-srs/SKILL.md	(같은 요구의 문장을 고쳐도 ID 를 유지한다)과 도구의 verified 수정 안내(내리기 → 수정 → Change Note →
+verified	-	kiwi-srs/SKILL.md	2. REQ-X 가 verified 면 먼저 update_status { id: REQ-
 verified	-	kiwi-srs/SKILL.md	E 로 거부한다. REQ-X 의 status 가 이미 verified 이면 이 호출은 MUTATION_DENIED 로 거
+verified	-	kiwi-srs/SKILL.md	eason: "{delta}" } 로 내린다 — 도구는 verified 요구의 세부 편집을 거절한다. implemented
 verified	-	kiwi-srs/SKILL.md	ict 이면서 기존 REQ {X} 의 status = verified | "기존 REQ {X} 는 verified 라 dr
 verified	-	kiwi-srs/SKILL.md	ict 이면서 기존 REQ {X} 의 status ≠ verified | "기존 REQ {X} 는 draft 로 demo
+verified	-	kiwi-srs/SKILL.md	s 만 변경, stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implem
 verified	-	kiwi-srs/SKILL.md	th trace link 만 남긴 뒤 6단계 보고에서 "verified REQ 와 충돌하여 보류 불가" 를 사용자에게 함께 보고
 verified	-	kiwi-srs/SKILL.md	us = verified | "기존 REQ {X} 는 verified 라 draft demote 를 시도하지 않았음 (u
 verified	-	kiwi-srs/SKILL.md	| 서로 모순되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9
+verified	-	kiwi-srs/SKILL.md	변경 필요 → §9.2 update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_req
 verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
 verified	-	kiwi-tdd/SKILL.md	— 표식 도구는 verified 요구를 거절하므로 verified 로 바로 승격하지 않는다.
 verified	-	kiwi-tdd/SKILL.md	그 AC 를 사용자 확인 항목으로 보고하고 그 요구를 verified 로 승격하지 않는다 — --auto 로 풀지 않는다
@@ -804,12 +818,13 @@ discarded	-	kiwi-srs-from-code/references/extended-workflow.md	| file | requirem
 discarded	-	kiwi-srs-from-code/references/extended-workflow.md	| 처리 | update_status 로 discarded + Change Notes "거짓 사실 진술" | u
 discarded	-	kiwi-srs/SKILL.md	SOT 로 간주. 인덱스 (00.index.md) (discarded)/(draft) 접미사도 speckiwi mutat
 discarded	-	kiwi-srs/SKILL.md	]) 적용을 skip — speckiwi Status=discarded + add_completed_work Change
-discarded	-	kiwi-srs/references/extended-workflow.md	- update 분류 시 discarded REQ에 NEW-ID 참조 명시
-discarded	-	kiwi-srs/references/extended-workflow.md	- update 시 기존 REQ는 discarded (재사용 금지)
 discarded	-	kiwi-srs/references/extended-workflow.md	= update 이면서 영향 REQ status = discarded | "기존 REQ {X} discarded. NEW-ID
-discarded	-	kiwi-srs/references/extended-workflow.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4)
+discarded	-	kiwi-srs/references/extended-workflow.md	ate 분류 중 대체(쪼개기·다른 요구로 바꾸기) 갈래는 discarded REQ에 NEW-ID 참조 명시, 제자리 수정 갈래는 C
+discarded	-	kiwi-srs/references/extended-workflow.md	ement 한 번으로 후속 요구를 만들고 기존 요구를 discarded 로 바꿀 수도 있다(그때는 2~4단계를 따로 부르지 않
+discarded	-	kiwi-srs/references/extended-workflow.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4-3·§11.4-4)
 discarded	-	kiwi-srs/references/extended-workflow.md	tatus = discarded | "기존 REQ {X} discarded. NEW-ID 가 SoT — 의존 REQ trace 갱신
 discarded	-	kiwi-srs/references/extended-workflow.md	te_status { id: REQ-X, status: "discarded" } — Change Notes에 NEW-ID 참조 (
+discarded	-	kiwi-srs/references/extended-workflow.md	§11.4-3). 쪼개기·대체일 때만 기존 REQ 를 discarded 로 둔다(SRS-MD §11.4-4)
 discarded	-	kiwi-srs/references/extended-workflow.md	— 이번 실행이 추가한 요구는 update_status(discarded) 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록
 discarded	-	kiwi-wave-master/SKILL.md	(없음 · draft · deprecated · discarded)로 거절 — 그 wave 는 dispatch 전에 멈춘
 draft	-	MIGRATION_PLAN.md	pleted ACs and remains free of draft or deprecated stability bloc
@@ -1030,6 +1045,7 @@ frozen	-	kiwi-srs-sync/references/extended-workflow.md	(§9 의 new-scope (1)/(3
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	ance_criterion: REQ 의 Stability=frozen 이면 차단 + 사용자 게이트 3옵션: (1) 해당 mut
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	y > 제안 stability 면 backward 차단 (frozen → evolving 금지). 단 deprecated 로의
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	사용자가 별도로 update_stability 강등 (frozen→deprecated 또는 명시적 unfreeze 의사결정
+frozen	-	kiwi-srs/references/extended-workflow.md	ty 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	iant_digest": "sha256:…over the frozen block…",
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	그 값을 뺀 카드 페이로드에 card write 가 frozen 블록 위에서 계산해 조용한 설계 드리프트를 시끄럽게 만
 frozen	card-frozen-block	kiwi-orchestrator/SKILL.md	frozen 블록에 기록 게이트: integratio
@@ -1136,9 +1152,15 @@ implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemente
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	us 면 backward 차단 (예: verified → implemented 금지)
 implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
+implemented	-	kiwi-srs/SKILL.md	tion_site Code trace 를 달아도 내린 implemented 상태를 그대로 둔다 |
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Codex clarificat
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Codex clarificat
+implemented	-	kiwi-srs/references/extended-workflow.md	5. 상태는 내린 implemented 로 두고, 재승격은 리뷰 홉 --close-reqs
+implemented	-	kiwi-srs/references/extended-workflow.md	rified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은 confirmDiscardVerified
+implemented	-	kiwi-srs/references/extended-workflow.md	te_status { id: REQ-X, status: "implemented", reason: "{delta}" } 로 내린다 —
+implemented	-	kiwi-srs/references/extended-workflow.md	update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_requirement_fields
 implemented	-	kiwi-srs/references/extended-workflow.md	update_status 로 in_progress/implemented 승격
+implemented	-	kiwi-srs/references/extended-workflow.md	도구는 verified 요구의 세부 편집을 거절한다. implemented 이하인 요구는 상태를 바꾸지 않는다.
 implemented	-	kiwi-srs/references/extended-workflow.md	토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi-srs → $kiw
 implemented	-	kiwi-tdd/SKILL.md	romote the step requirement as implemented, mark the AC and add a non-tes
 in_progress	-	_shared/kiwi/feasibility-policy-schema-v1.md	| blocked | status is in_progress, implemented, or verified
@@ -1163,8 +1185,8 @@ in_progress	-	kiwi-srs-feasibility/SKILL.md	| blocked | status ∈ {in_progress,
 in_progress	-	kiwi-srs-feasibility/references/extended-workflow.md	s_conflict", "current_status": "in_progress" }
 in_progress	-	kiwi-srs-feasibility/references/extended-workflow.md	| FR-TODO-005 | in_progress | blocked | kiwi-coder 중단 검토 |
 in_progress	-	kiwi-srs/SKILL.md	_required = status: planned → in_progress 승격 전 사용자 답변 필수. advisory
-in_progress	-	kiwi-srs/SKILL.md	ed 상한. 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Cod
-in_progress	-	kiwi-srs/SKILL.md	| 위 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Cod
+in_progress	-	kiwi-srs/SKILL.md	| 위 상한 행의 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Cod
+in_progress	-	kiwi-srs/SKILL.md	§0.G3). 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Cod
 in_progress	-	kiwi-srs/references/extended-workflow.md	"AC + trace 검토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi
 in_progress	-	kiwi-srs/references/extended-workflow.md	(이 표가 비어 있어야만 planned → in_progress 승급 가능)
 in_progress	-	kiwi-srs/references/extended-workflow.md	004 | priority 기본값? | planned → in_progress 차단 |
@@ -1194,7 +1216,7 @@ planned	-	kiwi-srs-feasibility/SKILL.md	ibility=blocked + REQ.status ∈ {planne
 planned	-	kiwi-srs-from-code/SKILL.md	FERRED med/high) | - | draft | planned |
 planned	-	kiwi-srs-from-code/SKILL.md	무 (INFERRED low) | - | draft | planned (Phase 4 에서 hallucinated 판정 시
 planned	-	kiwi-srs/SKILL.md	ddition_site 잔존 | status 상한 = planned |
-planned	-	kiwi-srs/SKILL.md	n_site 잔존 시 해당 REQ 의 status 는 planned 상한. 라이브 모드에서 update_status(in
+planned	-	kiwi-srs/SKILL.md	on_site 잔존 시 그 REQ 의 status 는 planned 상한 — 기존 요구를 고치는 update(§9.2 제자
 planned	-	kiwi-srs/SKILL.md	추가. user_required = status: planned → in_progress 승격 전 사용자 답변 필수
 planned	-	kiwi-srs/references/extended-workflow.md	(이 표가 비어 있어야만 planned → in_progress 승급 가능)
 planned	-	kiwi-srs/references/extended-workflow.md	- status: "planned"
@@ -1251,6 +1273,7 @@ stable	-	kiwi-srs-from-code/SKILL.md	path:line + AC 코드 검증 가능 | 없�
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | yes | stable | implemented — add_requireme
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | implemented |
 stable	-	kiwi-srs-from-code/references/extended-workflow.md	- draft → stable 승격은 사용자가 코드 확정 후 수동 수행
+stable	-	kiwi-srs/references/extended-workflow.md	stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면
 stable	-	kiwi-srs/references/extended-workflow.md	는 draft 로 demote 됨. 폐기/재작성/수동 stable 복원 중 결정 필요" | §9.2 conflict |
 stable	-	kiwi-srs/references/extended-workflow.md	되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e)
 verified	-	_shared/kiwi/feasibility-policy-schema-v1.md	n_progress, implemented, or verified | keep current stability and r
@@ -1343,12 +1366,17 @@ verified	-	kiwi-srs-sync/references/extended-workflow.md	verified 로 쓰는 제
 verified	-	kiwi-srs-sync/references/extended-workflow.md	는 REQ 는 그 AC 를 사용자 확인 항목으로 보고하고 verified 로 쓰지 않는다 (--auto 로 풀지 않는다)
 verified	-	kiwi-srs-sync/references/extended-workflow.md	으로 멈추면 1~3번은 이미 적용된 채이고 그 REQ 는 verified 로 가지 않는다 — 보고서 6번에 적는다.
 verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
+verified	-	kiwi-srs/references/extended-workflow.md	(같은 요구의 문장을 고쳐도 ID 를 유지한다)과 도구의 verified 수정 안내(내리기 → 수정 → Change Note →
+verified	-	kiwi-srs/references/extended-workflow.md	2. REQ-X 가 verified 면 먼저 update_status { id: REQ-
 verified	-	kiwi-srs/references/extended-workflow.md	E 로 거부한다. REQ-X 의 status 가 이미 verified 이면 이 호출은 MUTATION_DENIED 로 거
+verified	-	kiwi-srs/references/extended-workflow.md	eason: "{delta}" } 로 내린다 — 도구는 verified 요구의 세부 편집을 거절한다. implemented
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status = verified | "기존 REQ {X} 는 verified 라 dr
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status ≠ verified | "기존 REQ {X} 는 draft 로 demo
+verified	-	kiwi-srs/references/extended-workflow.md	s 만 변경, stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implem
 verified	-	kiwi-srs/references/extended-workflow.md	th trace link 만 남긴 뒤 6단계 보고에서 "verified REQ 와 충돌하여 보류 불가" 를 사용자에게 함께 보고
 verified	-	kiwi-srs/references/extended-workflow.md	us = verified | "기존 REQ {X} 는 verified 라 draft demote 를 시도하지 않았음 (u
 verified	-	kiwi-srs/references/extended-workflow.md	| 서로 모순되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9
+verified	-	kiwi-srs/references/extended-workflow.md	변경 필요 → §9.2 update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_req
 verified	-	kiwi-tdd/SKILL.md	d — the marker tool refuses a verified requirement, so do not promote
 verified	-	kiwi-tdd/SKILL.md	ent, and only then raise it to verified — the marker tool refuses a v
 verified	-	kiwi-tdd/SKILL.md	not promote the requirement as verified; --auto does not lift it. Th
@@ -1479,12 +1507,13 @@ discarded	-	kiwi-srs-from-code/references/extended-workflow.md	| file | requirem
 discarded	-	kiwi-srs-from-code/references/extended-workflow.md	| 처리 | update_status 로 discarded + Change Notes "거짓 사실 진술" | u
 discarded	-	kiwi-srs/SKILL.md	SOT 로 간주. 인덱스 (00.index.md) (discarded)/(draft) 접미사도 speckiwi mutat
 discarded	-	kiwi-srs/SKILL.md	]) 적용을 skip — speckiwi Status=discarded + add_completed_work Change
-discarded	-	kiwi-srs/references/extended-workflow.md	- update 분류 시 discarded REQ에 NEW-ID 참조 명시
-discarded	-	kiwi-srs/references/extended-workflow.md	- update 시 기존 REQ는 discarded (재사용 금지)
 discarded	-	kiwi-srs/references/extended-workflow.md	= update 이면서 영향 REQ status = discarded | "기존 REQ {X} discarded. NEW-ID
-discarded	-	kiwi-srs/references/extended-workflow.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4)
+discarded	-	kiwi-srs/references/extended-workflow.md	ate 분류 중 대체(쪼개기·다른 요구로 바꾸기) 갈래는 discarded REQ에 NEW-ID 참조 명시, 제자리 수정 갈래는 C
+discarded	-	kiwi-srs/references/extended-workflow.md	ement 한 번으로 후속 요구를 만들고 기존 요구를 discarded 로 바꿀 수도 있다(그때는 2~4단계를 따로 부르지 않
+discarded	-	kiwi-srs/references/extended-workflow.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4-3·§11.4-4)
 discarded	-	kiwi-srs/references/extended-workflow.md	tatus = discarded | "기존 REQ {X} discarded. NEW-ID 가 SoT — 의존 REQ trace 갱신
 discarded	-	kiwi-srs/references/extended-workflow.md	te_status { id: REQ-X, status: "discarded" } — Change Notes에 NEW-ID 참조 (
+discarded	-	kiwi-srs/references/extended-workflow.md	§11.4-3). 쪼개기·대체일 때만 기존 REQ 를 discarded 로 둔다(SRS-MD §11.4-4)
 discarded	-	kiwi-srs/references/extended-workflow.md	— 이번 실행이 추가한 요구는 update_status(discarded) 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록
 discarded	-	kiwi-wave-master/SKILL.md	(없음 · draft · deprecated · discarded)로 거절 — 그 wave 는 dispatch 전에 멈춘
 draft	-	_shared/kiwi/auto-option.md	le-gate-draft is retired — draft blocking was replaced by per-RE
@@ -1695,6 +1724,7 @@ frozen	-	kiwi-srs-sync/references/extended-workflow.md	(§9 의 new-scope (1)/(3
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	ance_criterion: REQ 의 Stability=frozen 이면 차단 + 사용자 게이트 3옵션: (1) 해당 mut
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	y > 제안 stability 면 backward 차단 (frozen → evolving 금지). 단 deprecated 로의
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	사용자가 별도로 update_stability 강등 (frozen→deprecated 또는 명시적 unfreeze 의사결정
+frozen	-	kiwi-srs/references/extended-workflow.md	ty 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	iant_digest": "sha256:…over the frozen block…",
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	그 값을 뺀 카드 페이로드에 card write 가 frozen 블록 위에서 계산해 조용한 설계 드리프트를 시끄럽게 만
 frozen	card-frozen-block	kiwi-orchestrator/SKILL.md	frozen 블록에 기록 게이트: integratio
@@ -1798,9 +1828,15 @@ implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemente
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	us 면 backward 차단 (예: verified → implemented 금지)
 implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
+implemented	-	kiwi-srs/SKILL.md	tion_site Code trace 를 달아도 내린 implemented 상태를 그대로 둔다 |
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + User clarificati
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + User clarificati
+implemented	-	kiwi-srs/references/extended-workflow.md	5. 상태는 내린 implemented 로 두고, 재승격은 리뷰 홉 --close-reqs
+implemented	-	kiwi-srs/references/extended-workflow.md	rified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은 confirmDiscardVerified
+implemented	-	kiwi-srs/references/extended-workflow.md	te_status { id: REQ-X, status: "implemented", reason: "{delta}" } 로 내린다 —
+implemented	-	kiwi-srs/references/extended-workflow.md	update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_requirement_fields
 implemented	-	kiwi-srs/references/extended-workflow.md	update_status 로 in_progress/implemented 승격
+implemented	-	kiwi-srs/references/extended-workflow.md	도구는 verified 요구의 세부 편집을 거절한다. implemented 이하인 요구는 상태를 바꾸지 않는다.
 implemented	-	kiwi-srs/references/extended-workflow.md	토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi-srs → $kiw
 implemented	-	kiwi-tdd/SKILL.md	romote the step requirement as implemented, mark the AC and add a non-tes
 in_progress	-	_shared/kiwi/feasibility-policy-schema-v1.md	| blocked | status is in_progress, implemented, or verified
@@ -1825,8 +1861,8 @@ in_progress	-	kiwi-srs-feasibility/SKILL.md	| blocked | status ∈ {in_progress,
 in_progress	-	kiwi-srs-feasibility/references/extended-workflow.md	s_conflict", "current_status": "in_progress" }
 in_progress	-	kiwi-srs-feasibility/references/extended-workflow.md	| FR-TODO-005 | in_progress | blocked | kiwi-coder 중단 검토 |
 in_progress	-	kiwi-srs/SKILL.md	_required = status: planned → in_progress 승격 전 사용자 답변 필수. advisory
-in_progress	-	kiwi-srs/SKILL.md	ed 상한. 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Use
-in_progress	-	kiwi-srs/SKILL.md	| 위 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Use
+in_progress	-	kiwi-srs/SKILL.md	| 위 상한 행의 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Use
+in_progress	-	kiwi-srs/SKILL.md	§0.G3). 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Use
 in_progress	-	kiwi-srs/references/extended-workflow.md	"AC + trace 검토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi
 in_progress	-	kiwi-srs/references/extended-workflow.md	(이 표가 비어 있어야만 planned → in_progress 승급 가능)
 in_progress	-	kiwi-srs/references/extended-workflow.md	004 | priority 기본값? | planned → in_progress 차단 |
@@ -1856,7 +1892,7 @@ planned	-	kiwi-srs-feasibility/SKILL.md	ibility=blocked + REQ.status ∈ {planne
 planned	-	kiwi-srs-from-code/SKILL.md	FERRED med/high) | - | draft | planned |
 planned	-	kiwi-srs-from-code/SKILL.md	무 (INFERRED low) | - | draft | planned (Phase 4 에서 hallucinated 판정 시
 planned	-	kiwi-srs/SKILL.md	ddition_site 잔존 | status 상한 = planned |
-planned	-	kiwi-srs/SKILL.md	n_site 잔존 시 해당 REQ 의 status 는 planned 상한. 라이브 모드에서 update_status(in
+planned	-	kiwi-srs/SKILL.md	on_site 잔존 시 그 REQ 의 status 는 planned 상한 — 기존 요구를 고치는 update(§9.2 제자
 planned	-	kiwi-srs/SKILL.md	추가. user_required = status: planned → in_progress 승격 전 사용자 답변 필수
 planned	-	kiwi-srs/references/extended-workflow.md	(이 표가 비어 있어야만 planned → in_progress 승급 가능)
 planned	-	kiwi-srs/references/extended-workflow.md	- status: "planned"
@@ -1907,6 +1943,7 @@ stable	-	kiwi-srs-from-code/SKILL.md	path:line + AC 코드 검증 가능 | 없�
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | yes | stable | implemented — add_requireme
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | implemented |
 stable	-	kiwi-srs-from-code/references/extended-workflow.md	- draft → stable 승격은 사용자가 코드 확정 후 수동 수행
+stable	-	kiwi-srs/references/extended-workflow.md	stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면
 stable	-	kiwi-srs/references/extended-workflow.md	는 draft 로 demote 됨. 폐기/재작성/수동 stable 복원 중 결정 필요" | §9.2 conflict |
 stable	-	kiwi-srs/references/extended-workflow.md	되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e)
 verified	-	_shared/kiwi/feasibility-policy-schema-v1.md	n_progress, implemented, or verified | keep current stability and r
@@ -1999,12 +2036,17 @@ verified	-	kiwi-srs-sync/references/extended-workflow.md	verified 로 쓰는 제
 verified	-	kiwi-srs-sync/references/extended-workflow.md	는 REQ 는 그 AC 를 사용자 확인 항목으로 보고하고 verified 로 쓰지 않는다 (--auto 로 풀지 않는다)
 verified	-	kiwi-srs-sync/references/extended-workflow.md	으로 멈추면 1~3번은 이미 적용된 채이고 그 REQ 는 verified 로 가지 않는다 — 보고서 6번에 적는다.
 verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
+verified	-	kiwi-srs/references/extended-workflow.md	(같은 요구의 문장을 고쳐도 ID 를 유지한다)과 도구의 verified 수정 안내(내리기 → 수정 → Change Note →
+verified	-	kiwi-srs/references/extended-workflow.md	2. REQ-X 가 verified 면 먼저 update_status { id: REQ-
 verified	-	kiwi-srs/references/extended-workflow.md	E 로 거부한다. REQ-X 의 status 가 이미 verified 이면 이 호출은 MUTATION_DENIED 로 거
+verified	-	kiwi-srs/references/extended-workflow.md	eason: "{delta}" } 로 내린다 — 도구는 verified 요구의 세부 편집을 거절한다. implemented
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status = verified | "기존 REQ {X} 는 verified 라 dr
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status ≠ verified | "기존 REQ {X} 는 draft 로 demo
+verified	-	kiwi-srs/references/extended-workflow.md	s 만 변경, stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implem
 verified	-	kiwi-srs/references/extended-workflow.md	th trace link 만 남긴 뒤 6단계 보고에서 "verified REQ 와 충돌하여 보류 불가" 를 사용자에게 함께 보고
 verified	-	kiwi-srs/references/extended-workflow.md	us = verified | "기존 REQ {X} 는 verified 라 draft demote 를 시도하지 않았음 (u
 verified	-	kiwi-srs/references/extended-workflow.md	| 서로 모순되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9
+verified	-	kiwi-srs/references/extended-workflow.md	변경 필요 → §9.2 update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_req
 verified	-	kiwi-tdd/SKILL.md	d — the marker tool refuses a verified requirement, so do not promote
 verified	-	kiwi-tdd/SKILL.md	ent, and only then raise it to verified — the marker tool refuses a v
 verified	-	kiwi-tdd/SKILL.md	not promote the requirement as verified; --auto does not lift it. Th
@@ -2138,12 +2180,13 @@ discarded	-	kiwi-srs-from-code/references/extended-workflow.md	| file | requirem
 discarded	-	kiwi-srs-from-code/references/extended-workflow.md	| 처리 | update_status 로 discarded + Change Notes "거짓 사실 진술" | u
 discarded	-	kiwi-srs/SKILL.md	SOT 로 간주. 인덱스 (00.index.md) (discarded)/(draft) 접미사도 speckiwi mutat
 discarded	-	kiwi-srs/SKILL.md	]) 적용을 skip — speckiwi Status=discarded + add_completed_work Change
-discarded	-	kiwi-srs/references/extended-workflow.md	- update 분류 시 discarded REQ에 NEW-ID 참조 명시
-discarded	-	kiwi-srs/references/extended-workflow.md	- update 시 기존 REQ는 discarded (재사용 금지)
 discarded	-	kiwi-srs/references/extended-workflow.md	= update 이면서 영향 REQ status = discarded | "기존 REQ {X} discarded. NEW-ID
-discarded	-	kiwi-srs/references/extended-workflow.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4)
+discarded	-	kiwi-srs/references/extended-workflow.md	ate 분류 중 대체(쪼개기·다른 요구로 바꾸기) 갈래는 discarded REQ에 NEW-ID 참조 명시, 제자리 수정 갈래는 C
+discarded	-	kiwi-srs/references/extended-workflow.md	ement 한 번으로 후속 요구를 만들고 기존 요구를 discarded 로 바꿀 수도 있다(그때는 2~4단계를 따로 부르지 않
+discarded	-	kiwi-srs/references/extended-workflow.md	equirement + 기존 update_status(discarded) (SRS-MD §11.4-3·§11.4-4)
 discarded	-	kiwi-srs/references/extended-workflow.md	tatus = discarded | "기존 REQ {X} discarded. NEW-ID 가 SoT — 의존 REQ trace 갱신
 discarded	-	kiwi-srs/references/extended-workflow.md	te_status { id: REQ-X, status: "discarded" } — Change Notes에 NEW-ID 참조 (
+discarded	-	kiwi-srs/references/extended-workflow.md	§11.4-3). 쪼개기·대체일 때만 기존 REQ 를 discarded 로 둔다(SRS-MD §11.4-4)
 discarded	-	kiwi-srs/references/extended-workflow.md	— 이번 실행이 추가한 요구는 update_status(discarded) 로, 이번 실행이 더한 AC 는 그 AC 를 뺀 목록
 draft	-	_shared/kiwi/auto-option.md	le-gate-draft is retired — draft blocking was replaced by per-RE
 draft	-	_shared/kiwi/feasibility-policy-schema-v1.md	then.stability must be one of draft, evolving, stable, frozen
@@ -2355,6 +2398,7 @@ frozen	-	kiwi-srs-sync/references/extended-workflow.md	(§9 의 new-scope (1)/(3
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	ance_criterion: REQ 의 Stability=frozen 이면 차단 + 사용자 게이트 3옵션: (1) 해당 mut
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	y > 제안 stability 면 backward 차단 (frozen → evolving 금지). 단 deprecated 로의
 frozen	-	kiwi-srs-sync/references/extended-workflow.md	사용자가 별도로 update_stability 강등 (frozen→deprecated 또는 명시적 unfreeze 의사결정
+frozen	-	kiwi-srs/references/extended-workflow.md	ty 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	iant_digest": "sha256:…over the frozen block…",
 frozen	card-frozen-block	_shared/kiwi/run-ledger.md	그 값을 뺀 카드 페이로드에 card write 가 frozen 블록 위에서 계산해 조용한 설계 드리프트를 시끄럽게 만
 frozen	card-frozen-block	kiwi-orchestrator/SKILL.md	frozen 블록에 기록 게이트: integratio
@@ -2461,9 +2505,15 @@ implemented	-	kiwi-srs-sync/SKILL.md	ion (AC 보강) + update_status (implemente
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	5. update_status — implemented / verified 전이 (§0번 사전 검증 통과한 것만
 implemented	-	kiwi-srs-sync/references/extended-workflow.md	us 면 backward 차단 (예: verified → implemented 금지)
 implemented	-	kiwi-srs/SKILL.md	depends_on 대상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이
+implemented	-	kiwi-srs/SKILL.md	tion_site Code trace 를 달아도 내린 implemented 상태를 그대로 둔다 |
 implemented	-	kiwi-srs/SKILL.md	드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Codex clarificat
 implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Codex clarificat
+implemented	-	kiwi-srs/references/extended-workflow.md	5. 상태는 내린 implemented 로 두고, 재승격은 리뷰 홉 --close-reqs
+implemented	-	kiwi-srs/references/extended-workflow.md	rified·stable·frozen 이거나 증거가 있는 implemented 면 이 호출은 confirmDiscardVerified
+implemented	-	kiwi-srs/references/extended-workflow.md	te_status { id: REQ-X, status: "implemented", reason: "{delta}" } 로 내린다 —
+implemented	-	kiwi-srs/references/extended-workflow.md	update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_requirement_fields
 implemented	-	kiwi-srs/references/extended-workflow.md	update_status 로 in_progress/implemented 승격
+implemented	-	kiwi-srs/references/extended-workflow.md	도구는 verified 요구의 세부 편집을 거절한다. implemented 이하인 요구는 상태를 바꾸지 않는다.
 implemented	-	kiwi-srs/references/extended-workflow.md	토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi-srs → $kiw
 implemented	-	kiwi-tdd/SKILL.md	romote the step requirement as implemented, mark the AC and add a non-tes
 in_progress	-	_shared/kiwi/feasibility-policy-schema-v1.md	| blocked | status is in_progress, implemented, or verified
@@ -2488,8 +2538,8 @@ in_progress	-	kiwi-srs-feasibility/SKILL.md	| blocked | status ∈ {in_progress,
 in_progress	-	kiwi-srs-feasibility/references/extended-workflow.md	s_conflict", "current_status": "in_progress" }
 in_progress	-	kiwi-srs-feasibility/references/extended-workflow.md	| FR-TODO-005 | in_progress | blocked | kiwi-coder 중단 검토 |
 in_progress	-	kiwi-srs/SKILL.md	_required = status: planned → in_progress 승격 전 사용자 답변 필수. advisory
-in_progress	-	kiwi-srs/SKILL.md	ed 상한. 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Cod
-in_progress	-	kiwi-srs/SKILL.md	| 위 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Cod
+in_progress	-	kiwi-srs/SKILL.md	| 위 상한 행의 상태에서 update_status(in_progress\|implemented) 호출 시도 | 차단 + Cod
+in_progress	-	kiwi-srs/SKILL.md	§0.G3). 라이브 모드에서 update_status(in_progress\|implemented) 호출 시도 → 차단 + Cod
 in_progress	-	kiwi-srs/references/extended-workflow.md	"AC + trace 검토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi
 in_progress	-	kiwi-srs/references/extended-workflow.md	(이 표가 비어 있어야만 planned → in_progress 승급 가능)
 in_progress	-	kiwi-srs/references/extended-workflow.md	004 | priority 기본값? | planned → in_progress 차단 |
@@ -2515,7 +2565,7 @@ planned	-	kiwi-srs-feasibility/SKILL.md	ibility=blocked + REQ.status ∈ {planne
 planned	-	kiwi-srs-from-code/SKILL.md	FERRED med/high) | - | draft | planned |
 planned	-	kiwi-srs-from-code/SKILL.md	무 (INFERRED low) | - | draft | planned (Phase 4 에서 hallucinated 판정 시
 planned	-	kiwi-srs/SKILL.md	ddition_site 잔존 | status 상한 = planned |
-planned	-	kiwi-srs/SKILL.md	n_site 잔존 시 해당 REQ 의 status 는 planned 상한. 라이브 모드에서 update_status(in
+planned	-	kiwi-srs/SKILL.md	on_site 잔존 시 그 REQ 의 status 는 planned 상한 — 기존 요구를 고치는 update(§9.2 제자
 planned	-	kiwi-srs/SKILL.md	추가. user_required = status: planned → in_progress 승격 전 사용자 답변 필수
 planned	-	kiwi-srs/references/extended-workflow.md	(이 표가 비어 있어야만 planned → in_progress 승급 가능)
 planned	-	kiwi-srs/references/extended-workflow.md	- status: "planned"
@@ -2569,6 +2619,7 @@ stable	-	kiwi-srs-from-code/SKILL.md	path:line + AC 코드 검증 가능 | 없�
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | yes | stable | implemented — add_requireme
 stable	-	kiwi-srs-from-code/SKILL.md	| 완전 | 부분/없음 | stable | implemented |
 stable	-	kiwi-srs-from-code/references/extended-workflow.md	- draft → stable 승격은 사용자가 코드 확정 후 수동 수행
+stable	-	kiwi-srs/references/extended-workflow.md	stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implemented 면
 stable	-	kiwi-srs/references/extended-workflow.md	는 draft 로 demote 됨. 폐기/재작성/수동 stable 복원 중 결정 필요" | §9.2 conflict |
 stable	-	kiwi-srs/references/extended-workflow.md	되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9 b/c/e)
 verified	-	_shared/kiwi/feasibility-policy-schema-v1.md	n_progress, implemented, or verified | keep current stability and r
@@ -2661,12 +2712,17 @@ verified	-	kiwi-srs-sync/references/extended-workflow.md	verified 로 쓰는 제
 verified	-	kiwi-srs-sync/references/extended-workflow.md	는 REQ 는 그 AC 를 사용자 확인 항목으로 보고하고 verified 로 쓰지 않는다 (--auto 로 풀지 않는다)
 verified	-	kiwi-srs-sync/references/extended-workflow.md	으로 멈추면 1~3번은 이미 적용된 채이고 그 REQ 는 verified 로 가지 않는다 — 보고서 6번에 적는다.
 verified	-	kiwi-srs/SKILL.md	상이 이번 run 범위 밖이면서 implemented · verified 가 아니면 오케스트레이터 준비 판정이 dispatch 전
+verified	-	kiwi-srs/references/extended-workflow.md	(같은 요구의 문장을 고쳐도 ID 를 유지한다)과 도구의 verified 수정 안내(내리기 → 수정 → Change Note →
+verified	-	kiwi-srs/references/extended-workflow.md	2. REQ-X 가 verified 면 먼저 update_status { id: REQ-
 verified	-	kiwi-srs/references/extended-workflow.md	E 로 거부한다. REQ-X 의 status 가 이미 verified 이면 이 호출은 MUTATION_DENIED 로 거
+verified	-	kiwi-srs/references/extended-workflow.md	eason: "{delta}" } 로 내린다 — 도구는 verified 요구의 세부 편집을 거절한다. implemented
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status = verified | "기존 REQ {X} 는 verified 라 dr
 verified	-	kiwi-srs/references/extended-workflow.md	ict 이면서 기존 REQ {X} 의 status ≠ verified | "기존 REQ {X} 는 draft 로 demo
+verified	-	kiwi-srs/references/extended-workflow.md	s 만 변경, stability 불변. REQ-X 가 verified·stable·frozen 이거나 증거가 있는 implem
 verified	-	kiwi-srs/references/extended-workflow.md	th trace link 만 남긴 뒤 6단계 보고에서 "verified REQ 와 충돌하여 보류 불가" 를 사용자에게 함께 보고
 verified	-	kiwi-srs/references/extended-workflow.md	us = verified | "기존 REQ {X} 는 verified 라 draft demote 를 시도하지 않았음 (u
 verified	-	kiwi-srs/references/extended-workflow.md	| 서로 모순되는 두 문장의 인용 | 신규 REQ ↔ verified/stable REQ 모순, REQ 내부 모순(axis 9
+verified	-	kiwi-srs/references/extended-workflow.md	변경 필요 → §9.2 update 의 제자리 수정 갈래(verified 면 implemented 로 내리고 edit_req
 verified	-	kiwi-tdd/SKILL.md	d — the marker tool refuses a verified requirement, so do not promote
 verified	-	kiwi-tdd/SKILL.md	ent, and only then raise it to verified — the marker tool refuses a v
 verified	-	kiwi-tdd/SKILL.md	not promote the requirement as verified; --auto does not lift it. Th
