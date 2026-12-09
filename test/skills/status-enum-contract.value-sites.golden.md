@@ -61,6 +61,7 @@ deprecated	-	kiwi-commit-auto-push/SKILL.md	| deprecated | WARN 만 출력하고
 deprecated	-	kiwi-commit-auto-push/SKILL.md	자체는 자동 — clarification), draft/deprecated stability WARN 시 trailer skip v
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
 deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
+deprecated	-	kiwi-pipeline/SKILL.md	구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	- §4 lifecycle gate deprecated/frozen 차단 (draft 는 §4.3 요구
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
@@ -163,7 +164,7 @@ draft	-	kiwi-orchestrator/SKILL.md	가 그것을 재사용한다 — 다시 저�
 draft	-	kiwi-orchestrator/SKILL.md	게 여기 적는다. 그 스킬이 구현 가능성을 낮게 판정해 draft 로 남기면 3.c′ 는 여전히 멈추며, 그때 멈추는 것
 draft	-	kiwi-orchestrator/SKILL.md	노드를 스케줄하기 직전에 --req-filter <그 draft 요구> 로 올린다(parallel-waves.md
 draft	-	kiwi-orchestrator/SKILL.md	있거나 노드의 요구가 빠졌으면(kiwi-sds 가 draft 등으로 범위에서 뺀 요구) child-pipeline
-draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다.
+draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다. 부를 때는 kiwi-s
 draft	-	kiwi-pipeline/SKILL.md	kiwi-srs 가 방금 작성·갱신한 요구사항이 draft stability 이거나 implementabilit
 draft	-	kiwi-pm/SKILL.md	# draft 만 남은 경우 — SDS 는 나눌 수 없으므로 실행하지
 draft	-	kiwi-pm/SKILL.md	### 4.2 interactive 2지선다 (draft 차단 시)
@@ -537,6 +538,8 @@ stable	-	kiwi-coder/SKILL.md	- evolving / stable: 진행 가능.
 stable	-	kiwi-commit-auto-pr/SKILL.md	stability: stable (정상)
 stable	-	kiwi-commit-auto-push/SKILL.md	stability: stable (정상)
 stable	-	kiwi-commit-auto-push/SKILL.md	| evolving / stable | 정상 진행 | 정상 진행 (TASK_DONE 으로
+stable	-	kiwi-pipeline/SKILL.md	사이클의 요구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해
+stable	-	kiwi-pipeline/SKILL.md	제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의 stable 승급 질문은 그대로 남는다.
 stable	-	kiwi-pm/SKILL.md	"REQ-CORE-002": "stable"
 stable	-	kiwi-pm/SKILL.md	SOT 로 참조. 진행 가능 = evolving / stable 만. 요구 집합 실행은 draft · deprec
 stable	-	kiwi-pm/SKILL.md	ability lifecycle gate(evolving/stable 만 진행 — --sds 면 speckiwi sds che
@@ -754,6 +757,7 @@ deprecated	-	kiwi-hot-fix/SKILL.md	draft or deprecated, halt unless the user exp
 deprecated	-	kiwi-hot-fix/SKILL.md	lifecycle-gate-draft | draft/deprecated impacted REQ cannot be implemen
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
 deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
+deprecated	-	kiwi-pipeline/SKILL.md	구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
 deprecated	-	kiwi-pm/SKILL.md	kiwi-sds 요구 필터로 돌려보낸다 (§3.6), deprecated / frozen 은 즉시 HALT.
@@ -858,7 +862,7 @@ draft	-	kiwi-orchestrator/SKILL.md	가 그것을 재사용한다 — 다시 저�
 draft	-	kiwi-orchestrator/SKILL.md	게 여기 적는다. 그 스킬이 구현 가능성을 낮게 판정해 draft 로 남기면 3.c′ 는 여전히 멈추며, 그때 멈추는 것
 draft	-	kiwi-orchestrator/SKILL.md	노드를 스케줄하기 직전에 --req-filter <그 draft 요구> 로 올린다(parallel-waves.md
 draft	-	kiwi-orchestrator/SKILL.md	있거나 노드의 요구가 빠졌으면(kiwi-sds 가 draft 등으로 범위에서 뺀 요구) child-pipeline
-draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다.
+draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다. 부를 때는 kiwi-s
 draft	-	kiwi-pipeline/SKILL.md	kiwi-srs 가 방금 작성·갱신한 요구사항이 draft stability 이거나 implementabilit
 draft	-	kiwi-pm/SKILL.md	- draft REQ 목록은 skip 목록으로 보고한다 (worklog
 draft	-	kiwi-pm/SKILL.md	- 요구 집합 실행은 draft REQ 를 빼고 남은 집합으로 돈다(남은 요구가 없으면
@@ -1238,6 +1242,8 @@ stable	-	_shared/kiwi/feasibility-policy-schema-v1.md	| has_verification: true |
 stable	-	kiwi-coder/SKILL.md	- evolving / stable: 진행 가능.
 stable	-	kiwi-commit-auto-push/references/extended-workflow.md	stability: stable (정상)
 stable	-	kiwi-commit-auto-push/references/extended-workflow.md	| evolving / stable | 정상 진행 | 정상 진행 (TASK_DONE 으로
+stable	-	kiwi-pipeline/SKILL.md	사이클의 요구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해
+stable	-	kiwi-pipeline/SKILL.md	제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의 stable 승급 질문은 그대로 남는다.
 stable	-	kiwi-pm/SKILL.md	"REQ-CORE-002": "stable"
 stable	-	kiwi-pm/SKILL.md	SOT 로 참조. 진행 가능 = evolving / stable 만. 요구 집합 실행은 draft · deprec
 stable	-	kiwi-pm/SKILL.md	ability lifecycle gate(evolving/stable 만 진행 — --sds 면 speckiwi sds che
@@ -1446,6 +1452,7 @@ deprecated	-	kiwi-hot-fix/SKILL.md	draft or deprecated, halt unless the user exp
 deprecated	-	kiwi-hot-fix/SKILL.md	lifecycle-gate-draft | draft/deprecated impacted REQ cannot be implemen
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
 deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
+deprecated	-	kiwi-pipeline/SKILL.md	구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
 deprecated	-	kiwi-pm/SKILL.md	kiwi-sds 요구 필터로 돌려보낸다 (§3.6), deprecated / frozen 은 즉시 HALT.
@@ -1546,7 +1553,7 @@ draft	-	kiwi-orchestrator/SKILL.md	가 그것을 재사용한다 — 다시 저�
 draft	-	kiwi-orchestrator/SKILL.md	게 여기 적는다. 그 스킬이 구현 가능성을 낮게 판정해 draft 로 남기면 3.c′ 는 여전히 멈추며, 그때 멈추는 것
 draft	-	kiwi-orchestrator/SKILL.md	노드를 스케줄하기 직전에 --req-filter <그 draft 요구> 로 올린다(parallel-waves.md
 draft	-	kiwi-orchestrator/SKILL.md	있거나 노드의 요구가 빠졌으면(kiwi-sds 가 draft 등으로 범위에서 뺀 요구) child-pipeline
-draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다.
+draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다. 부를 때는 kiwi-s
 draft	-	kiwi-pipeline/SKILL.md	kiwi-srs 가 방금 작성·갱신한 요구사항이 draft stability 이거나 implementabilit
 draft	-	kiwi-pm/SKILL.md	- draft REQ 목록은 skip 목록으로 보고한다 (worklog
 draft	-	kiwi-pm/SKILL.md	- 요구 집합 실행은 draft REQ 를 빼고 남은 집합으로 돈다(남은 요구가 없으면
@@ -1911,6 +1918,8 @@ stable	-	_shared/kiwi/feasibility-policy-schema-v1.md	| has_verification: true |
 stable	-	kiwi-coder/SKILL.md	- evolving / stable: 진행 가능.
 stable	-	kiwi-commit-auto-push/references/extended-workflow.md	stability: stable (정상)
 stable	-	kiwi-commit-auto-push/references/extended-workflow.md	| evolving / stable | 정상 진행 | 정상 진행 (TASK_DONE 으로
+stable	-	kiwi-pipeline/SKILL.md	사이클의 요구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해
+stable	-	kiwi-pipeline/SKILL.md	제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의 stable 승급 질문은 그대로 남는다.
 stable	-	kiwi-pm/SKILL.md	"REQ-CORE-002": "stable"
 stable	-	kiwi-pm/SKILL.md	SOT 로 참조. 진행 가능 = evolving / stable 만. 요구 집합 실행은 draft · deprec
 stable	-	kiwi-pm/references/extended-workflow.md	| 진행 가능 | evolving / stable | OK |
@@ -2117,6 +2126,7 @@ deprecated	-	kiwi-hot-fix/SKILL.md	draft or deprecated, halt unless the user exp
 deprecated	-	kiwi-hot-fix/SKILL.md	lifecycle-gate-draft | draft/deprecated impacted REQ cannot be implemen
 deprecated	-	kiwi-orchestrator/SKILL.md	({target}) 호출에서 stability 가 deprecated 또는 frozen 인 요구 |
 deprecated	-	kiwi-orchestrator/SKILL.md	않는다: 저장소 밖에 쓰는 작업, Stability 가 deprecated 나 frozen 인 요구를 고치는 작업, 되돌릴 수
+deprecated	-	kiwi-pipeline/SKILL.md	구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의
 deprecated	-	kiwi-pm/SKILL.md	- deprecated / frozen → 즉시 HALT (정책 위반 /
 deprecated	-	kiwi-pm/SKILL.md	ATE(state, args) # §4 — draft/deprecated/frozen 차단
 deprecated	-	kiwi-pm/SKILL.md	kiwi-sds 요구 필터로 돌려보낸다 (§3.6), deprecated / frozen 은 즉시 HALT.
@@ -2218,7 +2228,7 @@ draft	-	kiwi-orchestrator/SKILL.md	가 그것을 재사용한다 — 다시 저�
 draft	-	kiwi-orchestrator/SKILL.md	게 여기 적는다. 그 스킬이 구현 가능성을 낮게 판정해 draft 로 남기면 3.c′ 는 여전히 멈추며, 그때 멈추는 것
 draft	-	kiwi-orchestrator/SKILL.md	노드를 스케줄하기 직전에 --req-filter <그 draft 요구> 로 올린다(parallel-waves.md
 draft	-	kiwi-orchestrator/SKILL.md	있거나 노드의 요구가 빠졌으면(kiwi-sds 가 draft 등으로 범위에서 뺀 요구) child-pipeline
-draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다.
+draft	-	kiwi-pipeline/SKILL.md	bility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다. 부를 때는 kiwi-s
 draft	-	kiwi-pipeline/SKILL.md	kiwi-srs 가 방금 작성·갱신한 요구사항이 draft stability 이거나 implementabilit
 draft	-	kiwi-pm/SKILL.md	- draft REQ 목록은 skip 목록으로 보고한다 (worklog
 draft	-	kiwi-pm/SKILL.md	- 요구 집합 실행은 draft REQ 를 빼고 남은 집합으로 돈다(남은 요구가 없으면
@@ -2584,6 +2594,8 @@ stable	-	_shared/kiwi/feasibility-policy-schema-v1.md	| has_verification: true |
 stable	-	kiwi-coder/SKILL.md	- evolving / stable: 진행 가능.
 stable	-	kiwi-commit-auto-push/references/extended-workflow.md	stability: stable (정상)
 stable	-	kiwi-commit-auto-push/references/extended-workflow.md	| evolving / stable | 정상 진행 | 정상 진행 (TASK_DONE 으로
+stable	-	kiwi-pipeline/SKILL.md	사이클의 요구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해
+stable	-	kiwi-pipeline/SKILL.md	제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의 stable 승급 질문은 그대로 남는다.
 stable	-	kiwi-pm/SKILL.md	"REQ-CORE-002": "stable"
 stable	-	kiwi-pm/SKILL.md	SOT 로 참조. 진행 가능 = evolving / stable 만. 요구 집합 실행은 draft · deprec
 stable	-	kiwi-pm/SKILL.md	ability lifecycle gate(evolving/stable 만 진행 — --sds 면 speckiwi sds che

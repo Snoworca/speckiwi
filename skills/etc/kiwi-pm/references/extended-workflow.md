@@ -325,8 +325,9 @@ FUNCTION T_FINAL_SRS_MUTATION(state, args):
             proposals.append({ req_id: req_id, from: req.status, to: "implemented" })
 
     # 3. 사용자 승인 (--auto 면 자동, 단 backward transition 차단)
+    # --review-hop-owned-by-parent(kiwi-pipeline 사이클)면 묻지 않고 FR-FLOW-194 AC-7(`--sds` 면 AC-9)대로 승급한다 — 역방향 차단·dryRun·validate_spec 게이트는 그대로 둔다
     IF proposals:
-        IF NOT args.auto:
+        IF NOT args.auto AND NOT args.review_hop_owned_by_parent:
             choice = User clarification gate(
                 f"T-final 제안: {len(proposals)} 개 REQ 를 implemented 로 승급?",
                 details=proposals,

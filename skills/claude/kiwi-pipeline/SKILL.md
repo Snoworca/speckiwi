@@ -162,7 +162,7 @@ Phase 5  : 통계 출력 + 자기 이벤트 emit
 
 ### 2.5.1 조건부 feasibility (AC-2)
 
-`kiwi-srs` 가 방금 작성·갱신한 요구사항이 **draft** stability 이거나 implementability(구현 가능성)가 **unverified**(미검증) 인 경우에만 `kiwi-srs-feasibility` 를 실행한다. 신규 요구사항이 모두 evolving 이상 + 구현 가능성 확인 상태면 feasibility 단계를 **skip**(생략)하고 곧바로 `kiwi-pm` 으로(`--sds` 면 `kiwi-sds` 로) 진행한다. 즉 feasibility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다.
+`kiwi-srs` 가 방금 작성·갱신한 요구사항이 **draft** stability 이거나 implementability(구현 가능성)가 **unverified**(미검증) 인 경우에만 `kiwi-srs-feasibility` 를 실행한다. 신규 요구사항이 모두 evolving 이상 + 구현 가능성 확인 상태면 feasibility 단계를 **skip**(생략)하고 곧바로 `kiwi-pm` 으로(`--sds` 면 `kiwi-sds` 로) 진행한다. 즉 feasibility 는 conditional(조건부) 단계이며, draft/미검증 요구가 없으면 건너뛴다. 부를 때는 `kiwi-srs-feasibility --req-filter <사이클 요구 ID>` 로 이 사이클의 요구만 평가한다 — 이 사이클과 무관한 요구의 stable·deprecated 제안이 질문에 오르지 않게 하기 위해서다. 평가 결과의 stable 승급 질문은 그대로 남는다.
 
 ### 2.5.2 skip-authoring / resume-from-stage 진입
 

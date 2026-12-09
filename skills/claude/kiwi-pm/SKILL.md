@@ -37,7 +37,7 @@ pipeline 이벤트 기록의 **정상 경로**는 MCP `workflow_pipeline_emit` �
 | §0.5 | **메인 세션의 직접 파일 수정 금지** — PM 은 코드 파일도 SDS 도 수정하지 않고, 자기 상태 파일(`pm-state.json` · `pm.lock` · `reports/`)만 쓴다. PM 은 자동 commit 하지 않는다 — `--commit-lane-work` 를 명시한 오케스트레이션 실행이 그 **유일한 예외**다 (§1.5) |
 | §0.6 | **Mock 검출은 kiwi-coder 책임** (kiwi-coder §0.6). PM 은 무대응 |
 | §0.7 | **실행 단위 = 호출 하나 = kiwi-coder 실행 하나**. 기본은 요구 ID 집합 하나, `--sds` 면 SDS 하나다. PM 은 집합이나 SDS 를 나누거나 합치지 않는다 — 한 실행에 너무 큰 SDS 는 `/kiwi-sds` 가 여러 SDS 로 나눈다 (kiwi-coder §0.15 정합) |
-| §0.8 | **사용자 확인 의무** — 다음 시점에 `AskUserQuestion` 강제: ① lifecycle gate 차단 (§4) ② NEEDS_USER severity=business-decision (§5.1) ③ T-final mutation 제안 승인 (§6.2) ④ MCP 미가용 시 진행 동의 ⑤ `--sds` 실행의 SDS SHA256 mismatch on `--resume` (§5.4) |
+| §0.8 | **사용자 확인 의무** — 다음 시점에 `AskUserQuestion` 강제: ① lifecycle gate 차단 (§4) ② NEEDS_USER severity=business-decision (§5.1) ③ T-final mutation 제안 승인 (§6.2) — `--review-hop-owned-by-parent` 로 불린 실행은 묻지 않고 §6.2 의 승급 규칙(FR-FLOW-194 AC-7, `--sds` 면 AC-9)대로 승급한다 ④ MCP 미가용 시 진행 동의 ⑤ `--sds` 실행의 SDS SHA256 mismatch on `--resume` (§5.4) |
 | §0.9 | **외부 모듈 영향 처리는 kiwi-coder 책임** (kiwi-coder §0.G2). 자식이 `NEEDS_USER + severity=business-decision` 으로 PM 에 버블업하면 §5 가드레일 적용 |
 | §0.10 | **CLAUDE.md §6 시그니처 금지** + **§7 변경 이력 금지**. 본 스킬 본문에 `## 변경 이력` / `## Changelog` / `### v0.x.y` 섹션 없음 — git history 가 SSOT. 커밋 메시지·코드 주석·산출물 어디에도 AI 식별 정보 금지 |
 | §0.11 | **`.kiwi/sessions/{run_id}/pm-state.json` 영속 의무**. 실행 종료 / NEEDS_USER 버블업 / FAILED / `--resume` 진입 / lifecycle gate 평가 직후 SAVE_STATE. 손상 시 `.bak` 복구 (§7.2) |
@@ -878,8 +878,9 @@ FUNCTION T_FINAL_SRS_MUTATION(state, args):
             proposals.append({ req_id: req_id, from: req.status, to: "implemented" })
 
     # 3. 사용자 승인 (--auto 면 자동, 단 backward transition 차단)
+    # --review-hop-owned-by-parent(kiwi-pipeline 사이클)면 묻지 않고 FR-FLOW-194 AC-7(`--sds` 면 AC-9)대로 승급한다 — 역방향 차단·dryRun·validate_spec 게이트는 그대로 둔다
     IF proposals:
-        IF NOT args.auto:
+        IF NOT args.auto AND NOT args.review_hop_owned_by_parent:
             choice = AskUserQuestion(
                 f"T-final 제안: {len(proposals)} 개 REQ 를 implemented 로 승급?",
                 details=proposals,
