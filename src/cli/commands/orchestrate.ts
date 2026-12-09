@@ -1044,7 +1044,7 @@ function takeoverOptions(options: Record<string, unknown>): Takeover | undefined
   }
   if (typeof completed !== "string") throw new OperationalError(`--reason ${HUMAN_TAKEOVER_GATE} needs --completed <steps> ("" when no step is done)`);
   if (typeof remaining !== "string") throw new OperationalError(`--reason ${HUMAN_TAKEOVER_GATE} needs --remaining <steps>`);
-  const steps = (list: string) => (list === "" ? [] : list.split(","));
+  const steps = (list: string) => (list === "" ? [] : list.split(",").map((step) => step.trim()));
   const takeover = { completed: steps(completed), remaining: steps(remaining) };
   const problem = takeoverProblem(takeover.completed, takeover.remaining, ["--completed", "--remaining"]);
   if (problem !== null) throw new OperationalError(problem);

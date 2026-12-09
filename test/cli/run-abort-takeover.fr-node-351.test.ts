@@ -83,6 +83,7 @@ describe("FR-NODE-351 AC-2 — the lists are steps, given together, and only wit
     ["a repeated step", ["--reason", TAKEOVER, "--completed", "freeze-design,freeze-design", "--remaining", "dispatch-lane"], "freeze-design"],
     ["a step in both lists", ["--reason", TAKEOVER, "--completed", "freeze-design", "--remaining", "freeze-design,dispatch-lane"], "freeze-design"],
     ["an empty entry", ["--reason", TAKEOVER, "--completed", "freeze-design,,decompose-waves", "--remaining", "dispatch-lane"], "--completed"],
+    ["an entry that is only spaces after trimming", ["--reason", TAKEOVER, "--completed", "freeze-design", "--remaining", "dispatch-lane, "], "--remaining"],
     ["abort-run as a step", ["--reason", TAKEOVER, "--completed", "freeze-design", "--remaining", "abort-run"], "abort-run"]
   ])("FR-NODE-351 AC-2: %s is a usage error that writes nothing and keeps the lock", async (_name, args, named) => {
     const root = await lockedRoot();
@@ -92,6 +93,14 @@ describe("FR-NODE-351 AC-2 — the lists are steps, given together, and only wit
     expect(JSON.stringify(refused.payload)).toContain(named);
     expect(await journal(root)).toBe(before);
     expect(await holder(root)).toBe("fr-node-351-test");
+  });
+
+  it("FR-NODE-351 AC-2: each entry is trimmed of surrounding spaces, so a list typed with spaces after its commas is taken", async () => {
+    const root = await lockedRoot();
+    const done = await abort(root, "--reason", TAKEOVER, "--completed", "intake-document, freeze-design", "--remaining", " dispatch-lane ,promote-requirements");
+    expect(done.exit, JSON.stringify(done.payload)).toBe(0);
+    expect((await lastLine(root)).takeover).toEqual({ completed: ["intake-document", "freeze-design"], remaining: ["dispatch-lane", "promote-requirements"] });
+    expect(await holder(root)).toBeUndefined();
   });
 });
 
