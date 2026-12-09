@@ -977,6 +977,16 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
       "Finish the merge: keep the right side of each conflict and delete the <<<<<<<, |||||||, ======= and >>>>>>> lines. In the index rollup tables either side will do; run speckiwi sync-index afterwards, which refuses to write while a marker remains."
   },
   {
+    code: "SRS-E080",
+    severity: "error",
+    title: "MCP write fenced",
+    messageTemplate: "{tool} was refused because this session works in another root than the MCP server's startup root",
+    sourceRule: "FR-MCP-079",
+    since: "v5.12.2",
+    remediation:
+      "Read and write the working root with the speckiwi CLI run from that root as its working directory; name workspaceRoot on a run-record tool; declare the startup root with declare_working_root, or restart the session, to lift the fence."
+  },
+  {
     code: "SRS-W076",
     severity: "warning",
     title: "SRS mutation lock left after its mutation",

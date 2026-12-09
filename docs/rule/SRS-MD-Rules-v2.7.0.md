@@ -1723,6 +1723,7 @@ Validation items:
 | `SRS-E077` | error | MCP server unbound |
 | `SRS-E078` | error | Duplicate acceptance criterion number |
 | `SRS-E079` | error | Unresolved Git conflict marker |
+| `SRS-E080` | error | MCP write fenced |
 | `SRS-W001` | warning | Rationale section missing |
 | `SRS-W002` | warning | Target is not registered |
 | `SRS-W003` | warning | Related Docs local link missing |

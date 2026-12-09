@@ -171,7 +171,7 @@ describe("FR-NODE-222 AC-5 — CLI and MCP reach the same core", () => {
     // 114 since 5.3.6 added `add_related_doc`, `add_change_note` (FR-MCP-049), `edit_acceptance_criterion` and `append_acceptance_criterion` (FR-MCP-072).
     // 118 since 5.5.2 added `mark_acceptance_criterion_non_test` and `unmark_acceptance_criterion_non_test` (FR-NODE-315);
     // 116 since 5.4.0 added `retarget_requirements` (FR-MCP-073); 115 since 5.3.7 added `set_target_description` (FR-NODE-276).
-    // 119 since 5.10.0 added `set_code_comments` (IR-CLI-121).
-    expect(renderToolNames()).toHaveLength(119);
+    // 119 since 5.10.0 added `set_code_comments` (IR-CLI-121); 120 since 5.12.2 added `declare_working_root` (FR-MCP-079).
+    expect(renderToolNames()).toHaveLength(120);
   });
 });

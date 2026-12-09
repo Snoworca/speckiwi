@@ -61,7 +61,7 @@ export function createMcpServer(deps: McpDependencies): McpServerHandle {
     ...server,
     registerTool: (name, handler, metadata) =>
       isReadOnlyTool(name)
-        ? server.registerTool(name, handler, metadata)
+        ? server.registerTool(name, handler, { ...metadata, readOnly: true })
         : server.registerTool(name, refusingUndeclaredArguments(name, handler), {
           ...metadata,
           workspaceRootRefusal: metadata?.workspaceRootRefusal ?? WRITE_TOOL_WORKSPACE_ROOT_REFUSAL
@@ -71,7 +71,22 @@ export function createMcpServer(deps: McpDependencies): McpServerHandle {
   registerMutationTools(registrar, deps);
   registerPrdTools(registrar, deps);
   registerResources(registrar, deps);
+  registrar.registerTool("declare_working_root", declareWorkingRootHandler(server), { fenceExempt: true });
   return server;
+}
+
+/**
+ * A session working in another root tells the server so, and the server fences its own writes;
+ * the root it answers for never moves. @req FR-MCP-079 AC-1 AC-2 AC-5
+ */
+function declareWorkingRootHandler(server: McpServerHandle): McpToolHandler {
+  return async (input) => {
+    const workingRoot = input.workingRoot;
+    if (typeof workingRoot !== "string" || workingRoot.trim().length === 0 || !path.isAbsolute(workingRoot)) {
+      return mcpFailure("USAGE", "declare_working_root needs workingRoot, the absolute path workspace.root of `speckiwi doctor --json` reports in the session's working directory; nothing was changed");
+    }
+    return { ok: true, value: await server.declareWorkingRoot(workingRoot) };
+  };
 }
 
 /**
@@ -198,6 +213,9 @@ function withPerCallWorkspaceRoot(
 
 export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPerCallWorkspaceRoot({
   mcp_workspace_info: { includeAllDiagnostics: INCLUDE_ALL_DIAGNOSTICS_SCHEMA },
+  declare_working_root: {
+    workingRoot: z.string().describe("absolute path: workspace.root of `speckiwi doctor --json` run in the session's working directory")
+  },
   list_requirements: {
     target: z.string().optional(),
     status: z.string().optional(),

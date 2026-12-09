@@ -3,6 +3,7 @@ import {
   decideWorkspaceRoot,
   hasSrsIndex,
   isWorkspaceScope,
+  sameDirectory,
   srsDestination,
   SRS_INDEX_RELATIVE,
   type WorkspaceRootReason,
@@ -76,13 +77,31 @@ export interface McpToolMetadata {
   workspaceScope?: WorkspaceScope;
   callerPathKeys?: readonly string[];
   workspaceRootRefusal?: { reason: WorkspaceRootReason; message: string; recovery?: string };
+  /** Set by the server's registration seam from its read-only list; the write fence lets these answer. @req FR-MCP-079 AC-3 */
+  readOnly?: boolean;
+  /** Only `declare_working_root`: the tool that lifts the fence must answer while it is on. @req FR-MCP-079 AC-3 */
+  fenceExempt?: boolean;
   [key: string]: unknown;
+}
+
+/** What declaring a working root answers. @req FR-MCP-079 AC-1 AC-2 */
+export interface WorkingRootDeclaration {
+  readonly matched: boolean;
+  readonly fenced: boolean;
+  readonly startupRoot: string;
+  readonly workingRoot: string;
+  readonly recovery?: string;
 }
 
 export interface McpServerHandle {
   tools: Record<string, McpToolHandler>;
   resourceTemplates: string[];
   toolKinds: Record<string, MutationToolKind>;
+  /**
+   * Compares `workingRoot` with the startup root and turns this process's write fence on when they
+   * differ, off when they match. The root any tool answers for never moves. @req FR-MCP-079
+   */
+  declareWorkingRoot(workingRoot: string): Promise<WorkingRootDeclaration>;
   registerTool(name: string, handler: McpToolHandler, metadata?: McpToolMetadata): void;
   registerResource(template: string, handler: McpToolHandler): void;
   callTool(name: string, input: Record<string, unknown>): Promise<unknown>;
@@ -266,8 +285,38 @@ export function createTestMcpServer(deps: McpDependencies): McpServerHandle {
     return { context: { root: decision.root, rootSource: "per-call-workspace-root", workspace: identity }, identity };
   };
 
-  const guard = (handler: McpToolHandler, metadata?: McpToolMetadata): McpToolHandler => async (input) => {
+  /** The working root a session declared when it differs from the startup root; null while unfenced. @req FR-MCP-079 */
+  let fencedWorkingRoot: string | null = null;
+
+  const fenceRecovery = (workingRoot: string): string =>
+    `This session works in ${workingRoot}, not in ${startupRoot}, the root this MCP server was started in. Read and write that root with the \`speckiwi\` CLI run from ${workingRoot} as its working directory, and confirm the checkout from workspace.root of \`speckiwi doctor --json\` run there; run-record tools may still be called here when they name workspaceRoot.`;
+
+  /**
+   * Whether the write fence refuses this call: a tool that is not read-only, and a run-record tool
+   * that takes `workspaceRoot` but was called without it, would answer for the startup root while
+   * the session works elsewhere. @req FR-MCP-079 AC-3 AC-4
+   */
+  const fenceRefusal = (name: string, input: Record<string, unknown>, metadata: McpToolMetadata | undefined): unknown => {
+    if (fencedWorkingRoot === null || metadata?.fenceExempt) return null;
+    const runRecord = /^(workflow|orchestrate)_/.test(name) && metadata?.workspaceScope === "worktree-local";
+    if (runRecord ? "workspaceRoot" in input : metadata?.readOnly === true) return null;
+    const message = runRecord
+      ? `${name} was called without workspaceRoot while this session works in another root, so it would answer for the root this MCP server was started in.`
+      : `${name} writes and this session works in another root, so the write would land in the root this MCP server was started in; nothing was written.`;
+    return {
+      ok: false,
+      error: { code: "MCP_WRITE_FENCED", message },
+      diagnostics: [{ code: "SRS-E080", severity: "error", message, details: { tool: name, startupRoot, workingRoot: fencedWorkingRoot } }],
+      diagnosticsSummary: { errors: 1, warnings: 0, byCode: { "SRS-E080": 1 } },
+      mcpWorkspace: startupIdentity,
+      recovery: { message: fenceRecovery(fencedWorkingRoot) }
+    };
+  };
+
+  const guard = (name: string, handler: McpToolHandler, metadata?: McpToolMetadata): McpToolHandler => async (input) => {
     if (deps.unbound) return unboundRefusal(deps.unbound);
+    const fenced = fenceRefusal(name, input, metadata);
+    if (fenced !== null) return fenced;
     const admitted = await admit(input, metadata);
     if ("refused" in admitted) return admitted.refused;
     return attachWorkspace(await handler(input, admitted.context), admitted.identity);
@@ -277,15 +326,22 @@ export function createTestMcpServer(deps: McpDependencies): McpServerHandle {
     tools,
     resourceTemplates,
     toolKinds,
+    async declareWorkingRoot(workingRoot) {
+      const matched = await sameDirectory(workingRoot, startupRoot);
+      fencedWorkingRoot = matched ? null : path.resolve(workingRoot);
+      return matched
+        ? { matched, fenced: false, startupRoot, workingRoot }
+        : { matched, fenced: true, startupRoot, workingRoot: fencedWorkingRoot as string, recovery: fenceRecovery(fencedWorkingRoot as string) };
+    },
     registerTool(name, handler, metadata) {
-      tools[name] = guard(handler, metadata);
+      tools[name] = guard(name, handler, metadata);
       if (metadata?.kind && VALID_KINDS.includes(metadata.kind)) {
         toolKinds[name] = metadata.kind;
       }
     },
     registerResource(template, handler) {
       resourceTemplates.push(template);
-      tools[`resource:${template}`] = guard(handler);
+      tools[`resource:${template}`] = guard(`resource:${template}`, handler, { readOnly: true });
     },
     async callTool(name, input) {
       const handler = tools[name];

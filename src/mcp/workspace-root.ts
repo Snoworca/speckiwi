@@ -61,6 +61,16 @@ function samePath(a: string, b: string): boolean {
   return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
+/**
+ * Whether two absolute paths name one directory, by the comparison the per-call gate uses: each is
+ * resolved through `realpath` (falling back to `path.resolve` for a path that does not exist), then
+ * compared case-insensitively on Windows. @req FR-MCP-079 AC-1
+ */
+export async function sameDirectory(a: string, b: string): Promise<boolean> {
+  const real = async (value: string) => realpath(value).catch(() => path.resolve(value));
+  return samePath(await real(a), await real(b));
+}
+
 function contains(parent: string, candidate: string): boolean {
   const relative = path.relative(parent, candidate);
   if (relative === "") return true;
