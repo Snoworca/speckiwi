@@ -337,6 +337,12 @@ export const SSOT_LITERAL_REGISTRY: readonly SsotLiteralEntry[] = [
     reason: "A prose hint with no version or path shape; FR-NODE-329 AC-4 asserts it by importing it."
   },
   {
+    name: "REQUIREMENT_ID_SECTION_TOOLS",
+    module: "src/core/mutation/requirement-id-availability.ts",
+    role: "unshaped",
+    reason: "Tool names per block section with no version or path shape; FR-NODE-329 AC-4 asserts each one as written."
+  },
+  {
     name: "REQUIREMENT_ID_OPTION_NOTE",
     module: "src/core/mutation/requirement-id-availability.ts",
     role: "unshaped",

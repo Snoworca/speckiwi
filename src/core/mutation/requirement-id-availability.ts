@@ -34,7 +34,18 @@ export const REQUIREMENT_ID_IN_USE_REASON =
 
 /** The order that works when every mention is prose. @req FR-NODE-329 AC-4 */
 export const REQUIREMENT_ID_FORWARD_REFERENCE_HINT =
-  "If the mention is a forward reference to the requirement you are creating, create it first and add the reference afterwards (edit_requirement_fields, edit_acceptance_criterion), or remove the mention, create the requirement, then restore it; for two requirements that refer to each other, create A, then B referring to A, then add the reference to B to A.";
+  "If the mention is a forward reference to the requirement you are creating, create it first and add the reference afterwards, or remove the mention, create the requirement, then restore it; for two requirements that refer to each other, create A, then B referring to A, then add the reference to B to A.";
+
+/**
+ * The tool that edits each block section a text mention can sit in. A section not named here gets no
+ * tool, so the hint never names one that cannot edit it. @req FR-NODE-329 AC-4
+ */
+export const REQUIREMENT_ID_SECTION_TOOLS: Readonly<Record<string, string>> = {
+  Requirement: "edit_requirement_fields (statement)",
+  Rationale: "append_section_note (section: rationale, mode: replace, confirmReplace: true)",
+  "Acceptance Criteria": "edit_acceptance_criterion",
+  "Change Notes": "edit_requirement_table_rows (section: change_notes)"
+};
 
 /** The note the CLI `--requirement-id` help and the MCP `requirementId` description share. @req FR-NODE-329 AC-6 */
 export const REQUIREMENT_ID_OPTION_NOTE =
@@ -97,11 +108,29 @@ function excerptOf(text: string): string {
 
 const KIND_LABELS: Record<RequirementIdMentionKind, string> = { heading: "heading", "discarded-heading": "discarded heading", text: "text mention" };
 
+/**
+ * The section of a body requirement block a line lies in, by the parser's block range and section
+ * heading lines. Step blocks are left out: the section tools find body requirements only.
+ */
+function sectionOf(workspace: ParsedWorkspace, mention: RequirementIdMention): string | undefined {
+  const block = workspace.records.find(
+    (record) => record.filePath === mention.filePath && (record.blockStartLine ?? Infinity) <= mention.line && mention.line <= (record.blockEndLine ?? -Infinity)
+  );
+  const starts = Object.entries(block?.sectionLines ?? {}).filter(([, line]) => line < mention.line);
+  return starts.sort(([, a], [, b]) => b - a)[0]?.[0];
+}
+
+/** ` To edit those mentions: <section> with <tool>; …` for the sections that have a tool, in first-mention order. @req FR-NODE-329 AC-4 */
+function sectionTools(workspace: ParsedWorkspace, mentions: readonly RequirementIdMention[]): string {
+  const sections = [...new Set(mentions.map((mention) => sectionOf(workspace, mention)))].filter((section): section is string => section !== undefined && section in REQUIREMENT_ID_SECTION_TOOLS);
+  return sections.length === 0 ? "" : ` To edit those mentions: ${sections.map((section) => `${section} with ${REQUIREMENT_ID_SECTION_TOOLS[section]}`).join("; ")}.`;
+}
+
 /** `it already appears at <file>:<line> (<kind>: "<excerpt>"), …`, the reason, and the order when every mention is prose. */
-function inUseDetail(mentions: readonly RequirementIdMention[]): string {
+function inUseDetail(workspace: ParsedWorkspace, mentions: readonly RequirementIdMention[]): string {
   const shown = mentions.slice(0, MESSAGE_MENTIONS).map((mention) => `${mention.filePath}:${mention.line} (${KIND_LABELS[mention.kind]}: "${mention.excerpt}")`);
   const more = mentions.length > MESSAGE_MENTIONS ? `, and ${mentions.length - MESSAGE_MENTIONS} more` : "";
-  const order = mentions.every((mention) => mention.kind === "text") ? ` ${REQUIREMENT_ID_FORWARD_REFERENCE_HINT}` : "";
+  const order = mentions.every((mention) => mention.kind === "text") ? ` ${REQUIREMENT_ID_FORWARD_REFERENCE_HINT}${sectionTools(workspace, mentions)}` : "";
   return `it already appears at ${shown.join("; ")}${more}. ${REQUIREMENT_ID_IN_USE_REASON}${order}`;
 }
 
@@ -120,7 +149,7 @@ export function checkRequirementIdAvailable(workspace: ParsedWorkspace, request:
   if (match[2] !== scope) return unavailable(id, "scope", `its scope segment ${match[2]} is not the scope ${scope}`);
   const mentions = mentionsOf(workspace, `${match[1]}-${match[2]}`, Number.parseInt(match[3] ?? "", 10), request.ignoreFile ?? (() => false));
   const [first] = mentions;
-  if (first) return { ...unavailable(id, "in-use", inUseDetail(mentions)), filePath: first.filePath, line: first.line, mentions };
+  if (first) return { ...unavailable(id, "in-use", inUseDetail(workspace, mentions)), filePath: first.filePath, line: first.line, mentions };
   return { ok: true };
 }
 
