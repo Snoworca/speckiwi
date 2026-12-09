@@ -387,6 +387,7 @@ FUNCTION MAIN(args):
                 state.run.status = "done"
                 state.run.result_summary = result.summary
                 state.run.coder_run_id = result.coder_run_id
+                state.run.regression_baseline_path = result.regression_baseline_path
                 state.run.ended_at = NOW()
                 BREAK
               CASE "NEEDS_USER":
@@ -481,6 +482,7 @@ Use $kiwi-coder with --req-filter {state.req_ids 를 쉼표로 이음}{(' --sds 
   "status": "TASK_DONE" | "NEEDS_USER" | "FAILED",
   "coder_run_id": "<kiwi-coder 가 쓴 run_id>",
   "summary": "<1~3줄 요약>",
+  "regression_baseline_path": "<kiwi-coder §3.5 가 돌려준 기준선 파일 경로, 없으면 null>",
 
   // NEEDS_USER 시 필수
   "questions": [

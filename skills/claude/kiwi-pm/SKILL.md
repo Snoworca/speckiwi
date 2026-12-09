@@ -387,6 +387,7 @@ FUNCTION MAIN(args):
                 state.run.status = "done"
                 state.run.result_summary = result.summary
                 state.run.coder_run_id = result.coder_run_id
+                state.run.regression_baseline_path = result.regression_baseline_path
                 state.run.ended_at = NOW()
                 BREAK
               CASE "NEEDS_USER":
@@ -482,6 +483,7 @@ FUNCTION HALT_ON_MISSING_IDS(ids):               # §1.1 · §7.1 — 처음 실
   "status": "TASK_DONE" | "NEEDS_USER" | "FAILED",
   "coder_run_id": "<kiwi-coder 가 쓴 run_id>",
   "summary": "<1~3줄 요약>",
+  "regression_baseline_path": "<kiwi-coder §3.5 가 돌려준 기준선 파일 경로, 없으면 null>",
 
   // NEEDS_USER 시 필수
   "questions": [
@@ -1159,6 +1161,7 @@ Skill(skill="kiwi-sds", args="--close {state.run_id}{' --auto' if args.auto else
 - `req_ids`: T-final 에서 `update_status("implemented")` 호출한 REQ-ID 배열
 - `artifacts.sds_files`: `--sds` 실행이면 입력 SDS 경로 하나를 담은 배열, 아니면 빈 배열 (`pipeline-event.md` §2 스키마)
 - `artifacts.analysis_dir`: `.kiwi/sessions/{run_id}/`
+- `artifacts.regression_baseline`: 자식 kiwi-coder 가 반환 JSON 에 실어 돌려준 `regression_baseline_path`(`state.run.regression_baseline_path`). `null` 이면 이 키를 싣지 않는다 — kiwi-pipeline 이 이 값을 리뷰 홉의 `--regression-baseline` 으로 넘긴다
 - `notes`: 실행 통계 ("attempts:1 changed:true") + req-summary / sds-summary entry id 권장
 
 `--no-pipeline-emit` 이 명시되면 본 절의 append 를 **수행하지 않는다** (§1.5) — 오케스트레이션된 unit 이 자기 이름으로 남기는 기록은 run 을 잘못 기술하기 때문이다.

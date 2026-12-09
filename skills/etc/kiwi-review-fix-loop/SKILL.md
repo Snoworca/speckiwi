@@ -130,7 +130,7 @@ For covered workflow artifact flows, use official SpecKiwi workflow tools before
 ## Workflow
 
 1. Preflight git; for PR mode, verify `gh --version` and authentication; capture
-   the regression baseline before any code change (regression baseline section); a `--regression-cmd` is checked first and replaces auto-detection (호출자 지정 명령 in that section).
+   the regression baseline before any code change (regression baseline section); `--skip-regression` together with `--close-reqs` is refused before the regression environment is settled (회귀 생략과 승급 in that section); a `--regression-cmd` is checked first and replaces auto-detection (호출자 지정 명령 in that section).
 2. Decide mode and review scope. On a speed signal, ask once whether to skip the clean-code check and write the answer to `state.json` `clean_code_skip` as soon as it is given (클린 코드 라운드 block). Record the guarantee scope of the code under review in `state.json` `guarantee_scope` (Keep/Drop 종료 판정 section).
 3. Fix the review denominator before spawning the reviewer: carry the included
    bucket into `review_denominator[]` and count each file's `hunks_total`
@@ -213,8 +213,9 @@ fixer pass 가 적용한 **diff** 를 스캔한다 — **기존 테스트 파일
 - **델타 판정**: 회귀 여부는 기준선 대비 **델타로 판정**한다 — 기준선에서 pass 였는데 이번 실행에서 fail 한 test 만 이 fix 가 만든 **신규 실패**다
 - **기존 실패 귀속 금지**: 기준선에 이미 있던 **기존 실패**는 그대로 **보고하고** 현재 fix 의 것으로 **귀속하지 않는다** — 남의 실패를 좇는 동안 이 스킬의 개선 루프가 발산한다
 - **캡처 실패 격하**: 테스트 명령은 있는데 캡처 자체가 실패하면 `state.regression_baseline = null` 로 두고, 이 run 의 회귀 판정은 델타 없이 실패 전량 보고로 격하하며, 클린 코드 라운드는 돌지 않는다(클린 코드 라운드 블록). 두 사실을 보고서에 명시한다. 테스트 명령이 없으면 이 격하가 아니라 `--skip-regression` 자동 활성이 적용된다
-- **부모 기준선 우선**: `--regression-baseline` 으로 상위 오케스트레이터가 pin 한 기준선을 받으면 그 값이 자기 시점 캡처보다 **우선한다** — 값이 주어지면 자체 캡처를 수행하지 않고 전달된 기준선을 `state.regression_baseline` 에 그대로 고정한다. 방금 만들어진 실패를 "기존 실패"로 분류해 `TASK_DONE` 을 반환하는 것이 wave 게이트와 정면으로 어긋나기 때문이다.
+- **부모 기준선 우선**: `--regression-baseline` 으로 상위 오케스트레이터가 pin 한 기준선을 받으면 그 값이 자기 시점 캡처보다 **우선한다** — 값이 주어지면 자체 캡처를 수행하지 않고 전달된 기준선을 `state.regression_baseline` 에 그대로 고정한다. 방금 만들어진 실패를 "기존 실패"로 분류해 `TASK_DONE` 을 반환하는 것이 wave 게이트와 정면으로 어긋나기 때문이다. `--base`/`--head` 로 diff 창을 받지 않은 실행(kiwi-pipeline 사이클의 리뷰 홉 등)은 받은 기준선을 그 `head_sha` 가 현재 HEAD 와 같을 때만 쓴다(kiwi-coder §6.1.0 과 같은 기준) — 다르면 이 우선 규칙의 예외로 받은 기준선을 쓰지 않고 자기 시점으로 캡처하며, 그 사유를 보고서에 적는다. `--base`/`--head` 를 받은 실행(오케스트레이터·wave-master 의 run 끝 리뷰)은 run 시작에 pin 한 기준선을 받으므로 HEAD 와 다른 것이 정상이라 비교하지 않고 그대로 쓴다.
 - **호출자 지정 명령**: 단독 실행에서 `--regression-cmd "<명령>"` 을 받으면 기준선 캡처, 회귀 테스트 실행, 클린 코드 수정의 회귀 테스트 확인이 모두 그 명령으로 돈다 — 자동 감지한 스위트를 쓰지 않고, 테스트 명령을 자동 감지하지 못해도 `--skip-regression` 을 자동으로 켜지 않는다. 값은 한 줄 1~500자다. preflight 는 회귀 테스트 실행 환경을 정하기 전에 이 옵션을 검사한다: 값이 비었거나 줄바꿈이 있거나 500자를 넘으면, 또는 `--skip-regression`(돌릴지 말지 알 수 없다) · `--regression-baseline`(받은 기준선이 이미 명령을 갖고 있다) · `--close-reqs`(승급 증거의 회귀 통과가 전체 회귀로 읽힌다) 와 함께 받으면 시작하지 않고 거부한다. 실행 상태 `state.json` 의 `regression_cmd` 에 그 명령을, `regression_scope` 에 `"caller-command"` 를 기록하며, 기준선 캡처가 실패해 `regression_baseline` 이 `null` 이 되어도 이 두 값은 남는다. 옵션 없이 자동 감지한 스위트를 돌리면 `regression_scope` 는 `"full"`, 회귀를 돌리지 않는 실행(`--skip-regression`, 자동 활성 포함)은 `null` 이다. 재개된 실행은 기록된 `regression_cmd` 와 `regression_scope` 를 쓰고, 기록된 명령이 있으면 위의 거부 조합 검사를 다시 하며, 기록과 다른 `--regression-cmd`(기록이 `null` 인 실행에 준 것 포함)를 받으면 거부한다. 보고서 앞머리에 `regression_cmd` 와 `regression_scope` 를 적고, 회귀 테스트 실행 결과에 "회귀 확인은 호출자가 지정한 명령의 범위로 한정됐다" 고 적으며, pipeline 이벤트 `notes` 에 `regression_scope` 를 싣는다. 오케스트레이터와 wave-master 는 이 옵션을 넘기지 않는다 — run 전체가 명령 하나를 pin 한다.
+- **회귀 생략과 승급**: `--skip-regression` 을 `--close-reqs` 와 함께 받으면 시작하지 않고 거부한다 — 회귀를 돌지 않은 실행의 승급 증거가 전체 회귀로 읽히기 때문이다(`--regression-cmd` 를 `--close-reqs` 와 함께 거부하는 것과 같은 이유). preflight 는 회귀 테스트 실행 환경을 정하기 전에 이 조합을 검사한다.
 
 ## Test Sufficiency (last verification step)
 

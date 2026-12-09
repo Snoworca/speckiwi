@@ -600,6 +600,7 @@ CLI `speckiwi workflow pipeline-emit --json` 은 MCP 미가용 진단/복구 중
 - `req_ids`: T-final 에서 `update_status("implemented")` 호출한 REQ-ID 배열
 - `artifacts.sds_files`: `--sds` 실행이면 입력 SDS 경로 하나를 담은 배열, 아니면 빈 배열 (`pipeline-event.md` §2 스키마)
 - `artifacts.analysis_dir`: `.kiwi/sessions/{run_id}/`
+- `artifacts.regression_baseline`: 자식 kiwi-coder 가 반환 JSON 에 실어 돌려준 `regression_baseline_path`(`state.run.regression_baseline_path`). `null` 이면 이 키를 싣지 않는다 — kiwi-pipeline 이 이 값을 리뷰 홉의 `--regression-baseline` 으로 넘긴다
 - `notes`: 실행 통계 ("attempts:1 changed:true") + req-summary / sds-summary entry id 권장
 
 `--no-pipeline-emit` 이 명시되면 본 절의 append 를 **수행하지 않는다** (SKILL.md §1.5) — 오케스트레이션된 unit 이 자기 이름으로 남기는 기록은 run 을 **거짓으로 기술**하기 때문이다: 저널에는 `kiwi-pm` run 하나가 완료한 것으로 보이지만 실제로는 한 wave · 한 stage 의 unit 하나가 끝났을 뿐이다.

@@ -616,8 +616,8 @@ verified	-	kiwi-orchestrator/SKILL.md	iency-gap 으로 멈추고 그 wave 의 �
 verified	-	kiwi-orchestrator/SKILL.md	lse) 1 처럼 사용자 확인으로 보고하고 그 요구를 verified 로 쓰지 않는다;
 verified	-	kiwi-orchestrator/SKILL.md	| implemented | verified | 추가로 이 wave 의 loop P ve
 verified	-	kiwi-orchestrator/SKILL.md	그 AC 를 사용자 확인 항목으로 보고하고 그 요구를 verified 로 쓰지 않는다 — 사람이 해야 하는 확인이라 --a
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트에 arti
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트의 arti
 verified	-	kiwi-pm/SKILL.md	"in_progress", "implemented", "verified"]
 verified	-	kiwi-pm/SKILL.md	- PM 자체는 update_status("verified") 를 호출하지 않는다 — verified 전이는 re
 verified	-	kiwi-pm/SKILL.md	- verified 승급 (kiwi-review-fix-loop --clo
@@ -1315,8 +1315,8 @@ verified	-	kiwi-orchestrator/SKILL.md	iency-gap 으로 멈추고 그 wave 의 �
 verified	-	kiwi-orchestrator/SKILL.md	lse) 1 처럼 사용자 확인으로 보고하고 그 요구를 verified 로 쓰지 않는다;
 verified	-	kiwi-orchestrator/SKILL.md	| implemented | verified | 추가로 이 wave 의 loop P ve
 verified	-	kiwi-orchestrator/SKILL.md	그 AC 를 사용자 확인 항목으로 보고하고 그 요구를 verified 로 쓰지 않는다 — 사람이 해야 하는 확인이라 --a
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트에 arti
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트의 arti
 verified	-	kiwi-pm/SKILL.md	--close-reqs 를 시작하면 되감을 수 없는 verified 를 향한다. 자식 kiwi-coder 가 §8.4
 verified	-	kiwi-pm/references/extended-workflow.md	"in_progress", "implemented", "verified"]
 verified	-	kiwi-pm/references/extended-workflow.md	- PM 자체는 update_status("verified") 를 호출하지 않는다 — verified 전이는 re
@@ -1985,8 +1985,8 @@ verified	-	kiwi-orchestrator/SKILL.md	iency-gap 으로 멈추고 그 wave 의 �
 verified	-	kiwi-orchestrator/SKILL.md	lse) 1 처럼 사용자 확인으로 보고하고 그 요구를 verified 로 쓰지 않는다;
 verified	-	kiwi-orchestrator/SKILL.md	| implemented | verified | 추가로 이 wave 의 loop P ve
 verified	-	kiwi-orchestrator/SKILL.md	그 AC 를 사용자 확인 항목으로 보고하고 그 요구를 verified 로 쓰지 않는다 — 사람이 해야 하는 확인이라 --a
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트에 arti
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트의 arti
 verified	-	kiwi-pm/SKILL.md	--close-reqs 를 시작하면 되감을 수 없는 verified 를 향한다. 자식 kiwi-coder 가 §8.4
 verified	-	kiwi-pm/references/extended-workflow.md	"in_progress", "implemented", "verified"]
 verified	-	kiwi-pm/references/extended-workflow.md	- PM 자체는 update_status("verified") 를 호출하지 않는다 — verified 전이는 re
@@ -2661,8 +2661,8 @@ verified	-	kiwi-orchestrator/SKILL.md	iency-gap 으로 멈추고 그 wave 의 �
 verified	-	kiwi-orchestrator/SKILL.md	lse) 1 처럼 사용자 확인으로 보고하고 그 요구를 verified 로 쓰지 않는다;
 verified	-	kiwi-orchestrator/SKILL.md	| implemented | verified | 추가로 이 wave 의 loop P ve
 verified	-	kiwi-orchestrator/SKILL.md	그 AC 를 사용자 확인 항목으로 보고하고 그 요구를 verified 로 쓰지 않는다 — 사람이 해야 하는 확인이라 --a
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
-verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다.
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트에 arti
+verified	-	kiwi-pipeline/SKILL.md	단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 verified 로 올린다. 직전 kiwi-pm 이벤트의 arti
 verified	-	kiwi-pm/SKILL.md	--close-reqs 를 시작하면 되감을 수 없는 verified 를 향한다. 자식 kiwi-coder 가 §8.4
 verified	-	kiwi-pm/references/extended-workflow.md	"in_progress", "implemented", "verified"]
 verified	-	kiwi-pm/references/extended-workflow.md	- PM 자체는 update_status("verified") 를 호출하지 않는다 — verified 전이는 re

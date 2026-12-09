@@ -318,6 +318,7 @@ Phase 4 : (선택) 통합 테스트 + 최종 보고서
 - 캡처 자체가 실패하면 (스위트 명령 미검출 등) `state.regression_baseline = null` 로 두고 진행한다. 이 run 의 회귀 판정은 델타 없이 실패 전량 보고로 격하되며, 그 사실을 최종 보고서에 명시한다.
 - 기준선 캡처의 `exit_code ≠ 0` 자체는 차단 사유가 아니다 — 사전 실패의 존재를 기록하는 것이 본 절의 목적이다.
 - `--regression-baseline` 으로 부모가 pin 한 기준선을 받으면 그 값이 자기 시점 캡처보다 **우선한다** — 같은 run 의 두 수정 주체가 다른 기준선을 쓰면 앞 wave 가 만든 실패가 다음 계층에서 "원래 있던 실패"로 승격된다.
+- **기준선 파일**: 캡처한 기준선은 `.kiwi/sessions/{run-id}/regression-baseline.json` 에도 쓰고, 부모가 pin 한 기준선을 받았으면 그 경로를 그대로 쓴다. 이 경로를 결과의 `regression_baseline_path` 로 돌려준다 — 캡처하지 못했으면(`regression_baseline = null`) `null` 이다. 부모 `kiwi-pm` 은 이 경로를 이벤트에 싣고, kiwi-pipeline 이 리뷰 홉에 넘긴다.
 
 ---
 

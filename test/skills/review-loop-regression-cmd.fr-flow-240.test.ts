@@ -75,7 +75,7 @@ describe("FR-FLOW-240 AC-5 — the orchestrators keep one pinned command", () =>
 describe("FR-FLOW-240 AC-2 AC-4 — the places an agent reads first lead to the rule", () => {
   it("FR-FLOW-240 AC-2 AC-4: the claude tree wires the option into preflight, the state schema, resume, Phase 7, the report, the event notes and the examples", async () => {
     const text = await reviewLoop("skills/claude");
-    expect(text).toContain("3. 회귀 테스트 실행 환경: `--regression-cmd` 를 받았으면 먼저 §6.0 의 호출자 지정 명령 규칙대로 검사하고(거부 조건이면 시작하지 않는다) 그 명령을 쓰며 자동 감지하지 않는다. 받지 않았으면 자동 감지");
+    expect(text).toContain("3. 회귀 테스트 실행 환경: `--skip-regression` 과 `--close-reqs` 를 함께 받았으면 시작하지 않고 거부한다(§6.0 회귀 생략과 승급). `--regression-cmd` 를 받았으면 먼저 §6.0 의 호출자 지정 명령 규칙대로 검사하고(거부 조건이면 시작하지 않는다) 그 명령을 쓰며 자동 감지하지 않는다. 받지 않았으면 자동 감지");
     expect(text).toContain('  "regression_baseline": null,\n  "regression_cmd": null,\n  "regression_scope": null,\n');
     expect(text).toContain("8. `state.json.regression_cmd` 와 `regression_scope` 는 리셋하지 않는다 — 기록된 명령이 있으면 그 명령으로 회귀를 돌리고 거부 조합 검사를 다시 하며, 기록과 다른 `--regression-cmd` 를 받으면 거부한다 (§6.0 호출자 지정 명령)");
     expect(text).toContain("전체 회귀 스위트(`--regression-cmd` 가 있으면 그 명령 — 호출자 지정 명령)를 1회 실행해 기준선 결과를 저장한다");

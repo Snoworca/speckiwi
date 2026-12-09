@@ -174,7 +174,7 @@ SRS 가 이미 저작되어 있으면 `--from=feasibility` 또는 `--from=sds` �
 
 `kiwi-pm` 은 `--req-filter <사이클 요구 ID> --review-hop-owned-by-parent` 로 부른다 — 리뷰 홉은 이 사이클이 아래 1번에서 돌므로 `kiwi-pm` 의 자체 hand-off 는 돌지 않는다(`kiwi-pm` §6.4). `kiwi-pm` 이 `TASK_DONE` 을 낸 뒤 사이클은 아래 순서로 끝난다.
 
-1. 코드 리뷰 홉 `kiwi-review-fix-loop --close-reqs --req-filter <사이클 요구 ID>` — `--close-reqs` 의 승급 범위가 이 ID 로 정해진다(`kiwi-review-fix-loop` §6.6.1 `scoped`). 리뷰·수정·회귀 뒤 마지막 단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 `verified` 로 올린다.
+1. 코드 리뷰 홉 `kiwi-review-fix-loop --close-reqs --req-filter <사이클 요구 ID>` — `--close-reqs` 의 승급 범위가 이 ID 로 정해진다(`kiwi-review-fix-loop` §6.6.1 `scoped`). 리뷰·수정·회귀 뒤 마지막 단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 `verified` 로 올린다. 직전 `kiwi-pm` 이벤트에 `artifacts.regression_baseline` 이 있으면 `--regression-baseline <그 경로>` 를 함께 붙인다 — kiwi-coder 가 구현 전에 잡은 기준선이므로 kiwi-coder 가 만든 실패도 새 실패로 잡히고, 전체 스위트를 다시 돌리지 않는다. 그 키가 없으면 붙이지 않고 리뷰 루프가 스스로 캡처한다.
 2. 테스트 충분성 확인 — `../_shared/kiwi/test-sufficiency.md` 를 사이클 요구 ID 로, `--sds` 없이 따른다. 1번 홉이 승급 전에 같은 확인을 이미 돌렸으므로 여기서 gap 이 나오면 승급 뒤에 드러난 것이다 — `test-sufficiency-gap` 으로 멈춘다(§0.AG).
 3. 확인 결과의 `verdict` 를 최종 보고(§9.6)에 적는다.
 
@@ -188,7 +188,7 @@ SRS 가 이미 저작되어 있으면 `--from=feasibility` 또는 `--from=sds` �
 
 1. `kiwi-sds --close <sds-id>` — SDS 의 해석 결정을 SRS AC 명확화로 옮기고 durable 구조 규칙을 제약 요구로 올린다(`kiwi-sds` §3.1). 3번 홉의 `--close-reqs` 가 승급하므로 옮기기는 그보다 먼저여야 한다(FR-FLOW-183).
 2. (SDS 가 여럿일 때만) 승급 전 테스트 충분성 확인 — 3번 홉은 `--sds` 를 하나만 받으므로, SDS 마다 그 파일의 `Requirements` ID 와 `--sds <그 파일>` 로 `../_shared/kiwi/test-sufficiency.md` 를 따른다. gap 이 남으면 `test-sufficiency-gap` 으로 멈추고 3번으로 가지 않는다.
-3. 코드 리뷰 홉 `kiwi-review-fix-loop --close-reqs [--sds docs/sds/<sds-id>.sds.md] --req-filter <이 사이클의 요구 ID>` — `--sds` 는 SDS 가 하나일 때만 넘기고, `--req-filter` 는 SDS 가 나뉘었든 아니든 언제나 넘긴다(나뉘었으면 조각들 `Requirements` 의 합집합). `--close-reqs` 의 승급 범위가 이 ID 로 정해져야 조각 SDS 의 요구가 휴리스틱에 빠져 SDS 가 삭제되지 않고 남는 일이 없다(`kiwi-review-fix-loop` §6.6.1 `scoped`). 리뷰·수정·회귀 뒤 마지막 단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 `verified` 로 올린다.
+3. 코드 리뷰 홉 `kiwi-review-fix-loop --close-reqs [--sds docs/sds/<sds-id>.sds.md] --req-filter <이 사이클의 요구 ID>` — `--sds` 는 SDS 가 하나일 때만 넘기고, `--req-filter` 는 SDS 가 나뉘었든 아니든 언제나 넘긴다(나뉘었으면 조각들 `Requirements` 의 합집합). `--close-reqs` 의 승급 범위가 이 ID 로 정해져야 조각 SDS 의 요구가 휴리스틱에 빠져 SDS 가 삭제되지 않고 남는 일이 없다(`kiwi-review-fix-loop` §6.6.1 `scoped`). 리뷰·수정·회귀 뒤 마지막 단계로 테스트 충분성 확인을 돌리고 gap 없는 요구만 `verified` 로 올린다. 직전 `kiwi-pm` 이벤트의 `artifacts.regression_baseline` 도 §2.5.4 1번과 같이 붙인다.
 4. 테스트 충분성 확인 — `../_shared/kiwi/test-sufficiency.md` 를 따른다. 범위는 이 사이클의 요구 범위(`kiwi-sds` 가 `@req` 로 지명한 요구 ID)와 `--sds docs/sds/<sds-id>.sds.md` 다 — SDS 가 여러 파일로 나뉘었으면 그 파일은 없으므로 파일마다 그 파일의 `Requirements` ID 와 `--sds <그 파일>` 로 한 번씩 돈다. 3번 홉이 승급 전에 같은 확인을 이미 돌렸으므로 여기서 gap 이 나오면 승급 뒤에 드러난 것이다 — `test-sufficiency-gap` 으로 멈추고 6번으로 가지 않는다(§0.AG).
 5. 확인 결과의 `verdict` 를 최종 보고(§9.6)에 적는다.
 6. `kiwi-sds --close <sds-id>` — 요구가 모두 승급됐으면 SDS 파일을 지운다(`kiwi-sds` §3.2). 승급되지 않은 요구가 남으면 파일은 남고, 보고에 그 요구를 적는다. 본 스킬은 커밋하지 않으므로 그 삭제는 다음 커밋이 싣는다 — 보고에 그렇게 적는다.
@@ -331,7 +331,7 @@ tail -n "$N" "$PIPE_FILE"
 | kiwi-srs-feasibility | TASK_DONE | `kiwi-pm` 우선(`--sds` 가 실린 호출이면 `kiwi-sds`); 블로커 모호 시 `kiwi-srs-research` 도 후보 |
 | kiwi-srs-research | TASK_DONE | `kiwi-srs-feasibility` (재평가) |
 | kiwi-sds | TASK_DONE | `kiwi-pm` (작성 실행). `--close` 실행은 자기 이벤트의 `next_hint` 를 따른다(§5.2) |
-| kiwi-pm | TASK_DONE | `kiwi-review-fix-loop --close-reqs --req-filter <그 이벤트의 req_ids>`. 그 이벤트의 `artifacts.sds_files` 가 비어 있지 않으면(`--sds` 실행) 먼저 `kiwi-sds --close <sds-id>` (§2.5.5 1번, 승급 전 옮기기 — `CLOSE_SAFE` 일 때) — 그 close 이벤트의 `next_hint` 로 `kiwi-review-fix-loop --close-reqs` 가 오고, `CLOSE_SAFE` 가 아니면 `kiwi-review-fix-loop` (`--close-reqs` 없이) |
+| kiwi-pm | TASK_DONE | `kiwi-review-fix-loop --close-reqs --req-filter <그 이벤트의 req_ids> [--regression-baseline <그 이벤트의 artifacts.regression_baseline>]`. 그 이벤트의 `artifacts.sds_files` 가 비어 있지 않으면(`--sds` 실행) 먼저 `kiwi-sds --close <sds-id>` (§2.5.5 1번, 승급 전 옮기기 — `CLOSE_SAFE` 일 때) — 그 close 이벤트의 `next_hint` 로 `kiwi-review-fix-loop --close-reqs` 가 오고, `CLOSE_SAFE` 가 아니면 `kiwi-review-fix-loop` (`--close-reqs` 없이) |
 | kiwi-coder (단독) | TASK_DONE | `kiwi-review-fix-loop --req-filter <그 이벤트의 req_ids>`. 그 이벤트의 `artifacts.sds_files` 가 비어 있지 않으면(`--sds` 실행) 먼저 `kiwi-sds --close <sds-id>` (승급 전 옮기기 — `CLOSE_SAFE` 일 때) — 그 close 이벤트의 `next_hint` 로 `kiwi-review-fix-loop --close-reqs` 가 오고, `CLOSE_SAFE` 가 아니면 `kiwi-review-fix-loop` (`--close-reqs` 없이) |
 | kiwi-review-fix-loop | TASK_DONE | `kiwi-commit-auto-push` 또는 종료 — `--sds` 사이클은 먼저 §2.5.5 4~6번 |
 | kiwi-hot-fix | TASK_DONE | `kiwi-commit-auto-push` 또는 `kiwi-pipeline` |
@@ -454,7 +454,7 @@ spawn 결과는 사용자 메시지로 직접 출력. 자식 스킬도 `workflow
 | `--auto-cost-warning` | `kiwi-coder` 비용 확인 게이트 | kiwi-pipeline → `kiwi-pm` → `kiwi-coder` |
 | `--auto-integration` | `kiwi-coder` 통합 테스트 동의 게이트 | kiwi-pipeline → `kiwi-pm` → `kiwi-coder` |
 | `--force` | `kiwi-pm` 의 stale `pm.lock` 해제 | kiwi-pipeline → `kiwi-pm` (**명시** 입력만) |
-| `--regression-baseline` | `kiwi-coder` / `kiwi-review-fix-loop` 의 회귀 델타 기준선 | kiwi-pipeline → `kiwi-pm` → `kiwi-coder` |
+| `--regression-baseline` | `kiwi-coder` / `kiwi-review-fix-loop` 의 회귀 델타 기준선 | kiwi-pipeline → `kiwi-pm` → `kiwi-coder`. 리뷰 홉에는 `kiwi-pm` 이벤트의 `artifacts.regression_baseline` → kiwi-pipeline → `kiwi-review-fix-loop` |
 
 각 옵션의 시맨틱은 그 도달 대상 스킬(`kiwi-pm` · `kiwi-coder`)의 SSOT 를 따른다 — 본 스킬은 값을 판단하거나 변형하지 않고 그대로 인계한다.
 
