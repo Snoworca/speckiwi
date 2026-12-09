@@ -44,7 +44,7 @@ pipeline 이벤트 기록의 **정상 경로**는 MCP `workflow_pipeline_emit` �
 | §0.4 | **--auto 안전 게이트**: 직전 이벤트 `status ∈ {NEEDS_USER, FAILED}` 시 --auto 라도 자동 진행 차단 + 사용자 결정 강제. |
 | §0.5 | **자기 무한 루프 방지**: 본 스킬의 `next_hint` 가 `kiwi-pipeline` 인 경우 자동 진행 불가 (사용자 확인 의무). 직전 본 스킬 이벤트의 `next_hint` 가 `kiwi-pipeline` 이고 **이번 호출이 그 이벤트를 따라 자동 진행된 것**이면 ERROR. 사용자가 직접 다시 부른 것은 루프가 아니므로 발동하지 않는다 — 사이클 뒤에 상태를 한 번 보고 다음 작업을 시작하는 흐름이 정확히 그것이다. 자동 진행 여부가 불명하면 발동하지 않는다(fail-open). |
 | §0.6 | **project signature-ban instruction** + **project change-history policy**. 본 스킬 본문에 변경 이력 섹션 없음 — git history 가 SSOT. |
-| §0.7 | **사용자 확인 의무**: 추천 후보 ≥2 개 / next_hint = null / 자기 호출 충돌 / schema major mismatch — 모두 `User clarification gate` 단일 호출 분해. §2.5 체인 핸드오프로 다음 단계가 고정된 경우에 한해 "추천 후보 ≥2 개" 항목에서 제외한다 (§6.2). |
+| §0.7 | **사용자 확인 의무**: 추천 후보 ≥2 개 / `next_hint = null` 이고 `notes` 가 모호 사유를 적은 경우 / 자기 호출 충돌 / schema major mismatch — 모두 `User clarification gate` 단일 호출 분해. §2.5 체인 핸드오프로 다음 단계가 고정된 경우에 한해 "추천 후보 ≥2 개" 항목에서 제외한다 (§6.2). `status` 가 `TASK_DONE` 인 이벤트의 그 밖의 `next_hint = null` 은 §5.3 대로 묻지 않고 종료를 보고하고, `status` 가 `NEEDS_USER`·`FAILED` 인 이벤트는 §0.4 대로 사용자 결정을 받는다. |
 | §0.8 | **best-effort emit**: 자기 jsonl emit 실패가 본 작업 (추천 출력) 의 실패로 이어지면 안 됨. emit 실패 시 stderr WARN. |
 | §0.9 | **외부 스킬 spawn 모드**: 작업 입력이 실렸거나 `--run` 이 지정되면 host 가 skill delegation 을 제공할 때 대상 스킬을 한 번에 하나만 호출한다. delegation 이 없으면 사용자에게 다음 Open Agent Skills invocation 문구를 출력한다. |
 | §0.10 | **`--mini` / `--loops N` 옵션 SSOT**. 본 스킬은 `../_shared/kiwi/loop-option.md` v1.0 을 따른다. `--mini` = 검증-개선 루프 라운드 상한 3, `--loops N` = 라운드 상한 N(정수 ≥1). 동시 지정 시 **`--loops` 우선(경고)**. `--max` 와 직교(조합). 상한 도달 시 잔여 finding 보고(안전 게이트 불우회) |
