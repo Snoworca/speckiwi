@@ -6,7 +6,7 @@ import { initProject } from "../../core/bootstrap/init-project.js";
 import { upgradeProject } from "../../core/bootstrap/upgrade-project.js";
 import { removeProject } from "../../core/bootstrap/remove-project.js";
 import { mutationFail } from "../../core/mutation/guards.js";
-import { REQUIREMENT_ID_OPTION_NOTE } from "../../core/mutation/requirement-id-availability.js";
+import { ACCEPT_MENTIONS_OPTION_NOTE, REQUIREMENT_ID_OPTION_NOTE } from "../../core/mutation/requirement-id-availability.js";
 import { updateStatus, restore } from "../../core/mutation/update-status.js";
 import { updateStability } from "../../core/mutation/update-stability.js";
 import { APPENDED_NOTE_DATE_RULE, appendSectionNote } from "../../core/mutation/append-section-note.js";
@@ -623,6 +623,8 @@ export function registerMutationCommands(command: Command, context: CliContext):
     .requiredOption("--scope <scope>", "scope prefix from the index Scope Map, such as USAGE; not the scope name")
     .option("--target <target>")
     .option("--requirement-id <id>", `a free Requirement ID to use instead of the next one; checked against this checkout only. ${REQUIREMENT_ID_OPTION_NOTE}`)
+    // @req FR-NODE-353 AC-6
+    .option("--accept-mention <file:line>", `with --requirement-id only; repeatable: ${ACCEPT_MENTIONS_OPTION_NOTE}`, pushOption, [])
     .requiredOption("--title <title>")
     .option("--statement <statement>")
     .option("--requirement <requirement>")
@@ -655,6 +657,7 @@ export function registerMutationCommands(command: Command, context: CliContext):
         scope: options.scope,
         ...(typeof options.target === "string" ? { target: options.target } : {}),
         ...(typeof options.requirementId === "string" ? { requirementId: options.requirementId } : {}),
+        ...(collect(options.acceptMention).length > 0 ? { acceptMentions: collect(options.acceptMention) } : {}),
         title: options.title,
         statement,
         acceptanceCriteria: collect(options.ac),

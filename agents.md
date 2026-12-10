@@ -2,7 +2,7 @@
 
 Requirements are Markdown SRS documents under `docs/spec/`, entered through `docs/spec/00.index.md`. Use the SpecKiwi MCP tools; fall back to the `speckiwi` CLI only when MCP is unavailable. Never bypass the SRS-MD rules, keep a second requirements source, or edit generated JSON as if it were the requirements.
 
-Rules: [SRS-MD-Rules-v2.7.0.md](docs/rule/SRS-MD-Rules-v2.7.0.md). An SDS, written only when the user asks for one, follows [SDS-MD-Rules-v2.6.0.md](docs/rule/SDS-MD-Rules-v2.6.0.md).
+Rules: [SRS-MD-Rules-v2.8.0.md](docs/rule/SRS-MD-Rules-v2.8.0.md). An SDS, written only when the user asks for one, follows [SDS-MD-Rules-v2.6.0.md](docs/rule/SDS-MD-Rules-v2.6.0.md).
 
 `AGENTS.md` and `CLAUDE.md` are the canonical root instruction files. Lowercase `agents.md` is kept as a compatibility mirror for tools that still discover it.
 
@@ -68,7 +68,7 @@ Work-mode and the TDD First (tdd) workflow:
 When `get_work_mode` reports `codeComments: off`, write no explanatory comment in code you write or change: keep the trace tags with the AC numbers the code implements (`@req <REQ-ID> AC-<n>`, or `@step <task-name>: AC-<n>` for step work; the tag alone on its line), the `<REQ-ID> AC-<n>` citations on test lines and the directive comments a language or tool needs, and leave existing comments in place. Trace tags carry those AC numbers whatever the setting. Change the setting only when the user asks, with MCP `set_code_comments` (CLI `speckiwi comments on|off` when MCP is unavailable).
 
 Scope SRS document naming:
-1. A scope SRS document is named `docs/spec/{NN}.{scope-slug}.srs.md`, where `{NN}` is a two-digit ordering number. The full rules are in `docs/rule/SRS-MD-Rules-v2.7.0.md` §5.2.
+1. A scope SRS document is named `docs/spec/{NN}.{scope-slug}.srs.md`, where `{NN}` is a two-digit ordering number. The full rules are in `docs/rule/SRS-MD-Rules-v2.8.0.md` §5.2.
 2. Allocate `{NN}` as one above the highest number already present among the project's scope documents. The first scope document of a project is `01`, the next `02`. Do not number by tens.
 3. Never reuse a number another scope document holds, and never renumber an existing document.
 4. Prefer `speckiwi scaffold-scope <Name>:<PREFIX> --apply`, which allocates the number and registers the document in both index sections in one operation, over writing the file and the index rows by hand.

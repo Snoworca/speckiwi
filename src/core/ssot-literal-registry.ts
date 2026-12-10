@@ -67,7 +67,7 @@ export const SSOT_LITERAL_REGISTRY: readonly SsotLiteralEntry[] = [
     module: "src/core/bootstrap/templates.ts",
     role: "current",
     shape: /SRS-MD-Rules-v(\d+(?:\.\d+)*)\.md/g,
-    value: "2.7.0"
+    value: "2.8.0"
   },
   {
     name: "BUNDLED_SDS_RULES_FILENAME",
@@ -347,6 +347,12 @@ export const SSOT_LITERAL_REGISTRY: readonly SsotLiteralEntry[] = [
     module: "src/core/mutation/requirement-id-availability.ts",
     role: "unshaped",
     reason: "The note the CLI help and the MCP description share; FR-NODE-329 AC-6 keeps both identical by importing it."
+  },
+  {
+    name: "ACCEPT_MENTIONS_OPTION_NOTE",
+    module: "src/core/mutation/requirement-id-availability.ts",
+    role: "unshaped",
+    reason: "The note the CLI --accept-mention help and the MCP acceptMentions description share; FR-NODE-353 AC-6 keeps both identical by importing it."
   },
   {
     name: "AC_ID_OPTION_NOTE",

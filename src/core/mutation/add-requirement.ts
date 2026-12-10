@@ -27,7 +27,7 @@ import { checkIndexRollupsWritableAt, syncIndexRollupsAfterWrite } from "./sync-
 import { allocateRequirementIdFromStatusCache } from "../status-cache.js";
 import { withSrsMutationLock } from "./srs-lock.js";
 import { collectEvidenceReferenceIssuesForRecord, describeEvidenceRefusal, unnamedNonTestCriteria } from "../workflow/release-readiness.js";
-import { checkRequirementIdAvailable, nextFreeRequirementId, noFreeRequirementIdMessage, type RequirementIdAvailability } from "./requirement-id-availability.js";
+import { checkRequirementIdAvailable, nextFreeRequirementId, noFreeRequirementIdMessage, type RequirementIdAvailability, type RequirementIdMention } from "./requirement-id-availability.js";
 
 export interface AddRequirementInput extends Omit<RenderRequirementInput, "id" | "type" | "target" | "changeNotes"> {
   type: RequirementType;
@@ -45,6 +45,11 @@ export interface AddRequirementInput extends Omit<RenderRequirementInput, "id" |
    * Omitted, the next id of the series is allocated exactly as before. @req FR-NODE-312 AC-1 AC-3
    */
   requirementId?: string;
+  /**
+   * `<filePath>:<line>` of each forward mention of `requirementId` the caller checked; only text lines
+   * inside another requirement block can be accepted. @req FR-NODE-353 AC-1 AC-3
+   */
+  acceptMentions?: readonly string[];
   dryRun?: boolean;
   ignoreLock?: boolean;
   skipLock?: boolean;
@@ -63,10 +68,23 @@ export interface AddRequirementOutput {
   idSource?: "caller";
   /** Present only when the caller named the id: what the availability check could not see. @req FR-NODE-312 AC-4 */
   idNotice?: string;
+  /** Present only when the caller listed acceptMentions: the mentions that now refer to the new id. @req FR-NODE-353 AC-1 */
+  acceptedMentions?: RequirementIdMention[];
 }
 
 const CALLER_ID_NOTICE =
   "Availability was checked against this checkout's SRS documents only; other branches and worktrees were not consulted, so the agreement that reserved this number is what keeps them apart.";
+
+/** The caller's acceptMentions as a request field; absent when the caller listed none. @req FR-NODE-353 AC-5 */
+function acceptList(input: Pick<AddRequirementInput, "acceptMentions">): { acceptMentions?: readonly string[] } {
+  return input.acceptMentions === undefined ? {} : { acceptMentions: input.acceptMentions };
+}
+
+/** @req FR-NODE-353 AC-1 — the notice names each accepted position, since those lines now mean the new id. */
+function callerIdNotice(id: string, accepted: readonly RequirementIdMention[] | undefined): string {
+  if (accepted === undefined || accepted.length === 0) return CALLER_ID_NOTICE;
+  return `${CALLER_ID_NOTICE} The mentions at ${accepted.map((mention) => `${mention.filePath}:${mention.line}`).join(", ")} were accepted and now refer to ${id}.`;
+}
 
 /**
  * A refused caller-chosen id: a malformed, mistyped or misscoped id is the caller's argument error; an id
@@ -324,7 +342,10 @@ function buildOutputRecord(input: ResolvedAddRequirementInput, id: string, fileP
   return record;
 }
 
-export async function addRequirement(root: ProjectRoot, input: AddRequirementInput): Promise<MutationResult<AddRequirementOutput>> {
+export async function addRequirement(root: ProjectRoot, given: AddRequirementInput): Promise<MutationResult<AddRequirementOutput>> {
+  // @req FR-NODE-353 AC-5 AC-6 — an empty list names no mention, so it is no list; the CLI never sends one.
+  const { acceptMentions, ...rest } = given;
+  const input: AddRequirementInput = acceptMentions === undefined || acceptMentions.length === 0 ? rest : given;
   // @req FR-NODE-281 AC-6 — every channel's rows are read here first, so the discarded-target check
   // below and everything after it see the rows that will be written.
   const rows = normalizeSeedRows(input);
@@ -334,8 +355,10 @@ export async function addRequirement(root: ProjectRoot, input: AddRequirementInp
   if (discardedRefusal) return discardedRefusal;
   // @req FR-NODE-312 AC-2 — an unusable caller id is refused before the lock is taken, so the refusal
   // leaves the status cache as well as the documents untouched; the check runs again under the lock.
+  // @req FR-NODE-353 AC-3 — a list without a chosen id would reach allocation, which never takes it.
+  if (input.acceptMentions !== undefined && input.requirementId === undefined) return mutationFail("USAGE", "acceptMentions needs requirementId: only a chosen id can accept mentions of its number");
   if (input.requirementId !== undefined && isRequirementType(input.type)) {
-    const availability = checkRequirementIdAvailable(await parseWorkspace(root), { id: input.requirementId, type: input.type, scope: input.scope });
+    const availability = checkRequirementIdAvailable(await parseWorkspace(root), { id: input.requirementId, type: input.type, scope: input.scope, ...acceptList(input) });
     if (!availability.ok) return chosenIdRefusal(availability);
   }
   return withSrsMutationLock(root, { operation: "add_requirement", dryRun: input.dryRun, ignoreLock: input.ignoreLock, skipLock: input.skipLock }, () => addRequirementUnlocked(root, normalizedInput));
@@ -412,11 +435,13 @@ async function addRequirementUnlocked(root: ProjectRoot, input: NormalizedAddReq
     return mutationFail("MUTATION_DENIED", (error as Error).message);
   }
   const chosenId = input.requirementId;
-  const checkChosen = (latest: ParsedWorkspace) => checkRequirementIdAvailable(latest, { id: chosenId ?? "", type: resolvedInput.type, scope: resolvedInput.scope });
+  // @req FR-NODE-353 AC-4 — the same list judges every re-check, the one under the lock included.
+  const checkChosen = (latest: ParsedWorkspace) => checkRequirementIdAvailable(latest, { id: chosenId ?? "", type: resolvedInput.type, scope: resolvedInput.scope, ...acceptList(input) });
   if (chosenId !== undefined) {
     const availability = checkChosen(workspace);
     if (!availability.ok) return chosenIdRefusal(availability);
   }
+  let acceptedMentions: RequirementIdMention[] | undefined;
   const cacheAllocation = chosenId === undefined ? await allocateRequirementIdFromStatusCache(root, workspace, resolvedInput.type, resolvedInput.scope) : { id: undefined, diagnostics: [] };
   const diagnostics = [...cacheAllocation.diagnostics];
   // @req FR-NODE-316 AC-2 AC-3 — a generated id passes the rule a chosen one passes: no SRS document may
@@ -440,6 +465,7 @@ async function addRequirementUnlocked(root: ProjectRoot, input: NormalizedAddReq
     if (chosenId !== undefined) {
       const availability = checkChosen(latestWorkspace);
       if (!availability.ok) return chosenIdRefusal(availability);
+      acceptedMentions = availability.acceptedMentions;
     } else if (!isFree(latestWorkspace, id)) {
       if (attempt === 0) {
         id = generateNextRequirementId(latestWorkspace, resolvedInput.type, resolvedInput.scope);
@@ -468,7 +494,8 @@ async function addRequirementUnlocked(root: ProjectRoot, input: NormalizedAddReq
           written: applied.written,
           targetSource,
           record: buildOutputRecord(resolvedInput, id, file.relativePath),
-          ...(chosenId === undefined ? {} : { idSource: "caller" as const, idNotice: CALLER_ID_NOTICE })
+          ...(chosenId === undefined ? {} : { idSource: "caller" as const, idNotice: callerIdNotice(id, acceptedMentions) }),
+          ...(acceptedMentions === undefined ? {} : { acceptedMentions })
         },
         diagnostics: mergedDiagnostics,
         diagnosticsSummary: summarizeDiagnostics(mergedDiagnostics),

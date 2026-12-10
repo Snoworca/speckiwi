@@ -68,7 +68,9 @@ export const BILINGUAL_SEARCH_EXAMPLE = "리뷰 루프 옵션 거부 review loop
 // @req FR-NODE-312 — 2.7.0 says that a new requirement may take an author-chosen unused number and that
 // gaps between numbers are valid (§11.4 item 8), raised for the same reason: an edit in place would
 // never reach a project that installed 2.6.0.
-export const BUNDLED_RULES_VERSION = "2.7.0";
+// @req FR-NODE-353 AC-7 — 2.8.0 says that a text mention inside another requirement block that the
+// author confirms by position is not a use (§11.4 item 8), raised so a project on 2.7.0 receives it.
+export const BUNDLED_RULES_VERSION = "2.8.0";
 
 // @req FR-NODE-085 — the rules filename, the index rules pointer and the bundled version all derive
 // from one constant per rules document, so raising a version cannot leave a filename or a pointer behind.

@@ -181,7 +181,7 @@ describe("FR-NODE-347 AC-2 — the rules document lists the code", () => {
   // @req FR-NODE-347 AC-2
   // Found by the #58 verification: the table's footer said it lists only codes validate-spec emits.
   it("lists SRS-W087 and says it comes from the repair, not from validate-spec", async () => {
-    const rules = await readFile(path.resolve(import.meta.dirname, "..", "..", "..", "docs", "rule", "SRS-MD-Rules-v2.7.0.md"), "utf8");
+    const rules = await readFile(path.resolve(import.meta.dirname, "..", "..", "..", "docs", "rule", "SRS-MD-Rules-v2.8.0.md"), "utf8");
     expect(rules).toContain("| `SRS-W087` | warning |");
     expect(rules).toContain("`SRS-W087` when a Requirement ID collision repair leaves code, test or completed-work lines naming the old id");
     expect(rules).toContain("a writing tool reports with its own result and `validate-spec` never emits");

@@ -9,7 +9,7 @@ import path from "node:path";
 import { z } from "zod";
 import { acceptedSectionsText } from "../core/rules/section-allowlist.js";
 import { oneOf } from "../core/closed-values.js";
-import { REQUIREMENT_ID_OPTION_NOTE } from "../core/mutation/requirement-id-availability.js";
+import { ACCEPT_MENTIONS_OPTION_NOTE, REQUIREMENT_ID_OPTION_NOTE } from "../core/mutation/requirement-id-availability.js";
 import { CODE_COMMENT_MODES, PRIORITY_LEVELS, REQUIREMENT_STATUSES, REQUIREMENT_TYPES, RISK_LEVELS, STABILITY_LEVELS, WORK_MODES } from "../core/types.js";
 import { STEP_STATE_STATUSES } from "../core/mutation/update-step-state.js";
 import { SDS_STATUS_ORDER } from "../core/mutation/set-sds-status.js";
@@ -456,6 +456,8 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
     target: z.string().optional(),
     // @req FR-NODE-312 AC-1 — a free id the caller chose; omitted, the next id of the series.
     requirementId: z.string().describe(`a free Requirement ID to use instead of the next one, such as an id parallel worktrees reserved; checked against this checkout's SRS documents only. ${REQUIREMENT_ID_OPTION_NOTE}`).optional(),
+    // @req FR-NODE-353 AC-6
+    acceptMentions: z.array(z.string()).describe(`with requirementId only: ${ACCEPT_MENTIONS_OPTION_NOTE}`).optional(),
     title: z.string(),
     requirement: z.string(),
     statement: z.string().optional(),

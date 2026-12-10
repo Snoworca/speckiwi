@@ -577,6 +577,7 @@ export const toolSpecs: readonly ToolSpec[] = [
     opt("--scope <scope>", "scope"),
     opt("--target <target>", "target"),
     opt("--requirement-id <id>", "requirementId"),
+    opt("--accept-mention <file:line>", "acceptMentions", { repeatable: true }),
     opt("--title <title>", "title"),
     opt("--statement <statement>", "statement"),
     opt("--requirement <requirement>", "requirement"),

@@ -238,7 +238,7 @@ describe("FR-PARSE-051 AC-6 — a marked criterion is done by the row that names
 });
 
 describe("FR-PARSE-051 AC-7 — the bundled rules state the marker and the authoring rules around it", () => {
-  const rules = () => readFileSync(path.resolve(import.meta.dirname, "../../../docs/rule/SRS-MD-Rules-v2.7.0.md"), "utf8");
+  const rules = () => readFileSync(path.resolve(import.meta.dirname, "../../../docs/rule/SRS-MD-Rules-v2.8.0.md"), "utf8");
   const sectionOf = (text: string, heading: string) => {
     const start = text.indexOf(`\n${heading}`);
     if (start < 0) return "";

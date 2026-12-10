@@ -234,7 +234,7 @@ describe("FR-NODE-344 AC-3 — the granular-edit refusal names the repair step",
 
 describe("FR-NODE-344 AC-4 — the rules document says where a command goes", () => {
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-  const rules = readFileSync(path.join(repo, "docs/rule/SRS-MD-Rules-v2.7.0.md"), "utf8").replace(/\r\n/g, "\n");
+  const rules = readFileSync(path.join(repo, "docs/rule/SRS-MD-Rules-v2.8.0.md"), "utf8").replace(/\r\n/g, "\n");
   const between = (from: string, to: string) => rules.slice(rules.indexOf(from), rules.indexOf(to));
 
   // @req FR-NODE-344 AC-4

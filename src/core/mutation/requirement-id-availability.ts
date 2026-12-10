@@ -4,7 +4,7 @@ import { prefixForType } from "./render-requirement.js";
 /** SRS-MD Rules §11.2. */
 const REQUIREMENT_ID_RE = /^(FR|NFR|IR|DR|SEC|PERF|REL|OBS|OPS|MIG|CON)-([A-Z0-9][A-Z0-9-]{1,24})-([0-9]{3,4})$/;
 
-export type RequirementIdCheck = "format" | "type-prefix" | "scope" | "in-use";
+export type RequirementIdCheck = "format" | "type-prefix" | "scope" | "in-use" | "accept-mention";
 
 export interface RequirementIdRequest {
   id: string;
@@ -13,6 +13,11 @@ export interface RequirementIdRequest {
   scope: string;
   /** Files whose mentions do not count: the step document a promotion copies the block from. */
   ignoreFile?: (relativePath: string) => boolean;
+  /**
+   * `<filePath>:<line>` of each mention the caller checked: such a mention counts as unused when it is a
+   * text line inside another requirement block. Only add_requirement's chosen id passes it. @req FR-NODE-353 AC-1 AC-5
+   */
+  acceptMentions?: readonly string[];
 }
 
 /** What an SRS line that mentions the number is. @req FR-NODE-329 AC-1 */
@@ -26,6 +31,8 @@ export interface RequirementIdMention {
   kind: RequirementIdMentionKind;
   /** The line, trimmed and cut to {@link EXCERPT_LIMIT} characters. */
   excerpt: string;
+  /** Why the mention cannot be accepted, present only when the caller listed accepted mentions. @req FR-NODE-353 AC-2 */
+  notAccepted?: string;
 }
 
 /** Why a mentioned number cannot be chosen. @req FR-NODE-329 AC-3 */
@@ -51,8 +58,12 @@ export const REQUIREMENT_ID_SECTION_TOOLS: Readonly<Record<string, string>> = {
 export const REQUIREMENT_ID_OPTION_NOTE =
   "A number another requirement's text already mentions counts as used: create the requirement first, then add the reference.";
 
+/** The note the CLI `--accept-mention` help and the MCP `acceptMentions` description share. @req FR-NODE-353 AC-6 */
+export const ACCEPT_MENTIONS_OPTION_NOTE =
+  "<filePath>:<line> of a forward mention of the chosen requirementId that you checked; only a text line inside another requirement block can be accepted, every other mention still refuses the number.";
+
 export type RequirementIdAvailability =
-  | { ok: true }
+  | { ok: true; acceptedMentions?: RequirementIdMention[] }
   | { ok: false; check: RequirementIdCheck; message: string; filePath?: string; line?: number; mentions?: RequirementIdMention[] };
 
 /**
@@ -148,9 +159,53 @@ export function checkRequirementIdAvailable(workspace: ParsedWorkspace, request:
   if (type !== undefined && match[1] !== prefixForType(type)) return unavailable(id, "type-prefix", `a ${type} requirement takes the prefix ${prefixForType(type)}, not ${match[1]}`);
   if (match[2] !== scope) return unavailable(id, "scope", `its scope segment ${match[2]} is not the scope ${scope}`);
   const mentions = mentionsOf(workspace, `${match[1]}-${match[2]}`, Number.parseInt(match[3] ?? "", 10), request.ignoreFile ?? (() => false));
+  if (request.acceptMentions !== undefined) return judgeAcceptedMentions(workspace, id, mentions, request.acceptMentions);
   const [first] = mentions;
-  if (first) return { ...unavailable(id, "in-use", inUseDetail(workspace, mentions)), filePath: first.filePath, line: first.line, mentions };
+  if (first) return inUse(workspace, id, mentions, "");
   return { ok: true };
+}
+
+function inUse(workspace: ParsedWorkspace, id: string, mentions: RequirementIdMention[], suffix: string): RequirementIdAvailability {
+  const [first] = mentions;
+  return { ...unavailable(id, "in-use", `${inUseDetail(workspace, mentions)}${suffix}`), ...(first ? { filePath: first.filePath, line: first.line } : {}), mentions };
+}
+
+const POSITION_RE = /^(.+):([1-9][0-9]*)$/;
+
+/**
+ * The caller's list against the mentions: every listed position must be a mention, and every mention
+ * must be a listed text line inside a requirement block (another block, since the id has none yet). One
+ * mention that fails refuses the number as before, each failing mention carrying its reason.
+ * @req FR-NODE-353 AC-1 AC-2 AC-3
+ */
+function judgeAcceptedMentions(workspace: ParsedWorkspace, id: string, mentions: RequirementIdMention[], accept: readonly string[]): RequirementIdAvailability {
+  const listed = new Set<string>();
+  for (const entry of accept) {
+    const position = POSITION_RE.exec(entry.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, ""));
+    if (!position) return unavailable(id, "accept-mention", `acceptMentions entries are <filePath>:<line>, not "${entry}"`);
+    const key = `${position[1]}:${Number.parseInt(position[2] ?? "", 10)}`;
+    if (!mentions.some((mention) => `${mention.filePath}:${mention.line}` === key)) {
+      return unavailable(id, "accept-mention", `acceptMentions names ${key}, which does not mention ${id}; positions are paths relative to the project root, as a refusal names them`);
+    }
+    listed.add(key);
+  }
+  const judged = mentions.map((mention) => {
+    const reason = notAcceptedReason(workspace, mention, listed);
+    return reason === undefined ? mention : { ...mention, notAccepted: reason };
+  });
+  const refused = judged.filter((mention) => mention.notAccepted !== undefined);
+  if (refused.length === 0) return { ok: true, acceptedMentions: mentions };
+  return inUse(workspace, id, judged, ` Not accepted: ${refused.map((mention) => `${mention.filePath}:${mention.line} (${mention.notAccepted})`).join("; ")}.`);
+}
+
+function notAcceptedReason(workspace: ParsedWorkspace, mention: RequirementIdMention, listed: ReadonlySet<string>): string | undefined {
+  if (mention.kind !== "text") return `a ${KIND_LABELS[mention.kind]}`;
+  const blocks = [...workspace.records, ...(workspace.stepRecords ?? [])].filter((record) => record.filePath === mention.filePath);
+  // §11.4 item 8: a heading is always a use, another block's heading that names the number in its title included.
+  if (blocks.some((record) => record.headingLine === mention.line)) return "another requirement's heading";
+  const insideBlock = blocks.some((record) => (record.blockStartLine ?? Infinity) <= mention.line && mention.line <= (record.blockEndLine ?? -Infinity));
+  if (!insideBlock) return "outside every requirement block";
+  return listed.has(`${mention.filePath}:${mention.line}`) ? undefined : "not listed in acceptMentions";
 }
 
 /** The last number SRS-MD Rules §11.2 allows in a Requirement ID (`[0-9]{3,4}`). */

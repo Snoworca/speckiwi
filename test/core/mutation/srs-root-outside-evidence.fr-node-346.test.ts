@@ -202,7 +202,7 @@ describe("FR-NODE-346 AC-5 — the documents state the premise", () => {
   // @req FR-NODE-346 AC-5
   it("README in both languages and the rules document say where the SRS root goes and what a sub-directory SRS gets wrong", async () => {
     const readme = await readFile(path.join(REPO, "README.md"), "utf8");
-    const rules = await readFile(path.join(REPO, "docs", "rule", "SRS-MD-Rules-v2.7.0.md"), "utf8");
+    const rules = await readFile(path.join(REPO, "docs", "rule", "SRS-MD-Rules-v2.8.0.md"), "utf8");
     for (const [name, text, phrase] of [
       ["README (English)", readme, "A `docs/spec/` below the git top level"],
       ["README (Korean)", readme, "git 최상위 아래의 `docs/spec/`"],

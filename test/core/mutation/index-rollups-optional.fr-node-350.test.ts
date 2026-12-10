@@ -163,7 +163,7 @@ describe("FR-NODE-350 AC-4 — init keeps writing both tables", () => {
 
 describe("FR-NODE-350 AC-5 — the rules document says the rollup tables are optional", () => {
   it("FR-NODE-350 AC-5: §7.1 states the optional tables, where the counts come from, the sync and the drift check", async () => {
-    const rules = (await readFile(path.join(REPO_ROOT, "docs/rule/SRS-MD-Rules-v2.7.0.md"), "utf8")).replace(/\r\n/g, "\n");
+    const rules = (await readFile(path.join(REPO_ROOT, "docs/rule/SRS-MD-Rules-v2.8.0.md"), "utf8")).replace(/\r\n/g, "\n");
     const start = rules.indexOf("### 7.1 Required Structure");
     const section = rules.slice(start, rules.indexOf("### 7.2 ", start));
     expect(section).toContain(
