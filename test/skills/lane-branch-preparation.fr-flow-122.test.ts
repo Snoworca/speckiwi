@@ -32,8 +32,8 @@ function markdownFiles(dir: string): string[] {
   });
 }
 
-/** A command that makes or moves a branch, on a line that names a lane branch. */
-const MOVES = /worktree add|switch -C|checkout -B|branch -f|git branch /;
+/** A command that makes or moves a branch, on a line that names a lane branch. `git branch --show-current` only reads one (FR-FLOW-247). */
+const MOVES = /worktree add|switch -C|checkout -B|branch -f|git branch (?!--show-current)/;
 const LANE_BRANCH = /kiwi\/orch\/|<branch>/;
 
 describe("FR-FLOW-122 AC-8 — the lane-branch commands exist in worktree-lane.md §2 and nowhere else", () => {

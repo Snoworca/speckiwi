@@ -880,7 +880,7 @@ To keep the project layout instead, pass `--project-install` on every `upgrade`.
 - **From 4.0, `tdd` steps:** a step needs acceptance lines in `intent.md` under `## Acceptance`. The `design.md` stub that 4.0 put in every step does not count; `--sds` writes a real one.
 - **From 4.0, the MCP server:** a server started outside a project no longer creates an SRS there; it stays unbound (see [Connect the MCP server](#en-mcp)). If 4.0 created `docs/spec/00.index.md` in your home directory, delete it unless something needs it ([why](#en-trouble-home-index)).
 - **From 4.0, Change Notes:** `validate` warns `SRS-W075` about rows that 4.0 split on a `|` ([how to fix](#en-troubleshooting)).
-- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.17. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
+- **From 4.1.0:** the skills and the MCP registration moved out of the project (see [Moving off project copies](#en-upgrade-move)), and Codex global skills moved to `~/.agents/skills`. The workflow block is now v1.18. Its second line, `Written by speckiwi <version>.`, names the version that wrote it, and the block opens with a tool check: the agent compares the CLI version with that line and proposes `speckiwi upgrade` or `speckiwi init` only with your consent.
 
 <a id="en-remove"></a>
 
@@ -1908,7 +1908,7 @@ speckiwi doctor
 - **4.0에서, `tdd` step:** step에는 `intent.md`의 `## Acceptance` 아래에 수용 기준 줄이 있어야 합니다. 4.0이 모든 step에 넣은 `design.md` 뼈대는 인정되지 않으며, 실제 step SDS는 `--sds`로 씁니다.
 - **4.0에서, MCP 서버:** 프로젝트 밖에서 시작한 서버는 더 이상 그곳에 SRS를 만들지 않고, 바인딩되지 않은 상태로 남습니다([MCP 서버 연결](#ko-mcp) 참조). 4.0이 홈 디렉터리에 `docs/spec/00.index.md`를 만들었다면, 그 파일이 필요한 곳이 없는 한 삭제하십시오([이유](#ko-trouble-home-index)).
 - **4.0에서, Change Notes:** `validate`가 4.0이 `|`에서 쪼갠 행에 대해 `SRS-W075` 경고를 냅니다([고치는 방법](#ko-troubleshooting)).
-- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.17입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
+- **4.1.0에서:** 스킬과 MCP 등록이 프로젝트 밖으로 옮겨졌고([프로젝트 사본에서 옮겨 가기](#ko-upgrade-move) 참조), Codex 전역 스킬은 `~/.agents/skills`로 옮겨졌습니다. 워크플로 블록은 이제 v1.18입니다. 블록의 둘째 줄 `Written by speckiwi <version>.`은 블록을 쓴 버전을 나타내며, 블록은 도구 확인으로 시작합니다. 에이전트는 CLI 버전을 그 줄과 비교해 `speckiwi upgrade`나 `speckiwi init`을 제안하고, 사용자가 동의해야만 실행합니다.
 
 <a id="ko-remove"></a>
 

@@ -13,7 +13,7 @@ If SpecKiwi MCP is unavailable:
 3. Restrict work to diagnostics, bootstrap assistance, or remediation guidance for starting or connecting `speckiwi mcp`.
 4. Halt before target-scoped SRS or implementation workflow continues.
 
-CLI diagnostics/remediation is diagnostic/remediation only and is not the normal mutation path for etc Kiwi skills, except one worktree case outside orchestrator runs (root instructions, Per-call workspace root item 4).
+CLI diagnostics/remediation is diagnostic/remediation only and is not the normal mutation path for etc Kiwi skills, except one worktree case outside orchestrator runs (root instructions, Per-call workspace root item 4). A skill run that `declare_working_root` answered `matched: false` does its SRS reads and writes and run-record calls with the CLI run from that checkout, as that item says.
 
 ## Default Mode
 

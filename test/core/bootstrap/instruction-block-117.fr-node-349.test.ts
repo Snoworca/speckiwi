@@ -19,8 +19,10 @@ function section(heading: string): string[] {
 
 describe("FR-NODE-349 AC-1 — the git top level premise", () => {
   // @req FR-NODE-349 AC-1
-  it("is block 1.17 and says what goes wrong below the git top level", () => {
-    expect(AGENT_INSTRUCTION_VERSION).toBe("1.17");
+  // The block has moved on since 1.17 (FR-FLOW-247 raised it to 1.18); the premise stays in the current block.
+  it("is block 1.17 or later and says what goes wrong below the git top level", () => {
+    const [major, minor] = AGENT_INSTRUCTION_VERSION.split(".").map(Number) as [number, number];
+    expect(major > 1 || (major === 1 && minor >= 17), AGENT_INSTRUCTION_VERSION).toBe(true);
     const item = section("Per-call workspace root:").find((line) => line.startsWith("7. ")) ?? "";
     expect(item).toContain("one SRS at the git top level is the supported layout");
     for (const part of ["evidence references cannot name files outside it", "code trace paths and `@req` checks see only it", "`speckiwi init` installs no pre-commit hook there", "the orchestrator preflight refuses it", "the `kiwi/` pipeline journal can split between it and the git top level"]) {
