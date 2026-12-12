@@ -511,8 +511,43 @@ const ANCHOR_FOR_REVIEWER: ReadonlyArray<readonly [string, string]> = [
   ["anchors come from the +/- lines of that hunk in a zero-context diff", "앵커는 `git diff -U0 <범위>` 에서 그 hunk 의 `+`·`-` 줄에서 고른다 — 그 줄 하나를 통째로 옮기거나, 그 줄에 토큰으로 있는 심볼 이름을 쓴다."],
   ["a name only in the @@ header context or on a context line is not an anchor", "`@@` 헤더 끝에 git 이 붙이는 함수·클래스 맥락에만 나오는 이름과, 컨텍스트 줄에만 있는 이름은 앵커가 아니다."],
   ["one wrong example with its valid counterpart", "틀린 예: 헤더가 `@@ -250,2 +250,3 @@ def compute_total(items, rate):` 이고 `+`·`-` 줄에 `compute_total` 이 없으면 그 이름은 무효이고, 바뀐 `return` 줄을 통째로 옮긴 것이 유효하다."],
-  ["after an invalid round the next reviewer gets what failed, never an anchor that passed comparison 1", "**무효 회차 다음 회차의 리뷰어 입력에는, 앵커 문자열은 어느 행에서도 검사 1 을 통과하지 않은 것만 싣고 그 밖의 실패는 행(파일)과 사유만 싣는다** — 맞은 앵커를 넘기면 다음 리뷰어가 diff 를 열지 않고 행을 채울 수 있다. 사유는 `+`·`-` 줄에 없음, `@@` 헤더 맥락에만 있음, 개수 불일치, 서로 다른 hunk 에 대응하지 않음, 한 행에서 재사용 같은 것이다."],
+  ["after an invalid round the next reviewer gets what failed, never an anchor that passed comparison 1", "**무효 회차 다음 회차의 리뷰어 입력에는, 앵커 문자열은 어느 행에서도 검사 1 을 통과하지 않은 것만 싣고 그 밖의 실패는 행(파일)과 사유만 싣는다** — 맞은 앵커를 넘기면 다음 리뷰어가 diff 를 열지 않고 행을 채울 수 있다."],
+  // GitHub issue 73: an unmatched group is named by its file and @@ header line, which cannot be an
+  // anchor (comparison 1), and a truncated line gets a reason of its own.
+  ["an unmatched hunk group is named by its file and its @@ header line, never by its +/- lines, as the one exception to file and reason", "다만 어느 앵커도 대응하지 않은 hunk 묶음은 파일에 더해 그 묶음의 `@@` 헤더 줄로 가리키고, 그 묶음의 `+`·`-` 줄은 싣지 않는다 — 헤더 줄 자체는 앵커가 아니다(그 끝 맥락의 이름이 `+`·`-` 줄에도 토큰으로 있으면 그 이름은 앵커가 된다)."],
+  ["the example reasons, a truncated line among them", "사유는 `+`·`-` 줄에 없음, 줄의 일부만 옮김 — 줄 전체를 옮길 것, `@@` 헤더 맥락에만 있음, 개수 불일치, 서로 다른 hunk 에 대응하지 않음, 한 행에서 재사용 같은 것이다."],
 ];
+
+// GitHub issue 73: the grouping rule, the reuse ban and whole-line copying sat only in the lead's
+// paragraphs, so an honest reviewer that saw only hunks_total reused a line shared by several groups.
+const REVIEWER_GROUPING_RULE =
+  "`hunks_total` 은 `-U0` 에서 `+`·`-` 줄의 내용(앞뒤 공백·접두 제외)이 같은 hunk 를 하나로 센 수다. 그런 묶음마다 앵커 하나를 내고, 한 행에서 같은 문자열을 두 번 쓰지 않는다. 줄은 앞부분만 옮기지 말고 통째로 옮긴다.";
+const COMPARISON_2_MATCHING = "앵커와 hunk 내용 사이에 일대일 대응이 하나라도 있으면 검사 2 를 통과한다 — 앞에서부터 차례로 붙이다가 남은 앵커가 갈 곳을 잃었다는 이유로 무효로 보지 않는다.";
+
+describe.each(COPIES)("FR-FLOW-171 AC-4 AC-11 — the reviewer paragraph, comparison 2 and the unmatched groups (%s)", (copy) => {
+  it("the reviewer-bound paragraph carries the grouping rule, inside the quoted paragraph", () => {
+    const quoted = coverage(copy).split(/\r?\n/).find((line) => line.startsWith("> 앵커는 `git diff -U0 <범위>`"));
+    expect(quoted, `${copy}: the quoted reviewer paragraph`).toBeDefined();
+    expect(flat(quoted ?? "")).toContain(flat(REVIEWER_GROUPING_RULE));
+    // Verification of issue 73 found both a "take the group-only line" rule and a "a group-only line
+    // never collides" note false: a one-token group-only line can equal a symbol on another group's line.
+    expect(flat(coverage(copy))).not.toMatch(/다른 묶음에 없는 줄(을|이|은)[^.]{0,40}(고른다|겹치지 않는다|골라야)/);
+  });
+
+  it("comparison 2 passes when any one-to-one mapping exists", () => {
+    const second = coverage(copy).split(/\r?\n/).find((line) => line.startsWith("2. 한 파일 안에서 앵커 개수가"));
+    expect(flat(second ?? "")).toContain(flat(COMPARISON_2_MATCHING));
+  });
+
+  it("hands no candidate line of an unmatched group to anyone", () => {
+    const text = flat(coverage(copy));
+    expect(text).not.toMatch(/(그 묶음에만 있는|후보) (앵커|줄)(을|를|도)?\s*(함께\s*)?(싣는다|넘긴다|알려 준다|적는다|가리킨다)/);
+    // Every sentence about an unmatched group: no line of the group, no candidate, no group-only line.
+    const unmatched = text.split(/(?<=다\.)\s/).filter((sentence) => sentence.includes("대응하지 않은 hunk 묶음"));
+    expect(unmatched.length, "the unmatched-group sentence").toBeGreaterThan(0);
+    for (const sentence of unmatched) expect(sentence).not.toMatch(/에만 있는 줄|후보|`\+`·`-` 줄 (하나|을|를|로)|(\+|-) 줄을 (싣|넘기|적)/);
+  });
+});
 
 describe.each(COPIES)("FR-FLOW-171 AC-11 — the anchor definition goes to the reviewer (%s)", (copy) => {
   it.each(ANCHOR_FOR_REVIEWER)("%s", (_label, sentence) => {
