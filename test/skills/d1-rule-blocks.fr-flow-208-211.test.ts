@@ -161,7 +161,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
   "FR-FLOW-211": {
     "skills/claude": [
       "SKILL.md\t(top)\t2\td914dca4:1 c03726ad:1",
-      "SKILL.md\t# kiwi-pm v0.1\t4\t907352f8:1 c0395013:1 4fce87bd:1 cb3f91d5:1",
+      "SKILL.md\t# kiwi-pm v0.1\t4\t23095afc:1 c0395013:1 4fce87bd:1 cb3f91d5:1",
       "SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 실행 규칙 (FR-FLOW-223)\t3\t63451555:1 69b1661e:1 cb3f91d5:1",
       "SKILL.md\t## 0. 공통 규약 (SSOT)\t20\t3cd39375:1 4199ba45:1 40f7dcfe:1 ef23af26:1 25826395:1 01f55da4:1 f7bf6e70:1 1330dbf8:1 88af73b5:1 4404f2e2:1 b677cae3:1 f6a5c73d:1 22d3dbf9:1 d8f66d4f:1 30dcc1c8:1 4a150061:1 ac212ca6:1 538cad9a:1 7865cd3c:1 1296a589:1",
       "SKILL.md\t#### §0.G1 — 입력 무결성\t11\t657898dc:1 41399f0d:1 4199ba45:1 da39e2f1:1 4b5aa45b:1 05f7e7b6:1 5fbfa5af:1 f6525a47:1 350aa6f7:1 d9aab87d:1 6fab408c:1",
@@ -216,7 +216,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
     ],
     "skills/etc": [
       "SKILL.md\t(top)\t1\t7c8337e7:1",
-      "SKILL.md\t# kiwi-pm v0.1\t5\t907352f8:1 ad666471:1 eb708c0f:1 befb240b:1 cb3f91d5:1",
+      "SKILL.md\t# kiwi-pm v0.1\t5\t23095afc:1 ad666471:1 eb708c0f:1 befb240b:1 cb3f91d5:1",
       "SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 실행 규칙 (FR-FLOW-223)\t3\t63451555:1 69b1661e:1 cb3f91d5:1",
       "SKILL.md\t## 0. 공통 규약 (SSOT)\t19\t3cd39375:1 4199ba45:1 40f7dcfe:1 62e7b719:1 25826395:1 b60eac6f:1 f7bf6e70:1 1330dbf8:1 4783f3b6:1 c203dcd8:1 b677cae3:1 2691ea84:1 22d3dbf9:1 d8f66d4f:1 30dcc1c8:1 4a150061:1 85a976eb:1 12bfdbde:1 b18f5717:1",
       "SKILL.md\t#### §0.G1 — 입력 무결성\t11\t657898dc:1 41399f0d:1 4199ba45:1 da39e2f1:1 1b66a4f8:1 05f7e7b6:1 93d5dd17:1 86d34597:1 32205632:1 d9aab87d:1 6fab408c:1",

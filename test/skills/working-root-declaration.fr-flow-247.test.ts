@@ -24,7 +24,15 @@ const repo = (file: string) => path.resolve(import.meta.dirname, "../..", file);
 const SKILLS = ["kiwi-pm", "kiwi-coder", "kiwi-review-fix-loop"];
 
 const RULE =
-  "> Working root (root instructions, Per-call workspace root item 4): at start run `git branch --show-current` in the working directory, and do not declare when it prints a branch under `kiwi/orch/` (an orchestrator run's lane branch `kiwi/orch/{run_id}/{laneId}` or integration branch `kiwi/orch/{run_id}/integration`, which keeps its own rule), prints nothing (detached HEAD) or fails. Otherwise pass `workspace.root` of `speckiwi doctor --json` run there to MCP `declare_working_root`, and stop and tell the user when the server answers but has no such tool. When it answers `matched: false`, do every SRS read and write and every run-record call of this run with the `speckiwi` CLI run with that checkout as its working directory, never pointed at it with `--root`: read each `--json` answer both at its top level and inside `value`, because the shape differs by command, use `check-ac` or `uncheck-ac` for `check_acceptance_criteria` and `--format` for the `projection` of `list_requirements`, and skip the `--sds` close-out (`kiwi-sds --close`) and report it skipped. Declare again before calling a sub-skill and right before the final SRS writes (the kiwi-pm T-final writes, the kiwi-coder SRS mutations, the `--close-reqs` promotion), and report that the fence stays on until the session ends.";
+  "> Working root (root instructions, Per-call workspace root item 4): at start run `git branch --show-current` in the working directory, and do not declare when it prints a branch under `kiwi/orch/` (an orchestrator run's lane branch `kiwi/orch/{run_id}/{laneId}` or integration branch `kiwi/orch/{run_id}/integration`, which keeps its own rule), prints nothing (detached HEAD) or fails. Otherwise pass `workspace.root` of `speckiwi doctor --json` run there to MCP `declare_working_root`. A server answering without that tool predates 5.12.2: stop, tell the user, and ask them to restart the session or reconnect MCP when `mcpWorkspace.packageVersion` differs from `speckiwi --version` (root instructions, tool check item 4); never use read tools' `workspaceRoot` instead. When it answers `matched: false`, do every SRS read and write and every run-record call of this run with the `speckiwi` CLI run with that checkout as its working directory, never pointed at it with `--root`: read each `--json` answer both at its top level and inside `value`, because the shape differs by command, use `check-ac` or `uncheck-ac` for `check_acceptance_criteria` and `--format` for the `projection` of `list_requirements`, and skip the `--sds` close-out (`kiwi-sds --close`) and report it skipped. Declare again before calling a sub-skill and right before the final SRS writes (the kiwi-pm T-final writes, the kiwi-coder SRS mutations, the `--close-reqs` promotion), and report that the fence stays on until the session ends. Take other worktrees one run at a time, each with that worktree as working directory so the steps above apply, as a session holds one declaration.";
+
+// GitHub issue 74: the stop sentence names its cause and the user's action, and the existing CLI
+// path is named as the way one session takes several worktrees in turn.
+const NO_TOOL_CAUSE = "A server answering without that tool predates 5.12.2: stop, tell the user,";
+const NO_TOOL_ACTION =
+  "and ask them to restart the session or reconnect MCP when `mcpWorkspace.packageVersion` differs from `speckiwi --version` (root instructions, tool check item 4);";
+const NO_TOOL_NO_SUBSTITUTE = "never use read tools' `workspaceRoot` instead.";
+const OTHER_WORKTREES = "Take other worktrees one run at a time, each with that worktree as working directory so the steps above apply, as a session holds one declaration.";
 
 const ITEM4_TAIL =
   " A session working in a root other than the server's (a worktree, or an SRS root below the git top level) first passes `workspace.root` of `speckiwi doctor --json` run there to MCP `declare_working_root`; when the roots differ, the server refuses its own writes and every `workflow_*` or `orchestrate_*` call that takes `workspaceRoot` and omits it, until the startup root is declared again or the session restarts. A session answered `matched: false` does the SRS reads and writes and the run-record calls of that run with the `speckiwi` CLI run with that checkout as its working directory, not pointed at it with `--root`, confirming the checkout from `workspace.root` of `speckiwi doctor --json` run there; for that session this replaces the rule that agents use MCP for requirement lookup and SRS updates when it is available.";
@@ -56,6 +64,39 @@ describe("FR-FLOW-247 AC-1..AC-5 — the three skills carry the working-root rul
   it("FR-FLOW-247 AC-1: the rule declares nothing on an orchestrator branch, a detached HEAD or a git failure", () => {
     expect(RULE).toContain("do not declare when it prints a branch under `kiwi/orch/`");
     expect(RULE).toContain("prints nothing (detached HEAD) or fails");
+  });
+});
+
+describe("FR-FLOW-247 AC-4 AC-7 — the missing tool names its cause and action, and other worktrees take the existing path", () => {
+  const cases = RENDERINGS.flatMap((rendering) => SKILLS.map((skill) => [rendering, skill] as const));
+  it.each(cases)("FR-FLOW-247 AC-4 AC-7 %s %s: the sentences sit once each in their order on the rule line", (rendering, skill) => {
+    const line = readSkillText(repo(`${rendering}/${skill}/SKILL.md`)).split(/\r?\n/).find((text) => text.startsWith("> Working root")) ?? "";
+    const order = [
+      "to MCP `declare_working_root`. ",
+      NO_TOOL_CAUSE,
+      NO_TOOL_ACTION,
+      NO_TOOL_NO_SUBSTITUTE,
+      "When it answers `matched: false`,",
+      "and report that the fence stays on until the session ends. ",
+      OTHER_WORKTREES
+    ];
+    for (const sentence of order) expect(line.split(sentence), `${rendering}/${skill}: ${sentence}`).toHaveLength(2);
+    const positions = order.map((sentence) => line.indexOf(sentence));
+    expect(positions, `${rendering}/${skill}: the sentences are out of order`).toEqual([...positions].sort((a, b) => a - b));
+    expect(line.endsWith(OTHER_WORKTREES), `${rendering}/${skill}: something follows the worktree sentence`).toBe(true);
+    expect(line, `${rendering}/${skill}: a sentence sits between the declaration and the missing-tool sentences`).toContain(
+      `to MCP \`declare_working_root\`. ${NO_TOOL_CAUSE} ${NO_TOOL_ACTION} ${NO_TOOL_NO_SUBSTITUTE} When it answers \`matched: false\`,`
+    );
+    expect(line, `${rendering}/${skill}: a sentence sits between the fence report and the worktree sentence`).toContain(`until the session ends. ${OTHER_WORKTREES}`);
+    expect(line, `${rendering}/${skill}: the old bare stop sentence is back`).not.toContain("and stop and tell the user when the server answers but has no such tool");
+  });
+
+  it("FR-FLOW-247 AC-4: the root block's SpecKiwi tool check item 4 is the version comparison the rule points at", () => {
+    const all = lines();
+    const head = all.findIndex((line) => line.startsWith("SpecKiwi tool check"));
+    expect(head).toBeGreaterThanOrEqual(0);
+    const item4 = all.slice(head + 1).find((line) => line.startsWith("4. "));
+    expect(item4).toMatch(/^4\. Every SpecKiwi MCP reply carries `mcpWorkspace\.packageVersion`\. If it differs from `speckiwi --version`, ask the user to restart the session/);
   });
 });
 
