@@ -25,8 +25,11 @@ export interface ReviewRoundSources {
 
 export type ReviewRoundVerdict = "PASS" | "CONTINUE" | "NEEDS_USER";
 
-/** Why the verdict is what it is: empty for PASS and for a plain CONTINUE, `scope` on a scope failure. */
-export type ReviewRoundStopReason = "scope" | "earlier-fix-majority" | "residual" | "round-cap" | "token-budget";
+/**
+ * Why the verdict is what it is: empty for PASS and for a plain CONTINUE, `scope` on a scope failure,
+ * `coverage` when the latest round records a failed coverage comparison.
+ */
+export type ReviewRoundStopReason = "scope" | "coverage" | "earlier-fix-majority" | "residual" | "round-cap" | "token-budget";
 
 export interface ReviewRoundReport {
   readonly statePath: string;
@@ -252,16 +255,17 @@ function limitStops(record: RoundRecord, counts: ReviewRoundReport["counts"], la
 /**
  * @req FR-NODE-274 AC-2 AC-3 AC-4 — the verdict and its reasons; `record` findings never enter it. The
  * majority stop comes first; a scope failure continues, so the lead repeats that round's review over
- * the missing files, unless a cap or budget stop applies.
+ * the missing files, unless a cap or budget stop applies. A recorded coverage failure is read as
+ * recorded and named after `scope` (AC-7: no comparison runs here).
  */
 function judgeVerdict(record: RoundRecord, scopeFailed: boolean, counts: ReviewRoundReport["counts"], latest: RoundEntry): { verdict: ReviewRoundVerdict; reasons: ReviewRoundStopReason[] } {
-  const scope: ReviewRoundStopReason[] = scopeFailed ? ["scope"] : [];
-  if (counts.blockIntroducedEarlier * 2 > counts.block) return { verdict: "NEEDS_USER", reasons: [...scope, "earlier-fix-majority"] };
+  const leading: ReviewRoundStopReason[] = [...(scopeFailed ? ["scope" as const] : []), ...(latest.coveragePassed ? [] : ["coverage" as const])];
+  if (counts.blockIntroducedEarlier * 2 > counts.block) return { verdict: "NEEDS_USER", reasons: [...leading, "earlier-fix-majority"] };
   if (!scopeFailed && counts.block === 0 && latest.coveragePassed) {
     return latest.residualCount === 0 ? { verdict: "PASS", reasons: [] } : { verdict: "NEEDS_USER", reasons: ["residual"] };
   }
   const limits = limitStops(record, counts, latest);
-  return limits.length > 0 ? { verdict: "NEEDS_USER", reasons: [...scope, ...limits] } : { verdict: "CONTINUE", reasons: scope };
+  return limits.length > 0 ? { verdict: "NEEDS_USER", reasons: [...leading, ...limits] } : { verdict: "CONTINUE", reasons: leading };
 }
 
 /**
