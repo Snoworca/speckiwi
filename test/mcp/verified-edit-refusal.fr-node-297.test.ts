@@ -82,6 +82,8 @@ function expectSteps(message: string): void {
   expect([...order].sort((a, b) => a - b)).toEqual(order);
   expect(message).toContain(`speckiwi update-status ${ID} verified --dry-run`);
   expect(message).toContain("speckiwi repair references diagnose");
+  expect(message).toContain("a file was moved or deleted");
+  expect(message).toContain("speckiwi repair references apply --drop-traces-to-deleted <path>");
 }
 
 async function cli(root: string, args: readonly string[]): Promise<{ code: number; body: { ok: boolean; error?: { code: string; message: string } } }> {

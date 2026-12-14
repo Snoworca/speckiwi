@@ -1850,7 +1850,9 @@ function describedTool(text: string): string | null {
  */
 const CONTRACT_SOURCE_INVENTORY: Record<string, number> = {
   "src/core/bootstrap/templates.ts": 2,
-  "src/core/diagnostic-registry.ts": 1,
+  // 5.12.4 (FR-NODE-354 AC-7): the SRS-W074 remediation says the repairs work on a verified
+  // requirement and leave its Status; read, enum words only, kept.
+  "src/core/diagnostic-registry.ts": 2,
   // 5.3.6 (FR-MCP-072 AC-3): the edit_acceptance_criterion and append_acceptance_criterion
   // descriptions tell an agent a verified block is refused; read, enum words only, kept.
   "src/mcp/schemas.ts": 5

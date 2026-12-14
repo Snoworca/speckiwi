@@ -129,7 +129,9 @@ export function assertEditable(record: RequirementRecord): MutationResult | unde
       // @req FR-NODE-344 AC-3
       `Step (3) also refuses an evidence row whose Reference does not resolve: repair such a row in step (2) with edit_requirement_table_rows (CLI: its input object on stdin to speckiwi edit-requirement-table-rows --input-json -), the test file in Reference and the command in Notes. ` +
       `To see first whether step (3) would pass: speckiwi update-status ${id} verified --dry-run. ` +
-      `When only a reference went stale, because a file was moved or another requirement was discarded, leave the Status and run speckiwi repair references diagnose.`
+      `When only a reference went stale, because a file was moved or deleted or another requirement was discarded, leave the Status and run speckiwi repair references diagnose; ` +
+      // @req FR-NODE-297 AC-1
+      `the Trace Links path of a deleted file goes with speckiwi repair references apply --drop-traces-to-deleted <path>.`
   );
 }
 

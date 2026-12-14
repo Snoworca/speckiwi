@@ -4,6 +4,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { main } from "../../../src/cli/index.js";
+import { getDiagnosticDefinition } from "../../../src/core/diagnostic-registry.js";
 import { addTraceLink } from "../../../src/core/mutation/add-trace.js";
 import { addVerificationEvidence } from "../../../src/core/mutation/add-evidence.js";
 import { setAcceptanceCriteriaChecked } from "../../../src/core/mutation/check-ac.js";
@@ -306,6 +307,16 @@ describe("FR-NODE-354 AC-3 — the named path leaves the Trace Links rows and no
     await deleteCommitted(root, GONE);
     expect((await repairReferences(project, { dropTracesToDeleted: [GONE] })).ok).toBe(true);
     expect(await pathTraces(project)).toEqual([`Code ${left}`]);
+  });
+
+  it("AC-7 — SRS-W074 names diagnose first, the deleted-file repair and the verified steps", () => {
+    const remediation = getDiagnosticDefinition("SRS-W074")?.remediation ?? "";
+    expect(remediation).toContain("`speckiwi repair references apply --drop-traces-to-deleted <path>`");
+    expect(remediation).toContain("Run `speckiwi repair references diagnose` first");
+    expect(remediation).toContain("without a recorded rename is listed as deleted too");
+    expect(remediation).toContain("downgrade, edit and re-promotion");
+    const at = (needle: string): number => remediation.indexOf(needle);
+    expect(at("--moved-files")).toBeLessThan(at("--drop-traces-to-deleted"));
   });
 
   it("takes the option on the command line more than once and exits 0", async () => {

@@ -826,7 +826,7 @@ export const DIAGNOSTIC_DEFINITIONS: DiagnosticDefinition[] = [
     sourceRule: "FR-NODE-206",
     since: "v3.1.0",
     remediation:
-      "When the file moved, correct the path with `speckiwi repair references apply --moved-files`, which also works on a `verified` requirement. Otherwise point the trace link at a path the repository holds, or remove the row. The path is resolved from the workspace root and never by basename, so a designation that names a directory is judged as written."
+      "When the file moved, correct the path with `speckiwi repair references apply --moved-files`. When git records the file as deleted and nothing replaced it, remove the row with `speckiwi repair references apply --drop-traces-to-deleted <path>`; both work on a `verified` requirement and leave its Status. Run `speckiwi repair references diagnose` first: a file whose code moved into another file without a recorded rename is listed as deleted too, so add a trace to the new file with `add_trace_link` before you remove the old row. Otherwise point the trace link at a path the repository holds; on a `verified` requirement editing or removing the row by hand takes the downgrade, edit and re-promotion steps. The path is resolved from the workspace root and never by basename, so a designation that names a directory is judged as written."
   },
   {
     code: "SRS-W079",
