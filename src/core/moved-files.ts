@@ -2,9 +2,10 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { environmentWithoutRepositoryLocation, git, type GitAnswer } from "./root-facts.js";
 
-// @req FR-NODE-335 AC-2 AC-3
+// @req FR-NODE-335 AC-2 AC-3, FR-NODE-354 AC-2
 //
-// Where git says a missing file went: a move whose every step is confirmed, or the reason it is not.
+// Where git says a missing file went: a move whose every step is confirmed, or the reason it is not,
+// with the removal when git recorded the file as deleted.
 // Nothing here guesses, because a caller rewrites verified requirements by the answer.
 
 /** One rename git recorded. */
@@ -17,7 +18,18 @@ export interface FileMove {
   similarity: number;
 }
 
-export type MoveAnswer = { moved: true; to: string; moves: FileMove[] } | { moved: false; reason: string };
+/** A removal git recorded with no rename of the file. @req FR-NODE-354 AC-2 */
+export interface FileDeletion {
+  /** The commit that removed the file; never a merge commit, never `staged`. */
+  commit: string;
+  /** The recorded renames before the removal, with paths from the repository's top level. */
+  moves: FileMove[];
+  /** Files the removing commit added, at most five, with paths from the repository's top level. */
+  added: string[];
+}
+
+/** An unconfirmed move carries `deletion` exactly when git records the file as deleted. */
+export type MoveAnswer = { moved: true; to: string; moves: FileMove[] } | { moved: false; reason: string; deletion?: FileDeletion };
 
 /** Answers where the file that is missing at a project-relative path went. */
 export type MoveFinder = (missingPath: string) => Promise<MoveAnswer>;
@@ -53,17 +65,24 @@ function parseRawDiff(output: string): DiffEntry[] {
   return entries;
 }
 
+/** Why a rename is not followed; `deleted` when the commit removed exactly this file and renamed nothing from it. */
+interface Unfollowed {
+  reason: string;
+  deleted?: true;
+}
+
 /** The rename of `missing` in one diff, or why it is not certain enough to follow. */
-function renameIn(entries: readonly DiffEntry[], missing: string, commit: string): FileMove | string {
+function renameIn(entries: readonly DiffEntry[], missing: string, commit: string): FileMove | Unfollowed {
   const rename = entries.find((entry) => entry.status === "R" && entry.from === missing);
   if (!rename) {
-    return commit === STAGED
-      ? "git has no staged rename of the file; if it moved, git add the old and the new path and run this again"
-      : `${commit} removed the file and git records no rename of it`;
+    if (commit === STAGED) return { reason: "git has no staged rename of the file; if it moved, git add the old and the new path and run this again" };
+    // A directory has no entry of its own: its files may have moved, so only a removed file counts.
+    const removed = entries.some((entry) => entry.status === "D" && entry.from === missing);
+    return { reason: `${commit} removed the file and git records no rename of it`, ...(removed ? { deleted: true as const } : {}) };
   }
   const keepsName = (file: string): boolean => path.posix.basename(file) === path.posix.basename(missing);
   if (!keepsName(rename.to) && rename.oldBlob !== rename.newBlob) {
-    return `${commit} changed both the file name and the content (${rename.to}, ${rename.similarity}% similar)`;
+    return { reason: `${commit} changed both the file name and the content (${rename.to}, ${rename.similarity}% similar)` };
   }
   // git pairs identical files by name and then arbitrarily, so it can cross two of them: the files
   // that left with this content, and those that arrived with the new one, have to be one each.
@@ -73,7 +92,7 @@ function renameIn(entries: readonly DiffEntry[], missing: string, commit: string
   };
   const left = entries.filter((entry) => "RD".includes(entry.status) && entry.oldBlob === rename.oldBlob).map((entry) => entry.from);
   const arrived = entries.filter((entry) => "RA".includes(entry.status) && entry.newBlob === rename.newBlob).map((entry) => entry.to);
-  if (severalAlike(left) || severalAlike(arrived)) return `${commit} moved or removed several files with the same content, so git cannot tell them apart`;
+  if (severalAlike(left) || severalAlike(arrived)) return { reason: `${commit} moved or removed several files with the same content, so git cannot tell them apart` };
   return { from: missing, to: rename.to, commit, similarity: rename.similarity };
 }
 
@@ -151,8 +170,14 @@ export async function createMoveFinder(root: string): Promise<MoveFinder> {
     const moves: FileMove[] = [];
     for (;;) {
       const entries = await diffOf(commit);
-      const move = typeof entries === "string" ? entries : renameIn(entries, current, commit);
-      if (typeof move === "string") return unconfirmed(moves.length > 0 ? `the file moved to ${current}, and then ${move}` : move);
+      if (typeof entries === "string") return unconfirmed(moves.length > 0 ? `the file moved to ${current}, and then ${entries}` : entries);
+      const move = renameIn(entries, current, commit);
+      if ("reason" in move) {
+        const reason = moves.length > 0 ? `the file moved to ${current}, and then ${move.reason}` : move.reason;
+        if (!move.deleted) return unconfirmed(reason);
+        const added = entries.filter((entry) => entry.status === "A").map((entry) => entry.to).slice(0, 5);
+        return { moved: false, reason, deletion: { commit, moves, added } };
+      }
       moves.push(move);
       current = move.to;
       if (!current.startsWith(prefix)) return unconfirmed(`the file moved out of the project, to ${current}`);

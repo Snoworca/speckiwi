@@ -142,11 +142,18 @@ export function registerRepairCommands(command: Command, context: CliContext): v
     .command("apply")
     .option("--moved-files", "correct the Trace Links and Verification Evidence paths of files git records as moved")
     .option("--drop-traces-to <id>", "remove the Trace Link rows to this discarded requirement that SRS-W081 reports; repeatable", (id: string, previous: string[]) => [...previous, id], [])
+    .option(
+      "--drop-traces-to-deleted <path>",
+      "remove this path, of a file git records as deleted, from the Trace Links rows; repeatable. Run diagnose first: code moved into another file without a recorded rename is listed as deleted too",
+      (file: string, previous: string[]) => [...previous, file],
+      []
+    )
     .option("--ignore-lock", SAFETY_BYPASS_OPTION_HELP.mutationLock)
     .option("--json")
     .action(async (options) => {
       const result = await repairReferences(await resolveProjectRoot(process.cwd(), command.opts().root), {
         dropTracesTo: options.dropTracesTo,
+        dropTracesToDeleted: options.dropTracesToDeleted,
         ...(options.movedFiles ? { movedFiles: true } : {}),
         ...(options.ignoreLock ? { ignoreLock: true } : {})
       });

@@ -49,6 +49,16 @@ describe("IR-CLI-124 AC-2 — apply repairs, and a refusal exits 5", () => {
     expect(applied.code).toBe(0);
     expect(applied.body.value?.repaired).toEqual([B, C]);
   });
+
+  it("takes --drop-traces-to-deleted more than once", async () => {
+    const { rootPath } = await discardedTargetWorkspace();
+    // Each named path reaches the repair: neither is a deleted file of this tree, and both are named in the refusal.
+    const refused = await cli(rootPath, "apply", "--drop-traces-to-deleted", "src/first.ts", "--drop-traces-to-deleted", "src/second.ts");
+    expect(refused.code).toBe(5);
+    expect(refused.body.error?.code).toBe("USAGE");
+    expect(refused.body.error?.message).toContain("src/first.ts");
+    expect(refused.body.error?.message).toContain("src/second.ts");
+  });
 });
 
 describe("IR-CLI-124 AC-3 — apply has to be told what to repair", () => {
@@ -60,6 +70,7 @@ describe("IR-CLI-124 AC-3 — apply has to be told what to repair", () => {
     expect(body.error?.code).toBe("USAGE");
     expect(body.error?.message).toContain("--drop-traces-to");
     expect(body.error?.message).toContain("--moved-files");
+    expect(body.error?.message).toContain("--drop-traces-to-deleted <path>");
     expect((await readFile(path.join(rootPath, SPEC_FILE))).equals(before)).toBe(true);
   });
 });
