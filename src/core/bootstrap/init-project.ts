@@ -695,7 +695,7 @@ function withoutBlockLines(content: string, block: AgentInstructionBlock): strin
   const headBody = head.replace(/(?<=^|\n)(?:[ \t]*\r?\n)+$/, "");
   const tailBody = tail.replace(blankLines, "");
   if (tailBody.trim() === "") return headBody;
-  if (headBody.replace(/^﻿/, "") === "") return headBody + tailBody;
+  if (headBody.replace(/^\uFEFF/, "") === "") return headBody + tailBody;
   return headBody === head ? head + tail : head + tailBody;
 }
 

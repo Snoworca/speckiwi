@@ -19,7 +19,7 @@ interface ImportLine {
 /** The lines before the first line with markup that could hide them, trimmed at the end only, so an indented line never matches. */
 function plainLeadingLines(content: string): ImportLine[] {
   const lines: ImportLine[] = [];
-  const raws = content.replace(/^﻿/, "").split(/\r?\n/);
+  const raws = content.replace(/^\uFEFF/, "").split(/\r?\n/);
   for (const [index, raw] of raws.entries()) {
     if (AMBIGUOUS_MARKUP.test(raw)) break;
     lines.push({ line: index + 1, text: raw.trimEnd() });
@@ -40,7 +40,7 @@ export function miscasedAgentsImportLines(content: string): number[] {
 
 // @req FR-NODE-355 AC-6
 export function holdsOnlyAgentsImports(content: string): boolean {
-  const lines = content.replace(/^﻿/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
+  const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
   return lines.length > 0 && lines.every((line) => IMPORT_TARGETS.includes(line.trimEnd()));
 }
 

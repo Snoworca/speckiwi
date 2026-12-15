@@ -68,6 +68,8 @@ describe("FR-NODE-355 AC-1 — which CLAUDE.md lines import AGENTS.md", () => {
     expect(claudeImportsAgents("@AGENTS.md\n")).toBe(true);
     expect(claudeImportsAgents("# Claude\n\nNotes.\n\n@./AGENTS.md  \n")).toBe(true);
     expect(claudeImportsAgents("intro\r\n@AGENTS.md\r\n")).toBe(true);
+    expect(claudeImportsAgents("﻿@AGENTS.md\n")).toBe(true);
+    expect(holdsOnlyAgentsImports("﻿@AGENTS.md\n")).toBe(true);
   });
 
   it("FR-NODE-355 AC-1: a fence, an HTML comment, inline code, surrounding text and `@agents.md` do not count", () => {
