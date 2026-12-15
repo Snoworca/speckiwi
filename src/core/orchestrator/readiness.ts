@@ -546,9 +546,7 @@ function recordEvidenceDrift(record: SpecRequirementRecord, snapshotInvalid: boo
   const evidence = authoritativeEvidence(record);
   if (hasLegacyOrStaleEvidence(evidence, record.acceptanceCriteria, record.expiredAcceptanceCriterionIds)) return true;
   if (rawMissingEvidence(record)) return true;
-  if ((record.status === "planned" || record.status === "in_progress") && record.verificationEvidence.length > 0) {
-    return !evidence.some((row) => isSubstantiveEvidence(row) && evidenceCoverTokens(row.covers).includes("all"));
-  }
+  // @req FR-NODE-357 AC-1
   if (record.status === "implemented") return !hasSubstantiveEvidence(evidence);
   if (record.status !== "verified") return false;
   return record.acceptanceCriteria.length === 0
