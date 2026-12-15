@@ -2,7 +2,7 @@ import { sameRepositoryPath } from "../parser/file-references.js";
 import type { RequirementRecord } from "../types.js";
 import { RELATED_DOCS_BASE } from "../parser/markdown-links.js";
 import { documentDirectory, findPrdCitations, findPrdReferences, namesCriterion, parseRationaleBasis, type PrdCitation } from "./citations.js";
-import type { PrdDocument, PrdItem } from "./model.js";
+import { isContradictionResolution, isRemovable, mustBeCited, removesEntries, type PrdDocument } from "./model.js";
 
 // @req FR-NODE-242 — which PRD items the SRS cites, decided by string comparison only. Citations are
 // read by citations.ts; a bare `PRD-<n>` is read as an item of the PRD coverage runs against, and a
@@ -10,11 +10,8 @@ import type { PrdDocument, PrdItem } from "./model.js";
 // only when it names an item of this PRD that is not rejected (kiwi-srs: a rejected item is no basis),
 // with or without `fills:`.
 
-/** Kinds whose items the SRS must cite; a confirmed proposal with Effect in-scope counts as in-scope. */
-const COVERED_KINDS = new Set(["intent", "goal", "in-scope"]);
-
 export const PRD_COVERAGE_NOT_JUDGED =
-  "Coverage reports only what string comparison decides: which items no requirement or criterion cites, which of those a requirement of another target cites with this PRD's path, which requirements cite no item, and which criteria carry neither a PRD citation nor a fills: basis of their own. Whether an addition stays within the item it cites, and whether the SRS contradicts an item, is left to the verifier.";
+  "Coverage reports only what string comparison decides: which items no requirement or criterion cites, which of those a requirement of another target cites with this PRD's path, which of the rest the Removes row of a recorded contradiction resolution names, which requirements cite no item, and which criteria carry neither a PRD citation nor a fills: basis of their own. Whether an addition stays within the item it cites, and whether the SRS contradicts an item, is left to the verifier.";
 
 export interface PrdCoverageReport {
   prd: string;
@@ -31,8 +28,13 @@ export interface PrdCoverageReport {
    * `PRD-<n>` in another target is read as that target's own PRD.
    */
   assignedToOtherTargets: Array<{ id: string; requirements: OtherTargetCitation[] }>;
-  /** The uncited items no other target cites with this PRD's path: what the run is missing. */
+  /** The uncited items no other target cites with this PRD's path and no recorded resolution removes: what the run is missing. */
   missingItems: Array<{ id: string; kind: string; title: string; bareCitations: OtherTargetCitation[] }>;
+  /**
+   * @req FR-NODE-356 AC-3 — the uncited items no other target cites with this PRD's path that the
+   * `Removes` row of a `contradiction resolved:` proposal names, with the proposals that remove them.
+   */
+  resolvedItems: Array<{ id: string; kind: string; title: string; resolvedBy: string[]; bareCitations: OtherTargetCitation[] }>;
   /** @req FR-NODE-242 AC-3 */
   notJudged: string;
 }
@@ -68,10 +70,23 @@ function inTarget(records: readonly RequirementRecord[], target: string): Requir
   return records.filter((record) => record.target === target && record.status !== "discarded");
 }
 
-function mustBeCited(item: PrdItem): boolean {
-  if (item.state === "rejected") return false;
-  if (item.kind === "proposal") return item.state === "confirmed" && item.effect === "in-scope";
-  return COVERED_KINDS.has(item.kind);
+/**
+ * The resolutions that remove each item, by item ID: only the `Removes` row of a `contradiction resolved:`
+ * proposal that is not rejected counts, and only for an item a resolution may remove. Mentions of
+ * `PRD-<n>` in a Reason or body name nothing. @req FR-NODE-356 AC-3
+ */
+function removedBy(doc: PrdDocument): Map<string, string[]> {
+  const removable = new Set(doc.items.filter(isRemovable).map((item) => item.id));
+  const removed = new Map<string, string[]>();
+  for (const item of doc.items) {
+    if (!isContradictionResolution(item) || item.state === "rejected") continue;
+    for (const entry of removesEntries(item)) {
+      if (!removable.has(entry) || entry === item.id) continue;
+      const by = removed.get(entry) ?? [];
+      if (!by.includes(item.id)) removed.set(entry, [...by, item.id]);
+    }
+  }
+  return removed;
 }
 
 /** Criteria of `record` with a basis of their own: a usable citation in their text or attached to them in the Rationale. */
@@ -137,6 +152,8 @@ export function prdCoverage(doc: PrdDocument, records: readonly RequirementRecor
   const uncited = doc.items.filter((item) => mustBeCited(item) && !cited.has(item.id));
   const elsewhere = otherTargetCitations(doc, records, options.target);
   const citingOf = (id: string, qualified: boolean) => elsewhere.filter((entry) => entry.itemId === id && entry.qualified === qualified).map(({ requirementId, target }) => ({ requirementId, target }));
+  const removed = removedBy(doc);
+  const unassigned = uncited.filter((item) => citingOf(item.id, true).length === 0);
   return {
     prd: doc.pointer,
     target: options.target,
@@ -145,9 +162,12 @@ export function prdCoverage(doc: PrdDocument, records: readonly RequirementRecor
       const requirements = citingOf(item.id, true);
       return requirements.length > 0 ? [{ id: item.id, requirements }] : [];
     }),
-    missingItems: uncited
-      .filter((item) => citingOf(item.id, true).length === 0)
+    missingItems: unassigned
+      .filter((item) => !removed.has(item.id))
       .map((item) => ({ id: item.id, kind: item.kind, title: item.title, bareCitations: citingOf(item.id, false) })),
+    resolvedItems: unassigned
+      .filter((item) => removed.has(item.id))
+      .map((item) => ({ id: item.id, kind: item.kind, title: item.title, resolvedBy: removed.get(item.id)!, bareCitations: citingOf(item.id, false) })),
     uncitedRequirements: scoped.filter((record) => citations.get(record)!.length === 0).map((record) => ({ requirementId: record.id, title: record.title })),
     ungroundedCriteria: scoped.flatMap((record) => {
       const grounded = groundedCriteria(record, isBasis);

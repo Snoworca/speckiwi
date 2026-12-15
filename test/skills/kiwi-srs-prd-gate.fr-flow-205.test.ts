@@ -115,7 +115,7 @@ const R = {
   c3d: ["AC-6", "a contradiction resolution keeps State=proposed and takes effect as a recorded resolution",
     "해소 proposal 은 확정되지 않은 채 `State` 를 바꾸지 않고, `State` 가 아니라 기록된 해소로서 효력을 가진다."],
   c3b: ["AC-6", "an in-scope item a resolution removed is resolved, not an (a) fail",
-    "그 해소로 빠진 in-scope 항목은 `prd_items[]` 에 그 proposal 을 가리켜 `resolved` 로 적고 (a) 의 fail 로 세지 않는다."],
+    "그 해소의 `Removes` 행에 적힌 in-scope 항목은 `prd_items[]` 에 그 proposal 을 가리켜 `resolved` 로 적고 (a) 의 fail 로 세지 않는다."],
   // verify-r3 D: the (b) drop rule must not undo a resolution that narrowed an exclusion.
   c3c: ["AC-6", "a requirement a resolution allowed by narrowing an exclusion is not dropped under (b)",
     "exclusion 을 좁힌 해소가 허용한 요구나 AC 는 그 exclusion 항목에 걸리지 않는 것으로 보고 (b) 로 drop 하지 않는다."],

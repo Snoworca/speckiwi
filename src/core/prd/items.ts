@@ -23,6 +23,7 @@ export interface PrdItemView {
   exclusionClass?: string;
   reason?: string;
   effect?: string;
+  removes?: string;
   line: number;
   /** `<path>@sha256:<hex>` of the PRD the item was read from. */
   prd: string;
@@ -43,6 +44,7 @@ export function prdItemView(doc: PrdDocument, item: PrdItem): PrdItemView {
   if (item.exclusionClass !== undefined) view.exclusionClass = item.exclusionClass;
   if (item.reason !== undefined) view.reason = item.reason;
   if (item.effect !== undefined) view.effect = item.effect;
+  if (item.removes !== undefined) view.removes = item.removes;
   return view;
 }
 

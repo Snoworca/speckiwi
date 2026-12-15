@@ -155,7 +155,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
       "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 70e13f7b:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
-      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",
+      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t047f85d0:1",
       "_shared/kiwi/wave-decomposition.md\t## 6. 재분해 — 아직 dispatch 하지 않은 노드만\t9\t6c203021:1 9a75905f:1 e305b2a8:1 ba76a06b:1 19fc95b3:1 26b8801f:1 1d71e47a:1 3bfd1252:1 e80801c2:1",
       "_shared/kiwi/wave-decomposition.md\t## 7. 제외 분류\t1\t03f768a3:1"
     ],
@@ -164,7 +164,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
       "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 70e13f7b:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
-      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",
+      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t047f85d0:1",
       "_shared/kiwi/wave-decomposition.md\t## 6. 재분해 — 아직 dispatch 하지 않은 노드만\t9\t6c203021:1 9a75905f:1 e305b2a8:1 ba76a06b:1 19fc95b3:1 26b8801f:1 1d71e47a:1 3bfd1252:1 e80801c2:1",
       "_shared/kiwi/wave-decomposition.md\t## 7. 제외 분류\t1\t03f768a3:1"
     ],
@@ -173,7 +173,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
       "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 70e13f7b:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
-      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",
+      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t047f85d0:1",
       "_shared/kiwi/wave-decomposition.md\t## 6. 재분해 — 아직 dispatch 하지 않은 노드만\t9\t6c203021:1 9a75905f:1 e305b2a8:1 ba76a06b:1 19fc95b3:1 26b8801f:1 1d71e47a:1 3bfd1252:1 e80801c2:1",
       "_shared/kiwi/wave-decomposition.md\t## 7. 제외 분류\t1\t03f768a3:1"
     ],
@@ -182,7 +182,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
       "_shared/kiwi/wave-decomposition.md\t## 2. 순서 — run 당 한 번\t8\t599a737f:1 2f0a97e1:1 b41fcde4:1 c6de7a14:1 405019e9:1 70e13f7b:1 733b7331:1 57935fc1:1",
       "_shared/kiwi/wave-decomposition.md\t## 3. 배정은 그래프의 `acs` 다\t1\t10cd731e:1",
       "_shared/kiwi/wave-decomposition.md\t## 4. 노드의 PRD 항목\t1\t979e531b:1",
-      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t4444a277:1",
+      "_shared/kiwi/wave-decomposition.md\t## 5. PRD 커버리지 — `wave-decomposition-coverage-gap`\t1\t047f85d0:1",
       "_shared/kiwi/wave-decomposition.md\t## 6. 재분해 — 아직 dispatch 하지 않은 노드만\t9\t6c203021:1 9a75905f:1 e305b2a8:1 ba76a06b:1 19fc95b3:1 26b8801f:1 1d71e47a:1 3bfd1252:1 e80801c2:1",
       "_shared/kiwi/wave-decomposition.md\t## 7. 제외 분류\t1\t03f768a3:1"
     ]
@@ -286,16 +286,16 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
   },
   "kiwi-orchestrator core rules": {
     "skills/claude": [
-      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 7a98c9ec:1 d08392a9:1 cb3f91d5:1 f36e19b0:1 ff85047e:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
+      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 021192be:1 d08392a9:1 cb3f91d5:1 f36e19b0:1 ff85047e:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
     ],
     "skills/codex": [
-      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 7a98c9ec:1 d08392a9:1 cb3f91d5:1 f36e19b0:1 80c252fe:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
+      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 021192be:1 d08392a9:1 cb3f91d5:1 f36e19b0:1 80c252fe:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
     ],
     "skills/etc": [
-      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 7a98c9ec:1 d08392a9:1 cb3f91d5:1 3f030bfe:1 80c252fe:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
+      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 021192be:1 d08392a9:1 cb3f91d5:1 3f030bfe:1 80c252fe:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
     ],
     ".agents/skills": [
-      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 7a98c9ec:1 d08392a9:1 cb3f91d5:1 f36e19b0:1 80c252fe:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
+      "kiwi-orchestrator/SKILL.md\t## 핵심 규칙 — 컴팩션 뒤에도 남는 PRD 규칙 (FR-FLOW-204)\t10\t2f25f90c:1 7f5c481a:1 021192be:1 d08392a9:1 cb3f91d5:1 f36e19b0:1 80c252fe:1 a9a09cf7:1 65125abe:1 cb3f91d5:1"
     ]
   },
   "kiwi-pm core rules": {

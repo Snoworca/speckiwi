@@ -41,10 +41,40 @@ export interface PrdItem {
   exclusionClass?: string;
   reason?: string;
   effect?: string;
+  /** The `Removes` cell as written: the items a `contradiction resolved:` proposal removes from scope. */
+  removes?: string;
   /** 1-based lines of the block's metadata rows by field name, for diagnostics. */
   fieldLines: Record<string, number>;
   /** 1-based lines of the block's `>` quote lines. */
   quoteLines: number[];
+}
+
+/** Kinds whose items the SRS must cite; a confirmed proposal with Effect in-scope counts as in-scope. */
+const COVERED_KINDS = new Set(["intent", "goal", "in-scope"]);
+
+/** Whether coverage requires a citation of `item`: an intent, goal or in-scope item, or a confirmed in-scope proposal, not rejected. @req FR-NODE-242 AC-2 */
+export function mustBeCited(item: PrdItem): boolean {
+  if (item.state === "rejected") return false;
+  if (item.kind === "proposal") return item.state === "confirmed" && item.effect === "in-scope";
+  return COVERED_KINDS.has(item.kind);
+}
+
+/** Whether a resolution may remove `item`: a cited-for item that is neither intent nor goal. @req FR-NODE-356 AC-2 */
+export function isRemovable(item: PrdItem): boolean {
+  return mustBeCited(item) && item.kind !== "intent" && item.kind !== "goal";
+}
+
+/** The `Reason` prefix of a proposal that records how the loop resolved a contradiction between items. */
+export const CONTRADICTION_RESOLVED_PREFIX = "contradiction resolved:";
+
+/** Whether `item` is a recorded contradiction resolution, the only item a `Removes` row may sit on. @req FR-NODE-356 AC-1 */
+export function isContradictionResolution(item: PrdItem): boolean {
+  return item.kind === "proposal" && (item.reason ?? "").startsWith(CONTRADICTION_RESOLVED_PREFIX);
+}
+
+/** The comma-separated entries of an item's `Removes` cell, trimmed; empty when the item has no row. @req FR-NODE-356 AC-1 */
+export function removesEntries(item: PrdItem): string[] {
+  return (item.removes ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
 }
 
 export interface PrdDocument {

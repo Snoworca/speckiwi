@@ -110,16 +110,16 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
   },
   "FR-FLOW-225 kiwi-prd": {
     "skills/claude": [
-      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 aaecf530:1 1dbecec1:1 5f4e2790:1 b944d741:1 1cbf6f8a:1"
+      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 41eee33f:1 f0f7834a:1 5f4e2790:1 b944d741:1 1cbf6f8a:1"
     ],
     "skills/codex": [
-      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 aaecf530:1 1dbecec1:1 5f4e2790:1 b944d741:1 d249b81a:1"
+      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 41eee33f:1 f0f7834a:1 5f4e2790:1 b944d741:1 d249b81a:1"
     ],
     "skills/etc": [
-      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 aaecf530:1 1dbecec1:1 5f4e2790:1 b944d741:1 faa23275:1"
+      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 41eee33f:1 f0f7834a:1 5f4e2790:1 b944d741:1 faa23275:1"
     ],
     ".agents/skills": [
-      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 aaecf530:1 1dbecec1:1 5f4e2790:1 b944d741:1 d249b81a:1"
+      "SKILL.md\t## 1. 순서\t8\t38898658:1 facbffdc:1 091d083f:1 41eee33f:1 f0f7834a:1 5f4e2790:1 b944d741:1 d249b81a:1"
     ]
   },
   "FR-FLOW-225 kiwi-srs": {

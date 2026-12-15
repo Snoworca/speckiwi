@@ -1,5 +1,17 @@
 import { TYPE_PREFIX, type Diagnostic } from "../types.js";
-import { PRD_EFFECTS, PRD_EXCLUSION_CLASSES, PRD_KINDS, PRD_SECTIONS, PRD_STATES, type PrdDocument, type PrdItem } from "./model.js";
+import {
+  CONTRADICTION_RESOLVED_PREFIX,
+  isContradictionResolution,
+  isRemovable,
+  PRD_EFFECTS,
+  PRD_EXCLUSION_CLASSES,
+  PRD_KINDS,
+  PRD_SECTIONS,
+  PRD_STATES,
+  removesEntries,
+  type PrdDocument,
+  type PrdItem
+} from "./model.js";
 import { prdBodyLines, sectionRange } from "./parse.js";
 
 // @req FR-NODE-240 AC-1 — `prd check` reports each grammar fault with its own code. The codes are
@@ -19,7 +31,8 @@ export const PRD_DIAGNOSTIC_CODES = {
   state: "PRD-E009",
   proposal: "PRD-E010",
   noIntent: "PRD-E011",
-  itemOutsideItems: "PRD-E012"
+  itemOutsideItems: "PRD-E012",
+  removes: "PRD-E013"
 } as const;
 
 export type PrdDiagnosticCode = (typeof PRD_DIAGNOSTIC_CODES)[keyof typeof PRD_DIAGNOSTIC_CODES];
@@ -77,6 +90,30 @@ function checkFields(doc: PrdDocument, item: PrdItem): Diagnostic[] {
     }
   }
   return found;
+}
+
+/** @req FR-NODE-356 AC-2 — a `Removes` row names only in-scope items of this PRD, and sits only on a contradiction resolution. */
+function checkRemoves(doc: PrdDocument, item: PrdItem): Diagnostic[] {
+  if (item.removes === undefined) return [];
+  const at = item.fieldLines.Removes ?? item.line;
+  if (!isContradictionResolution(item)) {
+    return [prdDiagnostic(doc, PRD_DIAGNOSTIC_CODES.removes, `${item.id} carries a Removes row but is not a proposal whose Reason begins "${CONTRADICTION_RESOLVED_PREFIX}"`, at)];
+  }
+  const items = new Map(doc.items.map((candidate) => [candidate.id, candidate]));
+  return removesEntries(item).flatMap((entry) => {
+    const target = items.get(entry);
+    const problem =
+      target === undefined
+        ? "is no item of this PRD"
+        : target === item
+          ? "is the resolution itself"
+          : isRemovable(target)
+            ? undefined
+            : target.state === "rejected"
+              ? "is rejected"
+              : "is neither an in-scope item nor a confirmed proposal whose Effect is in-scope";
+    return problem === undefined ? [] : [prdDiagnostic(doc, PRD_DIAGNOSTIC_CODES.removes, `${item.id} Removes "${entry}", which ${problem}`, at)];
+  });
 }
 
 function checkQuote(doc: PrdDocument, item: PrdItem): Diagnostic[] {
@@ -153,7 +190,7 @@ export function checkPrd(doc: PrdDocument): Diagnostic[] {
     ...checkRequestSha(doc),
     ...checkIntent(doc),
     ...checkNumbering(doc),
-    ...doc.items.flatMap((item) => [...checkFields(doc, item), ...checkQuote(doc, item)]),
+    ...doc.items.flatMap((item) => [...checkFields(doc, item), ...checkQuote(doc, item), ...checkRemoves(doc, item)]),
     ...checkRequirementGrammar(doc),
     ...checkItemsOutsideItems(doc)
   ];

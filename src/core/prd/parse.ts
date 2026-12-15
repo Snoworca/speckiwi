@@ -149,9 +149,11 @@ function parseItem(block: Block): PrdItem {
   const exclusionClass = optional(values["Exclusion Class"]);
   const reason = optional(values.Reason);
   const effect = optional(values.Effect);
+  const removes = optional(values.Removes);
   if (exclusionClass !== undefined) item.exclusionClass = exclusionClass;
   if (reason !== undefined) item.reason = reason;
   if (effect !== undefined) item.effect = effect;
+  if (removes !== undefined) item.removes = removes;
   return item;
 }
 

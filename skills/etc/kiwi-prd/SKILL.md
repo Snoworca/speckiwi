@@ -7,15 +7,15 @@ description: "사용자 요청을 조사·질문보다 먼저 원문 그대로 P
 
 > etc local-LLM profile: read ../_shared/kiwi/local-llm-profile.md before executing. It requires working speckiwi mcp, treats --max as the default, disables multi-worker fanout, and uses one delegated worker/evaluator at a time.
 
-요청을 **원문 그대로 디스크에 먼저 남기고**, 무엇을 왜 만들고 무엇을 만들지 않는지를 짧은 PRD 로 정리해 승인받는다. 원문이 파일에 있으므로 컴팩션 뒤에도 사라지지 않고, 검증 루프는 이 PRD 와 SRS 를 대조한다(kiwi-srs 의 PRD 판정). 근거 요구: FR-FLOW-204.
+요청을 **원문 그대로 디스크에 먼저 남기고**, 무엇을 왜 만들고 무엇을 만들지 않는지를 짧은 PRD 로 정리해 승인받는다. 검증 루프는 이 PRD 와 SRS 를 대조한다(kiwi-srs 의 PRD 판정). 근거 요구: FR-FLOW-204.
 
 ## 1. 순서
 
 1. 요청을 받으면 조사 서브에이전트·질문·SRS mutation 보다 먼저 `docs/prd/<YYYY-MM-DD>.<slug>.prd.md` 의 `## 1. User Request` 아래 `U-1` 블록에 요청을 **한 글자도 바꾸지 않고** 쓴다. 호출자가 `REQ_PATH` 문서를 넘기면 그 내용이 요청이다 — `U-1` 에 그 경로와 sha256 을 적고 내용을 한 글자도 바꾸지 않고 옮긴다. 이슈에서 왔으면 `U-1` 은 입력이 가리키는 이슈를 `gh issue view {N} --json title,body,comments` 로 읽은 제목과 본문 원문이다 — 발췌본(`issue-excerpt.md`)이면 그 첫 줄 `Issue: https://github.com/{owner}/{repo}/issues/{N}` 에서 번호를 읽고, 이슈에서 파생된 발췌본은 `U-1` 에 넣지 않고 참고 자료로만 보며 PRD 항목의 근거가 되지 못한다. 발췌본에 그 줄이 없을 때만 발췌본 자체를 `U-1` 원천으로 쓰고, 완료 보고에 `이슈 원문을 읽지 못함` 을 적는다.
 2. 묻기 전에 본다. 호출자가 넘긴 입력, 사용자가 가리킨 파일, `search_requirements` 결과만 본다 — kiwi-prd 는 조사 서브에이전트보다 먼저 불리므로 볼 조사 산출물이 없다. 맥락이 답하는 것은 묻지 않는다. Search in both languages: put the words you would search for and their equivalents in the other language into the same query string (add English words to a Korean request; add Korean words to an English request or to a requirement you are writing in English).
 3. 첫 메시지는 하나다: 요청을 자기 말로 짧게 되짚고, in-scope · exclusion 초안과 proposal 목록을 보인 뒤, 만들 것을 가장 크게 바꾸는 질문 하나로 끝낸다. "이대로 진행하라고 하셔도 됩니다" 한 줄을 붙인다.
-4. 사용자의 답은 다음 `U-<n>` 블록으로 덧붙이기만 하고, 앞선 `U` 블록은 고쳐 쓰지 않는다. 답을 덧붙일 때 에이전트가 한 질문은 `> 질문:` 줄에, 사용자의 답은 그 아래 `> 답:` 줄에 적는다. 답을 반영해 항목을 고친다. 호출자가 요청에 관한 질문의 사용자 답을 넘기면 그 답도 다음 `U-<n>` 으로 원문 그대로 덧붙인다. `kiwi-srs` · `kiwi-tdd` · `kiwi-step` 이 항목 사이의 모순을 푼 해소를 넘기면 다음 번호의 `Kind=proposal` 항목으로 덧붙이고 `Reason` 을 `contradiction resolved:` 로 시작한다. 해소 proposal 은 `State=proposed` 를 유지하고, `State` 가 아니라 기록된 해소로서 효력을 가진다.
-5. 경계를 바꾸는 미해결 질문이 0개이거나 사용자가 진행하라고 하면 묻기를 멈추고, PRD 를 보여 주어 승인을 받는다. 승인 문장은 `## 3. Approval` 에 그대로 옮기고 `Status` 행을 `approved` 로 바꾼다. 사용자가 PRD 를 승인하면 사용자에게 보여 주었고 그 답에서 거절되지 않은 proposal 은 모두 `State` 를 `confirmed` 로 바꾼다 — `Reason` 이 `contradiction resolved:` 로 시작하는 proposal 만 `proposed` 로 남긴다.
+4. 사용자의 답은 다음 `U-<n>` 블록으로 덧붙이기만 하고, 앞선 `U` 블록은 고쳐 쓰지 않는다. 답을 덧붙일 때 에이전트가 한 질문은 `> 질문:` 줄에, 사용자의 답은 그 아래 `> 답:` 줄에 적는다. 답을 반영해 항목을 고친다. 호출자가 요청에 관한 질문의 사용자 답을 넘기면 그 답도 다음 `U-<n>` 으로 원문 그대로 덧붙인다. `kiwi-srs` · `kiwi-tdd` · `kiwi-step` 이 항목 사이의 모순을 푼 해소를 넘기면 다음 번호의 `Kind=proposal` 항목으로 덧붙이고 `Reason` 을 `contradiction resolved:` 로 시작한다. 해소가 통째로 없앤 in-scope 항목은 그 proposal 의 `Removes` 행에 적는다. 해소 proposal 은 `State=proposed` 를 유지하고, `State` 가 아니라 기록된 해소로서 효력을 가진다.
+5. 경계를 바꾸는 미해결 질문이 0개이거나 사용자가 진행하라고 하면 묻기를 멈추고, PRD 를 보여 주어 승인을 받는다. 승인 문장은 `## 3. Approval` 에 그대로 옮기고 `Status` 행을 `approved` 로 바꾼다. 사용자가 PRD 를 승인하면 사용자에게 보여 주었고 그 답에서 거절되지 않은 proposal 은 모두 `State` 를 `confirmed` 로 바꾼다 — 해소 proposal 만 `proposed` 로 남긴다.
 6. PRD 가 승인되기 전에는 어떤 SRS mutation 도구도 부르지 않는다.
 7. `U` 블록을 쓰거나 덧붙일 때마다(`--auto` 포함) kiwi-prd 가 줄 끝을 LF 로 맞춘 `## 1. User Request` 절 바이트의 sha256 을 `Request SHA256` 행에 쓴다 — 이 행은 kiwi-prd 만 쓰고 다른 스킬은 읽기만 한다.
 8. 끝나면 PRD 경로를 돌려준다. 단독 실행이면 다음 단계로 `kiwi-srs REQ_PATH=<PRD 경로>` 를 안내한다. 선택 입력 `ROADMAP_ITEM=RM-<n>` 을 받았으면 호출자가 있어도 다음 단계를 `kiwi-srs REQ_PATH=<PRD 경로> ROADMAP_ITEM=RM-<n>` 으로 안내한다. kiwi-prd 는 로드맵 도구를 부르지 않는다.

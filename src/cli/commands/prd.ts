@@ -40,6 +40,8 @@ function formatCoverage(report: PrdCoverageReport): string {
     `PRD ${report.prd}, target ${report.target}`,
     "Items no requirement or criterion cites:",
     ...listed(report.uncitedItems.map((item) => `${item.id} (${item.kind}) ${item.title}`)),
+    "Items a contradiction resolution removes:",
+    ...listed(report.resolvedItems.map((item) => `${item.id} (${item.kind}) ${item.title}, removed by ${item.resolvedBy.join(", ")}`)),
     "Requirements that cite no PRD item:",
     ...listed(report.uncitedRequirements.map((item) => `${item.requirementId} ${item.title}`)),
     "Criteria with neither a PRD citation nor a fills: basis:",
