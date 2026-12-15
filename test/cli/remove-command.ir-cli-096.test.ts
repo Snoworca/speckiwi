@@ -175,7 +175,8 @@ describe("IR-CLI-096 AC-4/AC-5 — -g selects the global scope instead of the pr
     expect(await exists(path.join(root, ".claude", "skills", "kiwi-keep")), "the project skills were removed too").toBe(true);
     expect(await exists(path.join(root, ".git", "hooks", "pre-commit"))).toBe(true);
     expect(JSON.parse(await readFile(path.join(root, ".mcp.json"), "utf8")).mcpServers).toHaveProperty("speckiwi");
-    expect(await readFile(path.join(root, "CLAUDE.md"), "utf8")).toContain("SpecKiwi SRS workflow");
+    expect(await readFile(path.join(root, "AGENTS.md"), "utf8")).toContain("SpecKiwi SRS workflow");
+    expect(await readFile(path.join(root, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
   });
 
   it("says in the help that -g means instead of, not in addition to", async () => {

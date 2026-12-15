@@ -286,7 +286,7 @@ speckiwi init --target v0.1.0 --scope "App:APP"
 1. **SRS scaffold.** Creates `docs/spec/00.index.md` (Target Map, Scope Map, Completed Work Log) and `docs/spec/90.appendix.md`. When the project has no scope document yet, it also creates an empty one from `--scope`, such as `docs/spec/01.app.srs.md`. Existing scope documents are registered under their own names instead.
 2. **Step state.** Creates `docs/spec/steps/state.md`, in the `wait` work mode.
 3. **Authoring rules.** Writes the bundled `docs/rule/SRS-MD-Rules-v2.8.0.md` and `docs/rule/SDS-MD-Rules-v2.6.0.md`.
-4. **Agent instructions.** Adds or updates the *SpecKiwi SRS workflow* block in `AGENTS.md` and `CLAUDE.md`.
+4. **Agent instructions.** Adds or updates the *SpecKiwi SRS workflow* block in `AGENTS.md`. A missing `CLAUDE.md` is created as the single line `@AGENTS.md`, which makes Claude Code read `AGENTS.md`. An existing `CLAUDE.md` gets the block too, unless it already has an `@AGENTS.md` line: then the block stays in `AGENTS.md` only, and an old copy is removed from `CLAUDE.md` so Claude Code does not load it twice.
 5. **Hooks.** Installs the runners `docs/.kiwi/hooks/pre-commit.mjs` and `docs/.kiwi/hooks/trace.mjs`, a `.git/hooks/pre-commit` that delegates to the first, a PostToolUse trace hook in `.claude/settings.json` and an apply_patch trace hook in `.codex/hooks.json`.
 6. **MCP registration.** Registers the MCP server at user scope through each agent's own CLI. See [Connect the MCP server](#en-mcp).
 7. **Skills.** Installs the Kiwi skills into each agent's global skills directory: `~/.claude/skills` for Claude and `~/.agents/skills` for Codex.
@@ -319,7 +319,7 @@ A typical project after the first run:
 
 ```text
 AGENTS.md                     # SpecKiwi SRS workflow block
-CLAUDE.md                     # SpecKiwi SRS workflow block
+CLAUDE.md                     # @AGENTS.md (imports AGENTS.md)
 .claude/settings.json         # PostToolUse trace hook
 .codex/hooks.json             # apply_patch trace hook
 .git/hooks/pre-commit         # delegates to docs/.kiwi/hooks/pre-commit.mjs
@@ -606,7 +606,7 @@ speckiwi scopes                               # registered scopes
 speckiwi completed-work --target v0.1.0 --order latest
 speckiwi doctor                               # 13 checks: SRS parse, workflow block, rules drift and references, SDS rules, skill mirror and install drift, git top level, other SRS roots in the repository, status cache tracked by git, Active Target, scopes vs targets, Node version
 speckiwi doctor --json                        # the same 13 under `health`, plus 9 package and MCP smoke checks under `checks`
-speckiwi doctor --fix                         # rewrite the workflow block in AGENTS.md and CLAUDE.md
+speckiwi doctor --fix                         # rewrite the workflow block in AGENTS.md, and in CLAUDE.md unless it imports AGENTS.md
 ```
 
 The nine smoke checks cover version and lockfile agreement, the bin entrypoint, the packed skill entrypoints, MCP metadata and tool schemas, two reads through an in-process MCP server, and one dry-run mutation through it.
@@ -907,7 +907,7 @@ What it removes, and what it checks first:
 | `.mcp.json` | the `speckiwi` key, **whatever it holds**; other servers and keys stay, and the file is never deleted | the file is not a JSON object with an `mcpServers` map |
 | `.claude/settings.json`, `.codex/hooks.json` | the hook entry that runs the trace runner; the file goes only if that leaves it empty | the file is not valid JSON, or the entry has a shape it does not recognize |
 | `.git/hooks/pre-commit`, `docs/.kiwi/hooks/*.mjs` | the file, when it is byte-identical to what the installer writes | you edited it |
-| `AGENTS.md`, `CLAUDE.md` | the workflow block, bounded by its heading and its end marker; the file itself when nothing else is left in it | the block has no end marker |
+| `AGENTS.md`, `CLAUDE.md` | the workflow block, bounded by its heading and its end marker; the file itself when nothing else is left in it, and a `CLAUDE.md` holding only `@AGENTS.md` once `AGENTS.md` is removed | the block has no end marker |
 
 Unlike `upgrade`, `remove` does not check who wrote the `.mcp.json` key: a value you customized is removed too.
 
@@ -1314,7 +1314,7 @@ speckiwi init --target v0.1.0 --scope "App:APP"
 1. **SRS 뼈대.** `docs/spec/00.index.md`(Target Map, Scope Map, Completed Work Log)와 `docs/spec/90.appendix.md`를 만듭니다. 프로젝트에 scope 문서가 아직 없으면 `--scope`로 빈 scope 문서(예: `docs/spec/01.app.srs.md`)도 만듭니다. 기존 scope 문서가 있으면 새로 만들지 않고, 기존 문서를 원래 이름으로 등록합니다.
 2. **Step 상태.** `wait` 작업 모드로 `docs/spec/steps/state.md`를 만듭니다.
 3. **작성 규칙.** 패키지에 포함된 `docs/rule/SRS-MD-Rules-v2.8.0.md`와 `docs/rule/SDS-MD-Rules-v2.6.0.md`를 씁니다.
-4. **에이전트 지침.** `AGENTS.md`와 `CLAUDE.md`에 *SpecKiwi SRS workflow* 블록을 추가하거나 갱신합니다.
+4. **에이전트 지침.** `AGENTS.md`에 *SpecKiwi SRS workflow* 블록을 추가하거나 갱신합니다. `CLAUDE.md`가 없으면 `@AGENTS.md` 한 줄로 만들어서 Claude Code가 `AGENTS.md`를 읽게 합니다. 이미 있는 `CLAUDE.md`에도 블록을 넣지만, `@AGENTS.md` 줄이 있으면 블록은 `AGENTS.md`에만 두고 `CLAUDE.md`에 남은 옛 블록은 지웁니다. 그래야 Claude Code가 같은 블록을 두 번 읽지 않습니다.
 5. **훅.** 실행기 `docs/.kiwi/hooks/pre-commit.mjs`와 `docs/.kiwi/hooks/trace.mjs`를 설치합니다. 또한 첫 번째 실행기에 위임하는 `.git/hooks/pre-commit`, `.claude/settings.json`의 PostToolUse 추적 훅, `.codex/hooks.json`의 apply_patch 추적 훅을 설치합니다.
 6. **MCP 등록.** 각 에이전트의 CLI로 MCP 서버를 사용자 범위에 등록합니다. [MCP 서버 연결](#ko-mcp)을 참조하십시오.
 7. **스킬.** 각 에이전트의 전역 스킬 디렉터리에 Kiwi 스킬을 설치합니다. Claude는 `~/.claude/skills`, Codex는 `~/.agents/skills`입니다.
@@ -1347,7 +1347,7 @@ speckiwi init --target v0.1.0 --scope "App:APP"
 
 ```text
 AGENTS.md                     # SpecKiwi SRS workflow 블록
-CLAUDE.md                     # SpecKiwi SRS workflow 블록
+CLAUDE.md                     # @AGENTS.md (AGENTS.md 를 가져옴)
 .claude/settings.json         # PostToolUse 추적 훅
 .codex/hooks.json             # apply_patch 추적 훅
 .git/hooks/pre-commit         # docs/.kiwi/hooks/pre-commit.mjs에 위임
@@ -1634,7 +1634,7 @@ speckiwi scopes                               # 등록된 scope
 speckiwi completed-work --target v0.1.0 --order latest
 speckiwi doctor                               # 13개 검사: SRS 파싱, 워크플로 블록, 규칙 문서의 어긋남과 참조, SDS 규칙, 스킬 미러와 설치본의 어긋남, git 최상위, 저장소 안의 다른 SRS 루트, git 이 추적하는 상태 캐시, Active Target, scope와 대상의 정합, Node 버전
 speckiwi doctor --json                        # 같은 13개를 `health`에, 패키지와 MCP 스모크 검사 9개를 `checks`에 담음
-speckiwi doctor --fix                         # AGENTS.md와 CLAUDE.md의 워크플로 블록을 다시 씀
+speckiwi doctor --fix                         # AGENTS.md의 워크플로 블록을 다시 씀(CLAUDE.md는 AGENTS.md를 가져오지 않을 때만)
 ```
 
 스모크 검사 9개는 버전과 잠금 파일의 일치, bin 진입점, 패키지에 든 스킬 진입점, MCP 메타데이터와 도구 스키마, 같은 프로세스 안의 MCP 서버를 통한 조회 두 번, 그 서버를 통한 dry-run 변경 한 번을 다룹니다.
@@ -1935,7 +1935,7 @@ speckiwi remove --global --apply    # 이 프로젝트 대신 에이전트의 �
 | `.mcp.json` | **값과 관계없이** `speckiwi` 키. 다른 서버와 키는 남고, 파일은 절대 삭제하지 않음 | 파일이 `mcpServers` 맵을 가진 JSON 객체가 아닌 경우 |
 | `.claude/settings.json`, `.codex/hooks.json` | 추적 실행기를 실행하는 훅 항목. 그 결과 파일이 비었을 때만 파일도 삭제 | 파일이 올바른 JSON이 아니거나, 항목의 형태를 알아보지 못하는 경우 |
 | `.git/hooks/pre-commit`, `docs/.kiwi/hooks/*.mjs` | 설치기가 쓰는 내용과 바이트 단위로 같은 파일 | 사용자가 고친 경우 |
-| `AGENTS.md`, `CLAUDE.md` | 제목과 종료 표시로 경계가 정해진 워크플로 블록. 블록 말고 아무것도 남지 않으면 파일 자체 | 블록에 종료 표시가 없는 경우 |
+| `AGENTS.md`, `CLAUDE.md` | 제목과 종료 표시로 경계가 정해진 워크플로 블록. 블록 말고 아무것도 남지 않으면 파일 자체. `AGENTS.md`를 지울 때 `@AGENTS.md`만 담은 `CLAUDE.md` | 블록에 종료 표시가 없는 경우 |
 
 `upgrade`와 달리 `remove`는 `.mcp.json` 키를 누가 썼는지 확인하지 않습니다. 사용자가 직접 바꾼 값도 제거됩니다.
 

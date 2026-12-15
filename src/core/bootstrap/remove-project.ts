@@ -20,8 +20,8 @@ import {
   LEGACY_GIT_PRE_COMMIT_HOOK,
   SKILL_PROVISION_AGENTS,
   TRACE_HOOK_RUNNER,
-  findAgentInstructionBlock,
   isAgentHomePresent,
+  stripAgentInstructionBlocks,
   loadBundledHookRunner,
   renderClaudeSettings,
   renderCodexHooks,
@@ -31,6 +31,7 @@ import {
   type GlobalSkillContext,
   type AgentFileMode
 } from "./init-project.js";
+import { holdsOnlyAgentsImports } from "./claude-agents-import.js";
 
 // @req FR-NODE-191 / FR-NODE-192
 //
@@ -530,36 +531,31 @@ const AGENT_FILES: readonly AgentFileMode[] = ["AGENTS.md", "CLAUDE.md"];
 async function removeAgentInstructionBlocks(rootPath: string, apply: boolean, state: RemoveProjectOutput): Promise<void> {
   for (const agentFile of AGENT_FILES) {
     const filePath = path.join(rootPath, agentFile);
-    let existing = await readFile(filePath, "utf8").catch(() => undefined);
-    if (existing === undefined) continue;
-    // Loop, because a file can hold more than one managed block — an older heading beside the current
-    // one, or a block pasted twice. Removing the first and reporting success left the file still
+    const original = await readFile(filePath, "utf8").catch(() => undefined);
+    if (original === undefined) continue;
+    // Every block, because a file can hold more than one managed block — an older heading beside the
+    // current one, or a block pasted twice. Removing the first and reporting success left the file still
     // instructing agents to follow the workflow of a tool that had just been removed.
-    let removedAny = false;
-    for (;;) {
-      const block = findAgentInstructionBlock(existing);
-      if (!block) break;
-      // @req FR-NODE-191 AC-5 — the marker pair is what makes the block's extent a fact rather than a
-      // guess. The legacy finder infers the end as "the next top-level heading, or EOF"; init replaces
-      // that span so a wrong inference is repaired on the spot, but a removal would delete to EOF and
-      // take the operator's prose with it.
-      if (!block.hasEndMarker) {
-        state.kept.push({
-          path: filePath,
-          reason: "foreign-metadata",
-          detail: "the managed block has no end marker, so its extent cannot be established; remove it by hand"
-        });
-        break;
-      }
-      // @req FR-NODE-226 AC-4 — `trimEnd` counts U+FEFF as whitespace, so the mark is set aside first, and
-      // a block with nothing before it leaves no blank first line.
-      const bom: string = existing.startsWith("\uFEFF") ? "\uFEFF" : "";
-      const before = existing.slice(bom.length, block.start).trimEnd();
-      const after = existing.slice(block.end).trimStart();
-      existing = bom + (before ? `${before}\n${after}` : after);
-      removedAny = true;
+    const stripped = stripAgentInstructionBlocks(original);
+    // @req FR-NODE-191 AC-5 — the marker pair is what makes the block's extent a fact rather than a
+    // guess. The legacy finder infers the end as "the next top-level heading, or EOF"; init replaces
+    // that span so a wrong inference is repaired on the spot, but a removal would delete to EOF and
+    // take the operator's prose with it.
+    if (stripped.stop?.kind === "no-end-marker") {
+      state.kept.push({
+        path: filePath,
+        reason: "foreign-metadata",
+        detail: "the managed block has no end marker, so its extent cannot be established; remove it by hand"
+      });
     }
-    if (!removedAny) continue;
+    const existing = stripped.next;
+    // @req FR-NODE-355 AC-6 — an import of an AGENTS.md this run removed would point at nothing.
+    if (agentFile === "CLAUDE.md" && holdsOnlyAgentsImports(existing) && state.removed.includes(path.join(rootPath, "AGENTS.md"))) {
+      if (apply) await rm(filePath, { force: true });
+      state.removed.push(filePath);
+      continue;
+    }
+    if (stripped.removed === 0) continue;
     if (existing.trim() === "") {
       if (apply) await rm(filePath, { force: true });
       state.removed.push(filePath);

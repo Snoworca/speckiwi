@@ -22,6 +22,8 @@ const AGENT_FILES = ["AGENTS.md", "CLAUDE.md"] as const;
 async function emptyRepo(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "speckiwi-block-drift-"));
   await mkdir(path.join(root, ".git"));
+  // A CLAUDE.md of the project's own, without the AGENTS.md import, is the file that carries the block (FR-NODE-355 AC-4).
+  await writeFile(path.join(root, "CLAUDE.md"), "# Local\n", "utf8");
   return root;
 }
 

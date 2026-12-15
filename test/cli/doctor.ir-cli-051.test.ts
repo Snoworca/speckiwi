@@ -235,12 +235,12 @@ describe("IR-CLI-065 — speckiwi doctor environment health command", () => {
     // The missing workflow blocks are now upserted into the agent files, carrying the CURRENT workflow
     // version heading and the end marker (the idempotent init upsert result, AGENT_INSTRUCTION_VERSION).
     const expectedHeading = `${AGENT_INSTRUCTION_HEADING_PREFIX}${AGENT_INSTRUCTION_VERSION}`;
-    for (const agentFile of [claudeFile, agentsFile]) {
-      expect(await exists(agentFile), `--fix must upsert the workflow block into ${path.basename(agentFile)}`).toBe(true);
-      const body = await readFile(agentFile, "utf8");
-      expect(body, `${path.basename(agentFile)} must carry the current workflow version heading`).toContain(expectedHeading);
-      expect(body, `${path.basename(agentFile)} must carry the workflow end marker`).toContain(AGENT_INSTRUCTION_END_MARKER);
-    }
+    expect(await exists(agentsFile), "--fix must upsert the workflow block into AGENTS.md").toBe(true);
+    const body = await readFile(agentsFile, "utf8");
+    expect(body, "AGENTS.md must carry the current workflow version heading").toContain(expectedHeading);
+    expect(body, "AGENTS.md must carry the workflow end marker").toContain(AGENT_INSTRUCTION_END_MARKER);
+    // FR-NODE-355 AC-4 — the missing CLAUDE.md is created as the import of AGENTS.md, the same file selection init makes.
+    expect(await readFile(claudeFile, "utf8")).toBe("@AGENTS.md\n");
 
     // Requirement Block data is untouched: the scope SRS document and the index are byte-identical. --fix
     // re-runs the init upsert for workflow blocks ONLY — it never edits Requirement Block data.

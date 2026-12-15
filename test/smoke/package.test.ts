@@ -169,8 +169,8 @@ describe("package runtime contract", () => {
       expect(await readFile(path.join(skillDestination, "kiwi-pm", "SKILL.md"), "utf8")).toContain("name: kiwi-pm");
       expect(await readFile(path.join(projectRoot, "AGENTS.md"), "utf8")).toContain(CURRENT_AGENT_HEADING);
       expect(await readFile(path.join(projectRoot, "AGENTS.md"), "utf8")).toContain("Agents MUST follow TDD for behavior changes");
-      expect(await readFile(path.join(projectRoot, "CLAUDE.md"), "utf8")).toContain(CURRENT_AGENT_HEADING);
-      expect(await readFile(path.join(projectRoot, "CLAUDE.md"), "utf8")).toContain("Agents MUST follow TDD for behavior changes");
+      // FR-NODE-355 AC-4 — a missing CLAUDE.md is created as the import of AGENTS.md.
+      expect(await readFile(path.join(projectRoot, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
     } finally {
       await rm(externalCwd, { recursive: true, force: true });
     }

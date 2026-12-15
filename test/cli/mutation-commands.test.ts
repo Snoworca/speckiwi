@@ -339,8 +339,7 @@ describe("mutation CLI commands", () => {
     expect(await main(["--root", root, "init", "--target", "v1.0.0", "--scope", "ARCH", "--force"], io())).toBe(0);
     expect(await readFile(path.join(root, "AGENTS.md"), "utf8")).toContain(CURRENT_AGENT_HEADING);
     expect(await readFile(path.join(root, "AGENTS.md"), "utf8")).toContain("Agents MUST follow TDD for behavior changes");
-    expect(await readFile(path.join(root, "CLAUDE.md"), "utf8")).toContain(CURRENT_AGENT_HEADING);
-    expect(await readFile(path.join(root, "CLAUDE.md"), "utf8")).toContain("Agents MUST follow TDD for behavior changes");
+    expect(await readFile(path.join(root, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
     expect(
       await main(
         [
@@ -611,7 +610,7 @@ describe("mutation CLI commands", () => {
     expect(await readFile(path.join(temp, "docs", "spec", "00.index.md"), "utf8")).toContain("| Active Target |  |");
     expect(await readFile(path.join(temp, "docs", "spec", "00.index.md"), "utf8")).toContain("| v2.0.0 | release | planned | Initial target |");
     expect(await readFile(path.join(temp, "AGENTS.md"), "utf8")).toContain(CURRENT_AGENT_HEADING);
-    expect(await readFile(path.join(temp, "CLAUDE.md"), "utf8")).toContain(CURRENT_AGENT_HEADING);
+    expect(await readFile(path.join(temp, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
   });
 
   it("rejects removed init agent-file option", async () => {

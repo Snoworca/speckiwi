@@ -11,7 +11,8 @@ import {
   BUNDLED_SRS_RULES_FILENAME
 } from "../bootstrap/templates.js";
 import { scanAgentFileRulesReferences, scanSpecRulesPointers, specDocumentRole } from "../bootstrap/rules-references.js";
-import { agentInstructionBlockWrittenByNewer, isAgentInstructionBlockCurrent } from "../bootstrap/init-project.js";
+import { agentInstructionBlockWrittenByNewer, findAgentInstructionBlock, isAgentInstructionBlockCurrent } from "../bootstrap/init-project.js";
+import { claudeImportsAgents, miscasedAgentsImportLines } from "../bootstrap/claude-agents-import.js";
 import { STATUS_CACHE_ENTRY, trackedStatusCacheWarning } from "../bootstrap/status-cache-gitignore.js";
 import { NODE_FLOOR, PACKAGE_VERSION, engineFloorVersion, parseNodeFloor, type NodeFloor, type NodeVersionTuple } from "../package-version.js";
 import { bundledSkillsBaseDir, deprecatedCodexCandidates, removeManagedKiwiSkills, resolveDeprecatedCodexSkillsRoot, resolveSkillDestinationRoot } from "../skills/install-skill.js";
@@ -111,7 +112,7 @@ function checkSpecPresence(workspace: ParsedWorkspace): DoctorCheck {
 // @req IR-CLI-065
 // @req FR-NODE-225 AC-7
 /**
- * Agent workflow block version currency: each agent file (CLAUDE.md / AGENTS.md) should carry the
+ * Agent workflow block version currency: AGENTS.md, and CLAUDE.md unless it imports AGENTS.md, should carry the
  * block exactly as this package renders it, the same test init uses to skip the file. A missing file
  * or a block that differs in any line warns (repairable with --fix); all present and current is ok.
  */
@@ -119,13 +120,49 @@ async function checkWorkflowCurrency(root: string): Promise<DoctorCheck> {
   const topic = "agent workflow block version currency";
   const stale: string[] = [];
   const newer: string[] = [];
+  const claude = await readOrUndefined(path.join(root, "CLAUDE.md"));
+  // @req FR-NODE-355 AC-5 — a CLAUDE.md that imports AGENTS.md is complete without the block; a copy left in it is the fault.
+  const claudeImports = claude !== undefined && claudeImportsAgents(claude);
+  const claudeBlock = claudeImports ? findAgentInstructionBlock(claude) : undefined;
+  const duplicated = claudeBlock !== undefined;
+  const miscased = claude === undefined ? [] : miscasedAgentsImportLines(claude);
   for (const agentFile of AGENT_FILES) {
+    if (agentFile === "CLAUDE.md" && claudeImports) continue;
     const body = await readOrUndefined(path.join(root, agentFile));
     if (body !== undefined && isAgentInstructionBlockCurrent(body)) continue;
     const writer = body === undefined ? undefined : agentInstructionBlockWrittenByNewer(body);
     if (writer !== undefined) newer.push(`${agentFile} (speckiwi ${writer})`);
     else stale.push(agentFile);
   }
+  const findings: string[] = [];
+  const remedies: string[] = [];
+  // @req FR-NODE-225 AC-10 — init and --fix keep a block a newer SpecKiwi wrote, so for that block they are not the remedy.
+  const duplicateWriter = duplicated && claude !== undefined ? agentInstructionBlockWrittenByNewer(claude) : undefined;
+  if (duplicateWriter !== undefined) {
+    findings.push(`CLAUDE.md imports AGENTS.md and still holds a workflow block that speckiwi ${duplicateWriter} wrote, so Claude Code loads it twice`);
+    remedies.push("Update the CLI with `npm install -g speckiwi@latest`, then run `speckiwi init` to remove the block from CLAUDE.md.");
+  } else if (claudeBlock?.hasEndMarker === false) {
+    // init and --fix never cut a heading whose end they cannot find, so they are not the remedy either.
+    findings.push("CLAUDE.md imports AGENTS.md and still holds a workflow heading that has no end marker");
+    remedies.push("Remove that heading and its section from CLAUDE.md by hand.");
+  } else if (duplicated) {
+    findings.push("CLAUDE.md imports AGENTS.md and still holds a workflow block, so Claude Code loads it twice");
+    remedies.push("Run `speckiwi doctor --fix` (or `speckiwi init`) to remove the block from CLAUDE.md.");
+  }
+  if (miscased.length > 0) {
+    findings.push(`CLAUDE.md line ${miscased.join(", ")} imports a lowercase agents.md, which a case-sensitive file system does not find`);
+    remedies.push("Write the import line as `@AGENTS.md`.");
+  }
+  const withImportFindings = (check: DoctorCheck): DoctorCheck => {
+    if (findings.length === 0) return check;
+    const message = check.state === "ok" ? findings.join("; ") : [check.message, ...findings].join("; ");
+    const remediation = check.state === "ok" ? remedies.join(" ") : [check.remediation, ...remedies].join(" ");
+    return { ...check, state: "warn", message, remediation };
+  };
+  return withImportFindings(blockCurrency(topic, newer, stale, claudeImports));
+}
+
+function blockCurrency(topic: string, newer: readonly string[], stale: readonly string[], claudeImports: boolean): DoctorCheck {
   // @req FR-NODE-225 AC-10 — --fix would rewrite these with this older version, so it is not offered.
   if (newer.length > 0) {
     return {
@@ -149,7 +186,9 @@ async function checkWorkflowCurrency(root: string): Promise<DoctorCheck> {
     topic,
     label: "Agent workflow block current",
     state: "ok",
-    message: `agent workflow block is current (v${AGENT_INSTRUCTION_VERSION}) in ${AGENT_FILES.join(", ")}`,
+    message: claudeImports
+      ? `agent workflow block is current (v${AGENT_INSTRUCTION_VERSION}) in AGENTS.md, which CLAUDE.md imports`
+      : `agent workflow block is current (v${AGENT_INSTRUCTION_VERSION}) in ${AGENT_FILES.join(", ")}`,
     remediation: "No action needed; the agent workflow block is current."
   };
 }

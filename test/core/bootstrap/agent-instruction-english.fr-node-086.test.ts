@@ -307,6 +307,8 @@ describe("FR-NODE-086 AC-3 — no part of the injected block contains Hangul", (
 
   it("FR-NODE-086 AC-3: the block init writes into both agent files is English from heading through end marker", async () => {
     const rootPath = await emptyRepo();
+    // A CLAUDE.md without the AGENTS.md import carries the block too (FR-NODE-355 AC-4).
+    await writeFile(path.join(rootPath, "CLAUDE.md"), "# Local\n", "utf8");
     await initOnce(rootPath);
 
     for (const agentFile of ["AGENTS.md", "CLAUDE.md"] as const) {

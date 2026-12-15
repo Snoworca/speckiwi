@@ -30,14 +30,13 @@ import {
   renderIndexTemplate
 } from "./templates.js";
 import { refreshRulesMetadataRow } from "./rules-references.js";
+import { CLAUDE_IMPORT_FILE_CONTENT, claudeImportsAgents } from "./claude-agents-import.js";
 import { installSkill, removeManagedKiwiSkills } from "../skills/install-skill.js";
 import type { SkillAgent, SkillInstallPlan } from "../skills/types.js";
 import { isSelfHostingCheckout, registerSpeckiwiMcp, registerSpeckiwiMcpForUser, type AgentCli, type AgentCliRunner } from "./mcp-registration.js";
 import { PACKAGE_VERSION } from "../package-version.js";
 
 export type AgentFileMode = "AGENTS.md" | "CLAUDE.md";
-
-const REQUIRED_AGENT_FILES: readonly AgentFileMode[] = ["AGENTS.md", "CLAUDE.md"];
 
 // FR-NODE-068 — init provisions the bundled kiwi skills for the fixed Claude + Codex agent pair,
 // matching init's existing dual AGENTS.md/CLAUDE.md + dual-hook policy.
@@ -86,6 +85,8 @@ export interface InitProjectOutput {
    */
   written?: boolean;
   warnings?: string[];
+  /** Why an agent file was skipped or cleaned when the reason is not a fault. @req FR-NODE-355 AC-2/AC-7 */
+  notes?: string[];
   /** Present when skills or the MCP registration were requested. @req FR-NODE-223 */
   onboarding?: InitOnboardingReport;
 }
@@ -597,6 +598,107 @@ export async function upsertAgentInstruction(
   (fileExists ? output.updated : output.created).push(filePath);
 }
 
+// @req FR-NODE-355 AC-2/AC-3/AC-4
+/**
+ * Writes the workflow block to the agent files that should carry it. AGENTS.md always does. CLAUDE.md
+ * does unless it imports AGENTS.md, because Claude Code then reads the block through the import and a
+ * second copy is loaded twice. Init, upgrade, MCP init_project and doctor --fix all come through here,
+ * so they cannot disagree about which files hold the block.
+ */
+export async function syncAgentInstructionFiles(
+  root: string,
+  output: InitProjectOutput,
+  transaction: FileTransaction,
+  dryRun = false
+): Promise<void> {
+  await upsertAgentInstruction(root, "AGENTS.md", output, transaction, dryRun);
+  const filePath = path.join(root, "CLAUDE.md");
+  let existing: string;
+  try {
+    existing = await readFile(filePath, "utf8").catch(withFilePath(filePath));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (!dryRun) await transaction.write(filePath, CLAUDE_IMPORT_FILE_CONTENT);
+    output.created.push(filePath);
+    return;
+  }
+  if (!claudeImportsAgents(existing)) {
+    await upsertAgentInstruction(root, "CLAUDE.md", output, transaction, dryRun);
+    return;
+  }
+  const stripped = stripAgentInstructionBlocks(existing, { keepNewer: true, keepSurroundings: true });
+  if (stripped.stop?.kind === "newer") {
+    output.warnings?.push(`${filePath}: kept the workflow block — speckiwi ${stripped.stop.version} wrote it, newer than this ${PACKAGE_VERSION}; update with \`npm install -g speckiwi@latest\`.`);
+  } else if (stripped.stop?.kind === "no-end-marker" || workflowHeadingRemains(stripped.next)) {
+    output.warnings?.push(`${filePath}: kept a workflow heading that has no end marker; CLAUDE.md imports AGENTS.md, so remove it by hand.`);
+  }
+  if (stripped.removed === 0) {
+    output.skipped.push(filePath);
+    output.notes?.push(`${filePath}: no workflow block written — CLAUDE.md imports AGENTS.md, which carries it.`);
+    return;
+  }
+  if (!dryRun) await transaction.write(filePath, stripped.next);
+  output.updated.push(filePath);
+  output.notes?.push(`${filePath}: workflow block removed — CLAUDE.md imports AGENTS.md, which carries it.`);
+}
+
+function workflowHeadingRemains(content: string): boolean {
+  return new RegExp(VERSIONED_AGENT_HEADING_PATTERN.source, "m").test(content) || LEGACY_AGENT_HEADING_PATTERN.test(content);
+}
+
+export interface StrippedAgentInstruction {
+  next: string;
+  removed: number;
+  /** Why stripping stopped before the last block: a block without its end marker, or one a newer version wrote. */
+  stop?: { kind: "no-end-marker" } | { kind: "newer"; version: string };
+}
+
+// @req FR-NODE-191 AC-5/AC-6 @req FR-NODE-226 AC-4 @req FR-NODE-355 AC-3
+/**
+ * Removes every end-marked managed block, keeping the text around each. A block without its end marker
+ * stops the loop: its extent is a guess, and removing it could take the author's prose to the end of
+ * the file. `keepNewer` stops at a block a newer SpecKiwi wrote, which this version must not discard.
+ */
+export function stripAgentInstructionBlocks(
+  content: string,
+  options: { keepNewer?: boolean; keepSurroundings?: boolean } = {}
+): StrippedAgentInstruction {
+  let next = content;
+  let removed = 0;
+  for (;;) {
+    const block = findAgentInstructionBlock(next);
+    if (!block) return { next, removed };
+    if (!block.hasEndMarker) return { next, removed, stop: { kind: "no-end-marker" } };
+    const newer = options.keepNewer ? newerAgentInstructionWriter(next.slice(block.start, block.end)) : undefined;
+    if (newer !== undefined) return { next, removed, stop: { kind: "newer", version: newer } };
+    if (options.keepSurroundings) {
+      next = withoutBlockLines(next, block);
+      removed += 1;
+      continue;
+    }
+    // `trimEnd` counts U+FEFF as whitespace, so the mark is set aside first, and a block with nothing
+    // before it leaves no blank first line.
+    const bom: string = next.startsWith("﻿") ? "﻿" : "";
+    const before = next.slice(bom.length, block.start).trimEnd();
+    const after = next.slice(block.end).trimStart();
+    next = bom + (before ? `${before}\n${after}` : after);
+    removed += 1;
+  }
+}
+
+// @req FR-NODE-355 AC-2 — only the block's own lines go. The blank lines that met at its place shrink to
+// the ones before it, or to none at either end of the file; every other byte stays.
+function withoutBlockLines(content: string, block: AgentInstructionBlock): string {
+  const blankLines = /^(?:[ \t]*\r?\n)+/;
+  const head = content.slice(0, block.start);
+  const tail = content.slice(block.end).replace(/^\r?\n/, "");
+  const headBody = head.replace(/(?<=^|\n)(?:[ \t]*\r?\n)+$/, "");
+  const tailBody = tail.replace(blankLines, "");
+  if (tailBody.trim() === "") return headBody;
+  if (headBody.replace(/^﻿/, "") === "") return headBody + tailBody;
+  return headBody === head ? head + tail : head + tailBody;
+}
+
 // @req FR-NODE-089 AC-1/AC-2 @req FR-NODE-225 AC-7 — current means the block content, not its version.
 // A block whose body drifted keeps its heading and so its version, and a version-only comparison would
 // leave that drift in place forever. Line endings are transport, not content: comparing them would
@@ -789,7 +891,7 @@ async function initProjectUnlocked(
 ): Promise<MutationResult<InitProjectOutput>> {
   const dryRun = Boolean(input.dryRun);
   const warnings: string[] = [];
-  const output: InitProjectOutput = { created: [], skipped: [], updated: [], removed: [], warnings };
+  const output: InitProjectOutput = { created: [], skipped: [], updated: [], removed: [], warnings, notes: [] };
   await warnBelowGitTop(root.root, warnings);
   // @req FR-NODE-263 — every project file the refresh writes, creates or removes goes through one file
   // transaction, so a failure part-way puts all of them back; directories it created may stay, empty.
@@ -801,6 +903,8 @@ async function initProjectUnlocked(
   });
   if (input.registerMcp || input.installSkills) output.onboarding = await onboardAgents(root.root, input, output, warnings, dryRun);
   output.written = !dryRun && output.created.length + output.updated.length + output.removed.length > 0;
+  // A project without an importing CLAUDE.md answers in the shape it always had.
+  if (output.notes?.length === 0) delete output.notes;
   return mutationOk(output);
 }
 
@@ -867,9 +971,7 @@ async function refreshProjectFiles(
   // while the author-owned index/scope/appendix/step-state files above stay untouched once they exist.
   await refreshRulesDocuments(root.root, output, transaction, dryRun);
   await refreshIndexRulesPointer(indexPath, output, transaction, dryRun);
-  for (const agentFile of REQUIRED_AGENT_FILES) {
-    await upsertAgentInstruction(root.root, agentFile, output, transaction, dryRun);
-  }
+  await syncAgentInstructionFiles(root.root, output, transaction, dryRun);
   await installHooks(root.root, output, warnings, transaction, Boolean(input.force), dryRun);
   await ensureStatusCacheIgnored(root.root, output, warnings, transaction, dryRun);
 }

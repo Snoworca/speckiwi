@@ -72,16 +72,15 @@ describe("project init bootstrap", () => {
     expect(agents).toContain("record it with MCP `set_target_goal`");
     expect(agents).toContain("minimal SRS-MD patch");
     expect(await readFile(path.join(rootPath, "AGENTS.md"), "utf8")).toContain(AGENT_INSTRUCTION_END_MARKER);
-    expect(await readFile(path.join(rootPath, "CLAUDE.md"), "utf8")).toContain(CURRENT_HEADING);
-    expect(await readFile(path.join(rootPath, "CLAUDE.md"), "utf8")).toContain("Agents MUST follow TDD for behavior changes");
-    expect(await readFile(path.join(rootPath, "CLAUDE.md"), "utf8")).toContain("This repository uses `docs/spec/` as the required source of truth for requirements.");
-    expect(await readFile(path.join(rootPath, "CLAUDE.md"), "utf8")).toContain("Current work status workflow:");
-    expect(await readFile(path.join(rootPath, "CLAUDE.md"), "utf8")).toContain("Next target authoring workflow:");
+    // FR-NODE-355 AC-4 — a missing CLAUDE.md is created as the import of AGENTS.md, which carries the block.
+    expect(await readFile(path.join(rootPath, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
   });
 
   it("FR-NODE-009 AC-8 / FR-FLOW-009 AC-5: is idempotent and skips duplicate agent snippets", async () => {
     const rootPath = await emptyRepo();
     const root = await resolveProjectRoot(rootPath);
+    // A CLAUDE.md of the project's own that does not import AGENTS.md carries the block (FR-NODE-355 AC-4).
+    await writeFile(path.join(rootPath, "CLAUDE.md"), "# Local\n", "utf8");
     await initProject(root, {});
     const second = await initProject(root, {});
     expect(second.ok).toBe(true);

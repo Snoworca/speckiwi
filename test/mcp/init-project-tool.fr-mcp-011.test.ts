@@ -58,13 +58,13 @@ describe("FR-MCP-011 — init_project", () => {
     expect(index).not.toMatch(/^### [A-Z]+-[A-Z]+-\d+/m);
     expect(await readFile(path.join(root, "docs", "spec", "90.appendix.md"), "utf8")).toContain("Report Paths");
     expect(await readFile(path.join(root, "docs", "rule", BUNDLED_SRS_RULES_FILENAME), "utf8")).toContain(`SRS-MD Authoring Rules v${BUNDLED_RULES_VERSION}`);
-    for (const file of ["AGENTS.md", "CLAUDE.md"]) {
-      const text = await readFile(path.join(root, file), "utf8");
-      expect(text, file).toContain(CURRENT);
-      expect(text, file).toContain(AGENT_INSTRUCTION_END_MARKER);
-      expect(text, file).toContain("This repository uses `docs/spec/` as the required source of truth for requirements.");
-      expect(text, file).toContain("Current work status workflow:");
-    }
+    const text = await readFile(path.join(root, "AGENTS.md"), "utf8");
+    expect(text).toContain(CURRENT);
+    expect(text).toContain(AGENT_INSTRUCTION_END_MARKER);
+    expect(text).toContain("This repository uses `docs/spec/` as the required source of truth for requirements.");
+    expect(text).toContain("Current work status workflow:");
+    // FR-MCP-011 AC-7 / FR-NODE-355 AC-4 — a missing CLAUDE.md is created as the import of AGENTS.md.
+    expect(await readFile(path.join(root, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
   });
 
   it("FR-MCP-011 AC-9: the current block is not inserted twice, and an older or legacy block is replaced", async () => {
