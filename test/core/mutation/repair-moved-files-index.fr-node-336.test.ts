@@ -113,6 +113,13 @@ async function diagnose(project: ProjectRoot) {
   return result.value!;
 }
 
+/** The result without `historyIndex`, which says how the history was read rather than what it holds. */
+function findings(result: Awaited<ReturnType<typeof diagnose>>): Omit<typeof result, "historyIndex"> {
+  const rest: Partial<typeof result> = { ...result };
+  delete rest.historyIndex;
+  return rest as Omit<typeof result, "historyIndex">;
+}
+
 /** True for the calls that read the whole history or the whole HEAD tree at once. */
 function readsEverything(args: readonly string[]): boolean {
   return args.includes("ls-tree") || (args.includes("log") && !args.includes("--"));
@@ -182,7 +189,9 @@ describe("FR-NODE-336 AC-2, AC-3 — without the index the answers are the same"
     const indexed = await diagnose(project);
     const perPath = await withoutIndex(answer, () => diagnose(project));
 
-    expect(indexed).toEqual(perPath);
+    expect(findings(indexed)).toEqual(findings(perPath));
+    // FR-NODE-358 AC-2: only the way the history was read differs.
+    expect([indexed.historyIndex, perPath.historyIndex]).toEqual(["used", "fallback"]);
   });
 
   it("finds the move in a project inside its repository when git is set to print relative paths", async () => {
@@ -263,7 +272,7 @@ describe("FR-NODE-336 AC-2, AC-3 — without the index the answers are the same"
     const found = await diagnose(project);
     const perPath = await withoutIndex({ code: 128, stdout: "", stderr: "fatal" }, () => diagnose(project));
 
-    expect(found).toEqual(perPath);
+    expect(findings(found)).toEqual(findings(perPath));
     expect(found.unconfirmed.map((entry) => entry.reason)).toEqual([
       expect.stringMatching(/^the merge commit [0-9a-f]{40} removed the file/),
       expect.stringMatching(/^the merge commit [0-9a-f]{40} removed the file/)

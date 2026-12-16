@@ -5,7 +5,7 @@ import { judgeDiscardedTraceTargets, type DiscardedTraceTargetJudge } from "../d
 import { applyPatchPlans } from "../patch/apply-patch-plans.js";
 import { isStalePatchError } from "../patch/apply-patch.js";
 import { createPatchPlan, type PatchOperation } from "../patch/patch-plan.js";
-import { createMoveFinder, type FileMove, type MoveFinder } from "../moved-files.js";
+import { createMoveFinder, type FileMove, type HistoryIndexUse, type MoveFinder } from "../moved-files.js";
 import { renameReferencePaths, traceLinkPaths, writtenTracePath, type WrittenPath } from "../parser/file-references.js";
 import { parseWorkspace } from "../parser/workspace-parser.js";
 import { missingTracePaths } from "../query/links.js";
@@ -58,6 +58,8 @@ export interface MovedPathFinding extends StalePathLocation {
 export interface UnconfirmedPathFinding extends StalePathLocation {
   path: string;
   reason: string;
+  /** Set when git ran out of time reading the path's history, so a rerun may confirm it. @req FR-NODE-358 AC-1 */
+  timedOut?: true;
 }
 
 /** A Trace Links path whose file git records as deleted. @req FR-NODE-354 AC-1 */
@@ -107,6 +109,10 @@ export interface RepairReferencesOutput {
   /** Requirement ids written, and those among them whose Status is `verified`. */
   repaired: string[];
   verifiedRepaired: string[];
+  /** How many `unconfirmed` paths are `timedOut`. @req FR-NODE-358 AC-1 */
+  historyTimedOut: number;
+  /** Whether the whole-history index answered the run. @req FR-NODE-358 AC-2 */
+  historyIndex: HistoryIndexUse;
 }
 
 /** One row's repair: the line it changes and how the Change Notes row names it. */
@@ -139,8 +145,24 @@ const DIAGNOSIS: PathAsk = { moves: true, drop: new Set(), listEveryDeletion: tr
 export async function diagnoseReferences(root: ProjectRoot): Promise<MutationResult<RepairReferencesOutput>> {
   const workspace = await parseWorkspace(root);
   const discardedTraces = findDiscardedTraces(workspace, judgeDiscardedTraceTargets(workspace.records)).map(({ finding }) => finding);
-  const { moved, unconfirmed, deleted } = await findMovedPaths(workspace, await createMoveFinder(root.root), DIAGNOSIS);
-  return mutationOk({ applied: false, moved, unconfirmed, discardedTraces, deletedTraces: deleted, leftWithoutPathTrace: [], repaired: [], verifiedRepaired: [] });
+  const find = await createMoveFinder(root.root);
+  const { moved, unconfirmed, deleted } = await findMovedPaths(workspace, find, DIAGNOSIS);
+  return mutationOk({
+    applied: false,
+    moved,
+    unconfirmed,
+    discardedTraces,
+    deletedTraces: deleted,
+    leftWithoutPathTrace: [],
+    repaired: [],
+    verifiedRepaired: [],
+    ...historyRead(unconfirmed, find)
+  });
+}
+
+/** How the run read the history, and how many paths it could not read in time. @req FR-NODE-358 AC-1 AC-2 */
+function historyRead(unconfirmed: readonly UnconfirmedPathFinding[], find: MoveFinder | undefined): Pick<RepairReferencesOutput, "historyTimedOut" | "historyIndex"> {
+  return { historyTimedOut: unconfirmed.filter((finding) => finding.timedOut).length, historyIndex: find?.historyIndex() ?? "not-read" };
 }
 
 /** A path as the stale-path check reads it, whatever separator the caller typed. */
@@ -203,7 +225,8 @@ async function repairUnlocked(root: ProjectRoot, input: RepairReferencesInput, f
     unconfirmed,
     discardedTraces: traces.map(({ finding }) => finding),
     deletedTraces: deleted,
-    leftWithoutPathTrace: leftWithoutPathTrace(all)
+    leftWithoutPathTrace: leftWithoutPathTrace(all),
+    ...historyRead(unconfirmed, find)
   });
 }
 
@@ -318,7 +341,7 @@ async function planRow(workspace: ParsedWorkspace, row: StaleRow, find: MoveFind
       }
       if (ask.listEveryDeletion) deleted.push(finding);
     }
-    unconfirmed.push({ ...location, path: from, reason: answer.reason });
+    unconfirmed.push({ ...location, path: from, reason: answer.reason, ...(answer.timedOut ? { timedOut: true as const } : {}) });
   }
   if (moved.length === 0 && dropped.size === 0) return { moved, unconfirmed, deleted, repairs: [] };
 
@@ -366,7 +389,7 @@ async function writeRepairs(
   workspace: ParsedWorkspace,
   repairs: readonly RowRepair[],
   date: string,
-  findings: Pick<RepairReferencesOutput, "moved" | "unconfirmed" | "discardedTraces" | "deletedTraces" | "leftWithoutPathTrace">
+  findings: Omit<RepairReferencesOutput, "applied" | "repaired" | "verifiedRepaired">
 ): Promise<MutationResult<RepairReferencesOutput>> {
   const byRecord = new Map<RequirementRecord, RowRepair[]>();
   for (const repair of repairs) byRecord.set(repair.record, [...(byRecord.get(repair.record) ?? []), repair]);
