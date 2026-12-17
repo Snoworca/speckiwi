@@ -168,7 +168,8 @@ describe("FR-FLOW-216 AC-3 — the requirement-ID commits are the resume cursor"
       : [
           "The worker's resume cursor is its requirement-ID trailer commits",
           "a requirement whose commit carrying the `REQ: <requirement ID>` and `Commit-Kind: implementation` trailers lies in the range `<base_sha>..<lane branch>` is done and does not run again",
-          "a requirement with only its test commit resumes at its implementation",
+          // FR-FLOW-248 AC-3: a test commit carrying `Test-Only` is done, so the clause names the trailer.
+          "a requirement with only a test commit and no `Test-Only` trailer resumes at its implementation",
           "then the worker continues with the next requirement"
         ];
     for (const clause of clauses) expect(section, `${rel}: ${clause}`).toContain(clause);

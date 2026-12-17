@@ -46,7 +46,7 @@ SKILL.md 에서 옮긴 절을 문장 그대로 담는다. 언제 읽는지는 SK
 
 stage 계획은 **3.e 에서 동결되고 3.e′ 에서 dispatch 전에 공개된다.** `partition-review-unrecorded` 는 `business-decision` 게이트이며(§0.S), **3.e** 에서 동결된 lane 계획 **digest** 와 같은 digest 를 기록하고 verdict 가 `pass` 인 `review-partition` result line 이 없는 wave 를 거부한다.
 
-실행자의 재개 계약: 복구는 `Orch-Run` · `Orch-Wave` · `Orch-Stage` · `Orch-Lane` 과 요구 ID trailer 를 읽는다 — 요구의 구현 커밋이 이번 dispatch base 이후(`<base_sha>..`)의 **워커 브랜치나 `frozen.integration_branch`** 에 이미 있으면 그 요구의 `/kiwi-pm` 을 다시 돌리지 않고, 테스트 커밋만 있으면 그 구현부터 잇는다(`parallel-waves.md §6`). 그 요구의 `pm-state.json` 이 있으면 `/kiwi-pm` 에 `--resume` 을 준다. 살아 있는 워커는 다시 dispatch 하지 않는다(`parallel-waves.md §6`).
+실행자의 재개 계약: 복구는 `Orch-Run` · `Orch-Wave` · `Orch-Stage` · `Orch-Lane` 과 요구 ID trailer 를 읽는다 — 요구의 구현 커밋이 이번 dispatch base 이후(`<base_sha>..`)의 **워커 브랜치나 `frozen.integration_branch`** 에 이미 있으면 그 요구의 `/kiwi-pm` 을 다시 돌리지 않고, `Test-Only` trailer 를 단 테스트 커밋이 있으면 끝난 것으로 보고, 그 밖에 테스트 커밋만 있으면 그 구현부터 잇는다(`parallel-waves.md §6`). 그 요구의 `pm-state.json` 이 있으면 `/kiwi-pm` 에 `--resume` 을 준다. 살아 있는 워커는 다시 dispatch 하지 않는다(`parallel-waves.md §6`).
 
 ---
 
@@ -91,7 +91,7 @@ loop P 는 `verify-loop.md` 의 wave 종료 검증을 그대로 돈다 — 기�
 **착지는 기계 판정이다** — 검증자가 아니라 호스트가 센다.
 
 - `expected` = `lanes.lock.json` 이 그 wave 에 배정한 lane — 그 wave 의 워커 하나;
-- `checked` = 그 wave 의 `Orch-Wave` 와 `Orch-Lane` trailer 를 운반하는 구현 커밋이 통합 head 에서 도달 가능하고 **그리고** `verification_cmd` 가 통과한 그 lane, 또는 허용 가능한 `intentionally_empty` 선언을 운반하는 그 wave. 그런 wave 는 `expected` 에 남고 `checked` 에 들어가며 **`expected` 에서 제거되지 않는다**.
+- `checked` = 그 wave 의 `Orch-Wave` 와 `Orch-Lane` trailer 를 운반하는 구현 커밋이 통합 head 에서 도달 가능하고(PW-8 이 받아들인 `Test-Only` 요구면 그 테스트 커밋이 구현 커밋 자리에 선다) **그리고** `verification_cmd` 가 통과한 그 lane, 또는 허용 가능한 `intentionally_empty` 선언을 운반하는 그 wave. 그런 wave 는 `expected` 에 남고 `checked` 에 들어가며 **`expected` 에서 제거되지 않는다**.
 
 스케줄되었으나 **착지하지 않은 워커 하나가 통과를 금지한다**. 워커 자신의 **worklog `TASK_DONE` 은 착지의 증거로 인정하지 않는다** — 같은 주체가 쓴 것이므로 독립성을 더하지 않는다.
 

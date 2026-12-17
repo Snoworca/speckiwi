@@ -92,6 +92,16 @@ export function latestBaseSha(journal: readonly WavesEvent[], wave: string): str
   return (carrying[carrying.length - 1]?.isolation?.base_sha as string | undefined) ?? null;
 }
 
+/**
+ * The base the wave was first dispatched from: the `isolation.base_sha` of the earliest line of the run
+ * naming `wave` that carries one. A re-entry moves the dispatch base, not what the wave started from.
+ * @req FR-NODE-360 AC-1
+ */
+export function firstBaseSha(journal: readonly WavesEvent[], wave: string): string | null {
+  const carrying = journal.find((event) => sameWave(event.wave, wave) && typeof event.isolation?.base_sha === "string");
+  return (carrying?.isolation?.base_sha as string | undefined) ?? null;
+}
+
 function field<T extends "string" | "number">(value: unknown, type: T): (T extends "string" ? string : number) | null {
   return (typeof value === type ? value : null) as (T extends "string" ? string : number) | null;
 }

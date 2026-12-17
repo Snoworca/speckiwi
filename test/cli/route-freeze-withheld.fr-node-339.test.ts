@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,8 +37,11 @@ function gate(selected: "proposed" | "alternative", rule: string, decidedBy: "us
 async function seed(probe: unknown, gateRecord: unknown): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "speckiwi-route-withheld-"));
   await mkdir(path.join(root, "routing"), { recursive: true });
-  await writeFile(path.join(root, "routing", "probe.json"), `${JSON.stringify(probe, null, 2)}\n`, "utf8");
-  await writeFile(path.join(root, "routing", "route-gate.json"), `${JSON.stringify(gateRecord, null, 2)}\n`, "utf8");
+  const probeText = `${JSON.stringify(probe, null, 2)}\n`;
+  await writeFile(path.join(root, "routing", "probe.json"), probeText, "utf8");
+  // The freeze checks the gate record against the probe bytes (FR-NODE-359), so it carries their real digest.
+  const probeDigest = `sha256:${createHash("sha256").update(probeText).digest("hex")}`;
+  await writeFile(path.join(root, "routing", "route-gate.json"), `${JSON.stringify({ ...(gateRecord as object), probe_digest: probeDigest }, null, 2)}\n`, "utf8");
   return root;
 }
 

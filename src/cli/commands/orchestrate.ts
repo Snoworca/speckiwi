@@ -39,10 +39,13 @@ import { computeResumeState, reconciliationLanes, retiredRunMarkers, type DriftI
 import { computeRoute } from "../../core/orchestrator/route.js";
 import {
   ROUTE_GATE_FASTPATH_WITHHELD,
+  ROUTE_GATE_PROBE_MISMATCH,
   freezeRoute,
   frozenRouteEntry,
   resumeRung,
   routeGateFastpathViolations,
+  routeGateProbeViolations,
+  routeProbeDigest,
   routeLockDigest,
   serializeRouteLock,
   type RouteGateRecord,
@@ -81,14 +84,14 @@ import {
 } from "../../core/orchestrator/wave-declaration.js";
 import { citedAcsOf, deriveWorkGraphState } from "../../core/orchestrator/work-graph-state.js";
 import { actionCounts, actionRows, completionActionsOf } from "../../core/orchestrator/completion-actions.js";
-import { selectNodes, waveShowNode, waveStatusRows, waveStatusSummary, WAVE_STATUS_REPORT_VERSION, type NodeSelector } from "../../core/orchestrator/wave-report.js";
+import { firstBaseSha, selectNodes, waveShowNode, waveStatusRows, waveStatusSummary, WAVE_STATUS_REPORT_VERSION, type NodeSelector } from "../../core/orchestrator/wave-report.js";
 import { rationalePrdItems } from "../../core/prd/coverage.js";
 import { checkWorkGraph } from "../../core/orchestrator/wave-check.js";
 import { DEFAULT_PROPOSAL_CAPS, proposalRequirementsOf, proposeWaves, readExpectedFiles, type ProposalCaps, type ProposalScope } from "../../core/orchestrator/wave-propose.js";
 import { checkPreservation, formatPreservationReport, type PreservationReport } from "../../core/orchestrator/preservation.js";
 import { loadPrdFile } from "../../core/prd/files.js";
 import { checkTestSufficiency, type TestSufficiencyReport } from "../../core/testing/test-sufficiency.js";
-import { collectResumeFacts, filePointer, trackedPathsAtHead } from "./orchestrate-facts.js";
+import { collectResumeFacts, filePointer, newFilesLandedBy, trackedPathsAtHead } from "./orchestrate-facts.js";
 import {
   CURRENT_WAVES_SCHEMA_VERSION,
   ENGINES,
@@ -328,8 +331,8 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
       o("--lane-plan", "lanePlan")
     ]
   },
-  { tool: "orchestrate_route_probe", description: "Records one routing probe — the facts a rung classifier reads — and refuses a schema-invalid probe instead of substituting defaults. Its answer carries the proposal — rung, alternative, recommended, withheld_because — to read before the gate record is written. Writes the probe file the routing decision later consumes.", path: ["route", "probe"], kind: "mutation", options: [o("--probe", "probe"), o("--payload", "payload", "json"), o("--out", "out"), DRY_RUN_OPTION] },
-  { tool: "orchestrate_route_freeze", description: "Commits the run to one routing rung and records the gate ballot behind it. Writes the route lock together with the resume card's frozen route entry and invariant digest, so a later byte change to the lock surfaces as drift on resume; re-freezing over a different probe rewrites both rather than refusing. A route-proposal resolved by recommended-fastpath where the classifier withheld its recommendation, or that selects the alternative, is refused with route-gate-fastpath-withheld and nothing is written.", path: ["route", "freeze"], kind: "mutation", options: [o("--probe", "probe"), o("--gate", "gate"), o("--out", "out"), o("--auto", "auto", "boolean"), DRY_RUN_OPTION] },
+  { tool: "orchestrate_route_probe", description: "Records one routing probe — the facts a rung classifier reads — and refuses a schema-invalid probe instead of substituting defaults. Its answer carries the proposal — rung, alternative, recommended, withheld_because — to read before the gate record is written, and probe_digest, the sha256:<hex> of the probe file it writes, which the gate record copies. Writes the probe file the routing decision later consumes.", path: ["route", "probe"], kind: "mutation", options: [o("--probe", "probe"), o("--payload", "payload", "json"), o("--out", "out"), DRY_RUN_OPTION] },
+  { tool: "orchestrate_route_freeze", description: "Commits the run to one routing rung and records the gate ballot behind it. Writes the route lock together with the resume card's frozen route entry and invariant digest, so a later byte change to the lock surfaces as drift on resume; re-freezing over a different probe rewrites both rather than refusing. A gate record whose probe_path is not the --probe file, or whose probe_digest is not sha256:<hex> of that file's bytes, is refused with route-gate-probe-mismatch naming the expected value, and nothing is written. A route-proposal resolved by recommended-fastpath where the classifier withheld its recommendation, or that selects the alternative, is refused with route-gate-fastpath-withheld and nothing is written.", path: ["route", "freeze"], kind: "mutation", options: [o("--probe", "probe"), o("--gate", "gate"), o("--out", "out"), o("--auto", "auto", "boolean"), DRY_RUN_OPTION] },
   { tool: "orchestrate_route_show", description: "Reads the frozen routing lock and reports the rung this run is committed to. Read-only.", path: ["route", "show"], kind: "read", options: [o("--lock", "lock")] },
   {
     tool: "orchestrate_run_lock", description: "Takes, releases or reports this checkout's orchestrator run lock, keyed on the worktree's own git directory so two runs in one worktree contend for one lock while linked worktrees each hold their own. Writes the lock file under that directory when taking it and removes that file when releasing it; the status action changes nothing at all. While the session that took the lock is alive, only that session can release it (unlock here, or orchestrate_run_abort); any other caller is refused and nothing is removed. A refusal and the status answer name the lease, the fence state and the release step that can work.",
@@ -352,7 +355,7 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
   },
   { tool: "orchestrate_readiness_check", description: "Derives whether the requirements you name are ready to be worked, from a requirement snapshot rather than any self-attestation, and fails closed on dependency cycles or duplicate ids. The snapshot has to hold the records of the requirements checked and of every requirement they depend on, in any target, so build it from the whole repository; a refused entry names the dependency ids the snapshot lacks as missingDependencies, and each dependency it holds that is not ready as unsatisfiedDependencies with its status, stability and reason (outside-set-not-complete says to wait for it or check it in the same req set). That allowlist of requirement ids is mandatory in practice: an empty one is an error, never a sweep of the whole target. Read-only.", path: ["readiness", "check"], kind: "read", options: [o("--target", "target", "string", true), o("--snapshot", "snapshot", "string", true), o("--req", "req", "array")] },
   {
-    tool: "orchestrate_schedule_waves", description: "Computes the stage schedule for a set of waves: one lane per wave, every wave in a stage after the waves it depends on, the waves of one stage writing disjoint paths, and at most the lane cap per stage. Give exactly one of waves or sds. waves is a wave declaration file ({schema_version, waves: [{wave: \"wave-<n>\", depends_on?, files, requirements, sds?}]}) read with run_id: only the entries whose dependencies the run journal shows complete are planned, the rest are reported as deferred, and a wave declaring no files and no SDS is planned alone with a warning. sds is the older form, which needs depends: an sds entry is one SDS file, which is one wave named after the file, or <waveId>=<file>,<file>, which makes several SDS files one wave named waveId and keys that wave's dependencies by waveId; a wave the dependency map leaves out depends on every wave listed before it. Writes the lanes lock unless the call is a dry run, and, when strict grounding is asked for beside a run id, a freeze-lane-plan line into the run journal — which lands before the grounding verdict, so a call refused for ungrounded files has journalled itself all the same.",
+    tool: "orchestrate_schedule_waves", description: "Computes the stage schedule for a set of waves: one lane per wave, every wave in a stage after the waves it depends on, the waves of one stage writing disjoint paths, and at most the lane cap per stage. Give exactly one of waves or sds. waves is a wave declaration file ({schema_version, waves: [{wave: \"wave-<n>\", depends_on?, files, requirements, sds?}]}) read with run_id: only the entries whose dependencies the run journal shows complete are planned, the rest are reported as deferred, and a wave declaring no files and no SDS is planned alone with a warning. A path marked new that the same wave of this run landed after its first dispatch base, by commits carrying this run's Orch-Run and this wave's Orch-Wave trailers, is planned as an existing file and listed in landedNewFiles, so a re-entered wave keeps its declaration. sds is the older form, which needs depends: an sds entry is one SDS file, which is one wave named after the file, or <waveId>=<file>,<file>, which makes several SDS files one wave named waveId and keys that wave's dependencies by waveId; a wave the dependency map leaves out depends on every wave listed before it. Writes the lanes lock unless the call is a dry run, and, when strict grounding is asked for beside a run id, a freeze-lane-plan line into the run journal — which lands before the grounding verdict, so a call refused for ungrounded files has journalled itself all the same.",
     path: ["schedule", "waves"],
     kind: "mutation",
     options: [o("--waves", "waves"), o("--sds", "sds", "array"), o("--depends", "depends", "json"), o("--lanes", "lanes"), o("--strict-grounding", "strictGrounding", "boolean"), o("--existing-paths", "existingPaths"), o("--out", "out"), RUN_ID_OPTION, ENGINE_OPTION, JOURNAL_OPTION, DRY_RUN_OPTION]
@@ -381,7 +384,7 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
   // @req FR-NODE-247 AC-1 — read-only: the draft is printed, never written.
   { tool: "orchestrate_wave_propose", description: `Computes a draft 2.0.0 work graph for a run from exactly one of target (its non-discarded requirements), requirements (a comma-separated ID list) or acs (comma-separated "<REQ-ID> AC-<n>" entries, each named requirement keeping only its listed criteria) and files, a JSON file mapping each requirement ID to the paths it is expected to touch: whole requirements are grouped by a deterministic greedy merge under the caps (maxRequirements 5, maxAcs 25, maxFiles 25 by default), a dependency cycle stays in one node, nodes are ordered by their dependencies and edges carry the requirement IDs behind them, so the same input always yields the same graph and the agent only rewrites the descriptive fields. A named ID that is no requirement or is discarded is a usage error; a requirement with no live criterion, a cycle over a cap, and an expected path that does not exist at HEAD while a tracked path lies within Levenshtein distance 2 of it are refusals; an expected path with no such neighbour is accepted as a new file. A path the run creates is listed as ${NEW_FILE_ITEM_FORM}: it skips the near-miss check, is refused when it exists at HEAD, and keeps the marker in the draft. Prints the draft and the hub paths left out of affinity, and writes no file. Read-only.`, path: ["wave", "propose"], kind: "read", options: [o("--target", "target"), o("--requirements", "requirements"), o("--acs", "acs"), o("--files", "files", "string", true), o("--run-id", "runId", "string", true), o("--max-requirements", "maxRequirements"), o("--max-acs", "maxAcs"), o("--max-files", "maxFiles")] },
   // @req FR-NODE-252 AC-1 — read-only: git is asked, nothing is written.
-  { tool: "orchestrate_preservation_check", description: "Reports the preservation layer of the diff between two revisions (head defaulting to HEAD): every file that existed at base and is deleted or renamed, every exported name of a JavaScript or TypeScript file that is gone or whose parameter list or type text changed, and every deleted test file, removed test case, assertion removed from a case that remains, added skip or focus marker and commented-out case. A changed source file in another language is listed as unchecked and does not pass; a replaced expected value or a loosened predicate is not checked and stays the verifier's to judge. The same two revisions give the same rows. Read-only.", path: ["preservation", "check"], kind: "read", options: [o("--base", "base", "string", true), o("--head", "head")] },
+  { tool: "orchestrate_preservation_check", description: "Reports the preservation layer of the diff between two revisions (head defaulting to HEAD): every file that existed at base and is deleted or renamed, every exported name of a JavaScript or TypeScript file that is gone or whose parameter list or type text changed, and every deleted test file, removed test case, assertion removed from a case that remains, added skip or focus marker and commented-out case. A changed source file in another language is listed as unchecked and does not pass. The verdict is damaged when a row is reported, incomplete when only unchecked files remain — they are not a weakening and go to the verifier — and passed otherwise; a replaced expected value or a loosened predicate is not checked and stays the verifier's to judge. The same two revisions give the same rows. Read-only.", path: ["preservation", "check"], kind: "read", options: [o("--base", "base", "string", true), o("--head", "head")] },
   { tool: "orchestrate_duplication_plan", description: "Audits lane diffs against the lanes' declared write sets, which bound each lane's candidates to the paths it said it would touch, and proposes the duplication candidates a reviewer should look at. Which wave that is comes from how the caller assembled the diff file; this tool applies no wave filter of its own. Read-only.", path: ["duplication", "plan"], kind: "read", options: [o("--diffs", "diffs", "string", true), o("--write-sets", "writeSets", "string", true), o("--wave", "wave")] },
   { tool: "orchestrate_validate", description: "Validates a kiwi-orchestrator run journal against the waves-event contract and reports each violation by its named code; the strict flag additionally fails an unstamped 1.4.0 line and a run-scoped version downgrade. This binding declares no engine, so a journal another engine wrote is read as zero lines and answers clean without having been judged. Read-only.", path: ["validate"], kind: "read", options: [RUN_ID_OPTION, JOURNAL_OPTION, o("--strict", "strict", "boolean")] },
   { tool: "orchestrate_auto_gate", description: "Applies the --auto decision rule to one gate ballot the caller supplies and returns the verdict: adopt the recommended option, adopt the default-if-auto option, adopt a majority over the votes already in the payload, or escalate and halt for the user. It convenes nobody and gathers no votes of its own, and a critical gate, a degraded quorum and an absent majority each escalate. Read-only.", path: ["auto-gate", "decide"], kind: "read", options: [o("--payload", "payload", "json", true)] },
@@ -1317,6 +1320,19 @@ async function declaredSchedule(command: Command, root: string, options: Record<
     existingPaths = tracked;
   }
 
+  // @req FR-NODE-360 AC-1, AC-2 — a `new` mark is a fact about the wave's first dispatch, so a path that
+  // wave itself landed since then is an existing file when the wave is planned again; the declaration,
+  // and with it the digest the stage lock pins, stays as it was.
+  const landedNewFiles: { wave: string; path: string; commit: string }[] = [];
+  const newPaths = new Set<string>();
+  for (const entry of readiness.ready) {
+    const marked = entry.newFiles ?? [];
+    const firstBase = marked.length === 0 ? null : firstBaseSha(view.lines, entry.wave);
+    const landed = firstBase === null ? [] : await newFilesLandedBy(root, runId, entry.wave, firstBase, marked);
+    for (const file of landed) landedNewFiles.push({ wave: entry.wave, ...file });
+    for (const path of marked) if (!landed.some((file) => file.path === path)) newPaths.add(path);
+  }
+
   // @req FR-NODE-216 AC-4 — the isolation is a recorded conflict and a warning, never silent.
   const diagnostics = readiness.ready
     .filter((entry) => entry.files.length === 0 && (entry.sds ?? []).length === 0)
@@ -1331,7 +1347,7 @@ async function declaredSchedule(command: Command, root: string, options: Record<
     // Every dependency of a ready entry is complete, so no planned wave waits on another planned one.
     dependencies: Object.fromEntries(waves.map((wave) => [wave.waveId, []])),
     existingPaths,
-    newPaths: [...new Set(readiness.ready.flatMap((entry) => entry.newFiles ?? []))].sort(),
+    newPaths: [...newPaths].sort(),
     declaration: {
       path: declarationPath,
       digests: Object.fromEntries(readiness.ready.map((entry) => [declaredWaveId(runId, entry), declarationEntryDigest(entry)]))
@@ -1339,6 +1355,7 @@ async function declaredSchedule(command: Command, root: string, options: Record<
     report: {
       deferred: readiness.deferred.map((entry) => entry.wave),
       complete: readiness.complete.map((entry) => entry.wave),
+      landedNewFiles,
       diagnostics
     }
   };
@@ -2008,12 +2025,14 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         if (probe.unreadable.length > 0) {
           return refuse("route-probe-unreadable", probe.unreadable.map((field) => ({ field })));
         }
-        if (options.dryRun !== true) await writeUnderRoot(root, options.out as string, `${JSON.stringify(document, null, 2)}\n`);
+        const text = `${JSON.stringify(document, null, 2)}\n`;
+        if (options.dryRun !== true) await writeUnderRoot(root, options.out as string, text);
         // @req FR-NODE-339 AC-3 — read-only: the host learns whether the proposal is recommended before
         // it writes the gate record, so it never takes a fast path the classifier withheld.
         const decision = computeRoute(probe, { auto: false });
         const proposal = { rung: decision.rung, alternative: decision.alternative, recommended: decision.recommended, withheld_because: decision.withheld_because };
-        return { probe, out: options.out, proposal };
+        // @req FR-NODE-359 AC-5 — the digest the gate record copies, so the host never computes it.
+        return { probe, out: options.out, probe_digest: routeProbeDigest(text), proposal };
       });
     });
 
@@ -2032,6 +2051,14 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           return refuse("route-probe-unreadable", probe.unreadable.map((field) => ({ field })));
         }
         const gate = (await readJsonFile(path.resolve(root, options.gate as string), "--gate")) as RouteGateRecord;
+        // @req FR-NODE-359 AC-1, AC-2
+        const probeAt = (relativePath: string): string => path.relative(root, path.resolve(root, relativePath)).split(path.sep).join("/");
+        const probeViolations = routeGateProbeViolations(gate, {
+          path: probeAt(options.probe as string),
+          recordedPath: typeof gate.probe_path === "string" ? probeAt(gate.probe_path) : "",
+          digest: routeProbeDigest(await readFile(path.resolve(root, options.probe as string)))
+        });
+        if (probeViolations.length > 0) return refuse(ROUTE_GATE_PROBE_MISMATCH, probeViolations);
         const decision = computeRoute(probe, { auto: options.auto === true });
         const fastpath = routeGateFastpathViolations(decision, gate);
         if (fastpath.length > 0) return refuse(ROUTE_GATE_FASTPATH_WITHHELD, fastpath);

@@ -91,7 +91,7 @@ describe("FR-FLOW-212..223 — every block of every D2 rule section is exactly a
 const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
   "verify-loop §2–§8": {
     "skills/claude": [
-      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 73417659:1 b8518895:1 590ba2c9:1 96ce18aa:1 cb3f91d5:1",
+      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 3570deed:1 184baddc:1 590ba2c9:1 d445eb34:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 3. 검증자 — 라운드마다 새로\t5\t9a420a64:1 5c591dab:1 b7e66567:1 34d25ab2:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 4. 라운드 — red 테스트만 finding 으로 남는다\t4\ta59c0356:1 83c31e13:1 acf1b5bb:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 5. 종료 조건 — kiwi-wave-master §5.5.4 에서 이동\t14\t5c2c7135:1 a6317fb0:1 4199ba45:1 e6521e79:1 1c407825:1 e0ab9cdd:1 9bcfc1f0:1 f5039b61:1 1324decf:1 747593ad:1 47707262:1 e8347e6b:1 7f9032f7:1 cb3f91d5:1",
@@ -100,7 +100,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
       "_shared/kiwi/verify-loop.md\t## 8. 교차 wave 이월 — kiwi-wave-master §5.5.7 에서 이동\t6\t3fc61461:1 19b7625c:1 27ff7a10:1 05a4e6d4:1 096e8a3d:1 cb3f91d5:1"
     ],
     "skills/codex": [
-      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 73417659:1 b8518895:1 590ba2c9:1 96ce18aa:1 cb3f91d5:1",
+      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 3570deed:1 184baddc:1 590ba2c9:1 d445eb34:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 3. 검증자 — 라운드마다 새로\t5\t9a420a64:1 5c591dab:1 b7e66567:1 34d25ab2:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 4. 라운드 — red 테스트만 finding 으로 남는다\t4\ta59c0356:1 83c31e13:1 acf1b5bb:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 5. 종료 조건 — kiwi-wave-master §5.5.4 에서 이동\t14\t5c2c7135:1 a6317fb0:1 4199ba45:1 e6521e79:1 1c407825:1 e0ab9cdd:1 9bcfc1f0:1 7e87d64a:1 1324decf:1 747593ad:1 47707262:1 e8347e6b:1 7f9032f7:1 cb3f91d5:1",
@@ -109,7 +109,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
       "_shared/kiwi/verify-loop.md\t## 8. 교차 wave 이월 — kiwi-wave-master §5.5.7 에서 이동\t6\t3fc61461:1 19b7625c:1 27ff7a10:1 05a4e6d4:1 096e8a3d:1 cb3f91d5:1"
     ],
     "skills/etc": [
-      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 73417659:1 b8518895:1 590ba2c9:1 96ce18aa:1 cb3f91d5:1",
+      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 3570deed:1 184baddc:1 590ba2c9:1 d445eb34:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 3. 검증자 — 라운드마다 새로\t5\tc3dd28c0:1 5c591dab:1 b7e66567:1 34d25ab2:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 4. 라운드 — red 테스트만 finding 으로 남는다\t4\ta59c0356:1 83c31e13:1 acf1b5bb:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 5. 종료 조건 — kiwi-wave-master §5.5.4 에서 이동\t14\t5c2c7135:1 a6317fb0:1 4199ba45:1 6f258fff:1 ed0fde8a:1 ff86abd1:1 9bcfc1f0:1 10325de8:1 1324decf:1 747593ad:1 47707262:1 c9e99fee:1 7f9032f7:1 cb3f91d5:1",
@@ -118,7 +118,7 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
       "_shared/kiwi/verify-loop.md\t## 8. 교차 wave 이월 — kiwi-wave-master §5.5.7 에서 이동\t6\t3fc61461:1 19b7625c:1 27ff7a10:1 05a4e6d4:1 096e8a3d:1 cb3f91d5:1"
     ],
     ".agents/skills": [
-      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 73417659:1 b8518895:1 590ba2c9:1 96ce18aa:1 cb3f91d5:1",
+      "_shared/kiwi/verify-loop.md\t## 2. 기계 검사가 먼저다\t11\tb95cb790:1 97119924:1 23cca02b:1 511415f7:1 1f56c437:1 35de896a:1 3570deed:1 184baddc:1 590ba2c9:1 d445eb34:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 3. 검증자 — 라운드마다 새로\t5\t9a420a64:1 5c591dab:1 b7e66567:1 34d25ab2:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 4. 라운드 — red 테스트만 finding 으로 남는다\t4\ta59c0356:1 83c31e13:1 acf1b5bb:1 cb3f91d5:1",
       "_shared/kiwi/verify-loop.md\t## 5. 종료 조건 — kiwi-wave-master §5.5.4 에서 이동\t14\t5c2c7135:1 a6317fb0:1 4199ba45:1 e6521e79:1 1c407825:1 e0ab9cdd:1 9bcfc1f0:1 7e87d64a:1 1324decf:1 747593ad:1 47707262:1 e8347e6b:1 7f9032f7:1 cb3f91d5:1",
@@ -129,24 +129,24 @@ const RECORDED_RULE_BLOCKS: Record<string, Record<string, string[]>> = {
   },
   "parallel-waves PW-1–PW-17 · §5.1 · §6": {
     "skills/claude": [
-      "_shared/kiwi/parallel-waves.md\t## 5. stage 한 번의 순서\t62\t8675588a:1 033400c6:1 f1b90184:1 d88fb04c:1 0333e3c0:1 f1b90184:1 b86dafb1:1 d152111c:1 03c47672:1 17f34d70:1 cc0e79fd:1 45153ab0:1 feeca658:1 d1691b93:1 ce4dd16f:1 f89b306f:1 f1b90184:1 806859f1:1 c2e109c9:1 f1b90184:1 7aeea831:1 14f9bd8b:1 c82efb09:1 f1b90184:1 4f95bcbf:1 11787def:1 f1b90184:1 1ea124b3:1 f1573fcf:1 2fd6c026:1 45af41f1:1 226f7247:1 888f1ed6:1 f1b90184:1 94403b50:1 f18b7a11:1 c6a175d8:1 40aa29cb:1 07834a6a:1 bbf000d5:1 ca77962c:1 85c26369:1 7890f841:1 08d89f70:1 f1b90184:1 9492db10:1 3f16799f:1 2af4ed68:1 34d644c9:1 4336d188:1 f1b90184:1 475996c8:1 67ac2625:1 f1b90184:1 66f9540a:1 5a29cb76:1 99bd1f10:1 90b5e1d6:1 0f4041c4:1 67199cac:1 d7b54435:1 089e49ed:1",
+      "_shared/kiwi/parallel-waves.md\t## 5. stage 한 번의 순서\t64\t8675588a:1 033400c6:1 f1b90184:1 d88fb04c:1 0333e3c0:1 f1b90184:1 b86dafb1:1 d152111c:1 03c47672:1 17f34d70:1 cc0e79fd:1 45153ab0:1 feeca658:1 d1691b93:1 ce4dd16f:1 f89b306f:1 f1b90184:1 806859f1:1 c2e109c9:1 f1b90184:1 7aeea831:1 14f9bd8b:1 c82efb09:1 f1b90184:1 4f95bcbf:1 11787def:1 f1b90184:1 1ea124b3:1 f1573fcf:1 2fd6c026:1 45af41f1:1 226f7247:1 888f1ed6:1 f1b90184:1 94403b50:1 f18b7a11:1 c6a175d8:1 5735987c:1 755ec41d:1 07834a6a:1 bbf000d5:1 ca77962c:1 85c26369:1 7890f841:1 08d89f70:1 f1b90184:1 a42207e2:1 9492db10:1 3f16799f:1 2af4ed68:1 34d644c9:1 4336d188:1 f1b90184:1 475996c8:1 67ac2625:1 f1b90184:1 66f9540a:1 5a29cb76:1 99bd1f10:1 90b5e1d6:1 0f4041c4:1 9e954f98:1 d7b54435:1 089e49ed:1",
       "_shared/kiwi/parallel-waves.md\t### 5.1 완료 행동 — 노드의 `complete` 뒤, 호스트만\t6\t4d656802:1 f574a434:1 5e471838:1 54ba0f9d:1 2e31fe7f:1 cb3f91d5:1",
-      "_shared/kiwi/parallel-waves.md\t## 6. 재개\t5\t33e781be:1 b9664eef:1 f5e0b35a:1 110eb556:1 f28fdefa:1"
+      "_shared/kiwi/parallel-waves.md\t## 6. 재개\t5\t33e781be:1 b9664eef:1 f5e0b35a:1 19284ff4:1 f28fdefa:1"
     ],
     "skills/codex": [
-      "_shared/kiwi/parallel-waves.md\t## 5. The order of one stage\t62\tc56b6365:1 a4067cb0:1 f1b90184:1 a82cabc2:1 710aa74f:1 f1b90184:1 cc004d61:1 19e72f83:1 bee44a24:1 42fa7d1b:1 5e641f80:1 36691000:1 885408c8:1 d1691b93:1 1c5b1fd2:1 592bdbcb:1 f1b90184:1 35f6b0fe:1 e6311616:1 f1b90184:1 1a0d2ed0:1 475ce599:1 45b882d0:1 f1b90184:1 85223555:1 11787def:1 f1b90184:1 ea1687b3:1 feb29f48:1 97ab1531:1 0fc3dbe5:1 b98b8ac9:1 28a21f1d:1 f1b90184:1 c1180d93:1 69423d7c:1 ff289189:1 d2489833:1 8a7b492b:1 d6f4aff8:1 fa8c69e0:1 b358c4a2:1 50760c9d:1 4200df1b:1 f1b90184:1 8f7020ec:1 f9b09ef4:1 6f88d89f:1 b0affde5:1 239bf83e:1 f1b90184:1 a595a209:1 67ac2625:1 f1b90184:1 aa534b07:1 a0aa41fb:1 86e2bc0f:1 e02092d2:1 d9c91562:1 53cafc1d:1 ed155ef0:1 69a0bbb7:1",
+      "_shared/kiwi/parallel-waves.md\t## 5. The order of one stage\t64\tc56b6365:1 a4067cb0:1 f1b90184:1 a82cabc2:1 710aa74f:1 f1b90184:1 cc004d61:1 19e72f83:1 bee44a24:1 42fa7d1b:1 5e641f80:1 36691000:1 885408c8:1 d1691b93:1 1c5b1fd2:1 592bdbcb:1 f1b90184:1 35f6b0fe:1 e6311616:1 f1b90184:1 1a0d2ed0:1 475ce599:1 45b882d0:1 f1b90184:1 85223555:1 11787def:1 f1b90184:1 ea1687b3:1 feb29f48:1 97ab1531:1 0fc3dbe5:1 b98b8ac9:1 28a21f1d:1 f1b90184:1 c1180d93:1 69423d7c:1 ff289189:1 43ed5f5c:1 1af29a2d:1 8a7b492b:1 d6f4aff8:1 fa8c69e0:1 b358c4a2:1 50760c9d:1 4200df1b:1 f1b90184:1 87651f1e:1 8f7020ec:1 f9b09ef4:1 6f88d89f:1 b0affde5:1 239bf83e:1 f1b90184:1 a595a209:1 67ac2625:1 f1b90184:1 aa534b07:1 a0aa41fb:1 86e2bc0f:1 e02092d2:1 d9c91562:1 564ef35b:1 ed155ef0:1 69a0bbb7:1",
       "_shared/kiwi/parallel-waves.md\t### 5.1 Completion actions — after a node's `complete`, host only\t6\tcf87ff5c:1 1aead9e2:1 939881da:1 417e8fec:1 12e3746f:1 cb3f91d5:1",
-      "_shared/kiwi/parallel-waves.md\t## 6. Resume\t5\t9b8b77f6:1 aa8a11fa:1 4cb75060:1 cbed460f:1 425bc951:1"
+      "_shared/kiwi/parallel-waves.md\t## 6. Resume\t5\t9b8b77f6:1 aa8a11fa:1 4cb75060:1 d3e48135:1 425bc951:1"
     ],
     "skills/etc": [
-      "_shared/kiwi/parallel-waves.md\t## 5. The order of one stage\t62\tc56b6365:1 a4067cb0:1 f1b90184:1 a82cabc2:1 710aa74f:1 f1b90184:1 cc004d61:1 19e72f83:1 bee44a24:1 42fa7d1b:1 5e641f80:1 36691000:1 885408c8:1 d1691b93:1 1c5b1fd2:1 592bdbcb:1 f1b90184:1 35f6b0fe:1 e6311616:1 f1b90184:1 1a0d2ed0:1 475ce599:1 45b882d0:1 f1b90184:1 85223555:1 11787def:1 f1b90184:1 ea1687b3:1 feb29f48:1 97ab1531:1 0fc3dbe5:1 b98b8ac9:1 28a21f1d:1 f1b90184:1 c1180d93:1 69423d7c:1 ff289189:1 d2489833:1 8a7b492b:1 d6f4aff8:1 fa8c69e0:1 b358c4a2:1 50760c9d:1 4200df1b:1 f1b90184:1 8f7020ec:1 f9b09ef4:1 6f88d89f:1 b0affde5:1 239bf83e:1 f1b90184:1 a595a209:1 67ac2625:1 f1b90184:1 aa534b07:1 a0aa41fb:1 86e2bc0f:1 e02092d2:1 d9c91562:1 53cafc1d:1 ed155ef0:1 69a0bbb7:1",
+      "_shared/kiwi/parallel-waves.md\t## 5. The order of one stage\t64\tc56b6365:1 a4067cb0:1 f1b90184:1 a82cabc2:1 710aa74f:1 f1b90184:1 cc004d61:1 19e72f83:1 bee44a24:1 42fa7d1b:1 5e641f80:1 36691000:1 885408c8:1 d1691b93:1 1c5b1fd2:1 592bdbcb:1 f1b90184:1 35f6b0fe:1 e6311616:1 f1b90184:1 1a0d2ed0:1 475ce599:1 45b882d0:1 f1b90184:1 85223555:1 11787def:1 f1b90184:1 ea1687b3:1 feb29f48:1 97ab1531:1 0fc3dbe5:1 b98b8ac9:1 28a21f1d:1 f1b90184:1 c1180d93:1 69423d7c:1 ff289189:1 43ed5f5c:1 1af29a2d:1 8a7b492b:1 d6f4aff8:1 fa8c69e0:1 b358c4a2:1 50760c9d:1 4200df1b:1 f1b90184:1 87651f1e:1 8f7020ec:1 f9b09ef4:1 6f88d89f:1 b0affde5:1 239bf83e:1 f1b90184:1 a595a209:1 67ac2625:1 f1b90184:1 aa534b07:1 a0aa41fb:1 86e2bc0f:1 e02092d2:1 d9c91562:1 564ef35b:1 ed155ef0:1 69a0bbb7:1",
       "_shared/kiwi/parallel-waves.md\t### 5.1 Completion actions — after a node's `complete`, host only\t6\tcf87ff5c:1 1aead9e2:1 939881da:1 417e8fec:1 12e3746f:1 cb3f91d5:1",
-      "_shared/kiwi/parallel-waves.md\t## 6. Resume\t5\t9b8b77f6:1 aa8a11fa:1 4cb75060:1 cbed460f:1 425bc951:1"
+      "_shared/kiwi/parallel-waves.md\t## 6. Resume\t5\t9b8b77f6:1 aa8a11fa:1 4cb75060:1 d3e48135:1 425bc951:1"
     ],
     ".agents/skills": [
-      "_shared/kiwi/parallel-waves.md\t## 5. The order of one stage\t62\tc56b6365:1 a4067cb0:1 f1b90184:1 a82cabc2:1 710aa74f:1 f1b90184:1 cc004d61:1 19e72f83:1 bee44a24:1 42fa7d1b:1 5e641f80:1 36691000:1 885408c8:1 d1691b93:1 1c5b1fd2:1 592bdbcb:1 f1b90184:1 35f6b0fe:1 e6311616:1 f1b90184:1 1a0d2ed0:1 475ce599:1 45b882d0:1 f1b90184:1 85223555:1 11787def:1 f1b90184:1 ea1687b3:1 feb29f48:1 97ab1531:1 0fc3dbe5:1 b98b8ac9:1 28a21f1d:1 f1b90184:1 c1180d93:1 69423d7c:1 ff289189:1 d2489833:1 8a7b492b:1 d6f4aff8:1 fa8c69e0:1 b358c4a2:1 50760c9d:1 4200df1b:1 f1b90184:1 8f7020ec:1 f9b09ef4:1 6f88d89f:1 b0affde5:1 239bf83e:1 f1b90184:1 a595a209:1 67ac2625:1 f1b90184:1 aa534b07:1 a0aa41fb:1 86e2bc0f:1 e02092d2:1 d9c91562:1 53cafc1d:1 ed155ef0:1 69a0bbb7:1",
+      "_shared/kiwi/parallel-waves.md\t## 5. The order of one stage\t64\tc56b6365:1 a4067cb0:1 f1b90184:1 a82cabc2:1 710aa74f:1 f1b90184:1 cc004d61:1 19e72f83:1 bee44a24:1 42fa7d1b:1 5e641f80:1 36691000:1 885408c8:1 d1691b93:1 1c5b1fd2:1 592bdbcb:1 f1b90184:1 35f6b0fe:1 e6311616:1 f1b90184:1 1a0d2ed0:1 475ce599:1 45b882d0:1 f1b90184:1 85223555:1 11787def:1 f1b90184:1 ea1687b3:1 feb29f48:1 97ab1531:1 0fc3dbe5:1 b98b8ac9:1 28a21f1d:1 f1b90184:1 c1180d93:1 69423d7c:1 ff289189:1 43ed5f5c:1 1af29a2d:1 8a7b492b:1 d6f4aff8:1 fa8c69e0:1 b358c4a2:1 50760c9d:1 4200df1b:1 f1b90184:1 87651f1e:1 8f7020ec:1 f9b09ef4:1 6f88d89f:1 b0affde5:1 239bf83e:1 f1b90184:1 a595a209:1 67ac2625:1 f1b90184:1 aa534b07:1 a0aa41fb:1 86e2bc0f:1 e02092d2:1 d9c91562:1 564ef35b:1 ed155ef0:1 69a0bbb7:1",
       "_shared/kiwi/parallel-waves.md\t### 5.1 Completion actions — after a node's `complete`, host only\t6\tcf87ff5c:1 1aead9e2:1 939881da:1 417e8fec:1 12e3746f:1 cb3f91d5:1",
-      "_shared/kiwi/parallel-waves.md\t## 6. Resume\t5\t9b8b77f6:1 aa8a11fa:1 4cb75060:1 cbed460f:1 425bc951:1"
+      "_shared/kiwi/parallel-waves.md\t## 6. Resume\t5\t9b8b77f6:1 aa8a11fa:1 4cb75060:1 d3e48135:1 425bc951:1"
     ]
   },
   "wave-decomposition §1–§7": {

@@ -467,7 +467,7 @@ implemented	-	kiwi-srs/SKILL.md	태에서 update_status(in_progress\|implemented
 implemented	-	kiwi-srs/SKILL.md	토 후 update_status(in_progress\|implemented) 진행 가능. 구현은 kiwi-srs → /kiw
 implemented	-	kiwi-tdd/SKILL.md	하고 멈춘다 — 사용자가 승격을 정하면 step 요구를 implemented 로 승격하고, body 요구에서 표식과 그 AC 를 지
 in_progress	-	_shared/kiwi/feasibility-policy-schema-v1.md	| blocked | status is in_progress, implemented, or verified
-in_progress	-	_shared/kiwi/parallel-waves.md	다). 전이는 두 단계다 — 착지하면 planned/in_progress → implemented, 검증이 pass 이고
+in_progress	-	_shared/kiwi/parallel-waves.md	선다. 전이는 두 단계다 — 착지하면 planned/in_progress → implemented, 검증이 pass 이고
 in_progress	-	_shared/kiwi/wave-decomposition.md	에서 고치지 않고 새 아티팩트로 쓰고, 그 경로를 실은 in_progress 줄을 append 하며, 해소는 언제나 최신
 in_progress	-	kiwi-coder/SKILL.md	- 실행 시작 시 → "in_progress" (kiwi-coder 권한)
 in_progress	-	kiwi-commit-auto-push/SKILL.md	+ list_requirements({status:"in_progress"}) 로 활성 REQ 후보 도출 |
@@ -504,7 +504,7 @@ in_progress	waves-event-name	kiwi-wave-master/SKILL.md	· target · scope · sds
 in_progress	waves-event-name	kiwi-wave-master/SKILL.md	의 sds_id 로 기록된 모든 run 과 in_progress 타임스탬프로 경계 짓는다 — 가장 최근 run 하나로
 in_progress	waves-event-particle	_shared/kiwi/waves-event.md	- wave 시작 시 in_progress 1줄 append.
 in_progress	waves-event-particle	_shared/kiwi/waves-event.md	DS)을 여는 키이기 때문이다. wave 시작 시의 첫 in_progress 에서는 아직 dispatch 하지 않았으므로 생략한다.
-planned	-	_shared/kiwi/parallel-waves.md	의 요구 집합 전부다). 전이는 두 단계다 — 착지하면 planned/in_progress → implemented,
+planned	-	_shared/kiwi/parallel-waves.md	구현 커밋 자리에 선다. 전이는 두 단계다 — 착지하면 planned/in_progress → implemented,
 planned	-	kiwi-orchestrator/SKILL.md	| planned / in_progress | implemented
 planned	-	kiwi-pm/SKILL.md	"REQ-CORE-001": "planned",
 planned	-	kiwi-pm/SKILL.md	STATUS_ORDER = ["planned", "in_progress", "implemented",

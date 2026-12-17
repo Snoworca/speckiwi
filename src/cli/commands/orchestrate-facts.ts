@@ -5,9 +5,10 @@ import type { WaveSdsDigest } from "../../core/orchestrator/freeze.js";
 import type { OrchTrailerCommit } from "../../core/orchestrator/lane-state.js";
 import type { ResumeCard } from "../../core/orchestrator/resume-card.js";
 import { LANE_BRANCH, type DriftInputs, type GitFacts } from "../../core/orchestrator/resume.js";
-import { routeLockDigest, type RouteLock } from "../../core/orchestrator/route-lock.js";
+import { routeLockDigest, routeProbeDigest, type RouteLock } from "../../core/orchestrator/route-lock.js";
 import { declarationEntryDigest, parseWaveDeclaration } from "../../core/orchestrator/wave-declaration.js";
 import type { WavesJournalView } from "../../core/orchestrator/waves-journal.js";
+import { sameWave, waveNumber } from "../../core/orchestrator/journal-schema.js";
 import { computeRunProgress } from "../../core/orchestrator/waves-validate.js";
 import { git } from "../../core/root-facts.js";
 
@@ -144,8 +145,8 @@ async function routeObserved(root: string, card: ResumeCard): Promise<DriftInput
   if (route === undefined) return undefined;
   const lock = await readJsonOrNull(root, pointerPath(route.lock));
   if (!isRecord(lock)) return { probeDigest: "missing", lockDigest: "missing" };
-  const probe = typeof lock.probe_path === "string" ? await fileSha256(root, lock.probe_path) : null;
-  return { probeDigest: probe === null ? "missing" : `sha256:${probe}`, lockDigest: routeLockDigest(lock as unknown as RouteLock) };
+  const probe = typeof lock.probe_path === "string" ? await readFile(path.resolve(root, lock.probe_path)).catch(() => null) : null;
+  return { probeDigest: probe === null ? "missing" : routeProbeDigest(probe), lockDigest: routeLockDigest(lock as unknown as RouteLock) };
 }
 
 function lines(text: string): string[] {
@@ -196,11 +197,41 @@ function parseWorktrees(text: string): GitFacts["worktrees"] {
     });
 }
 
+const TRAILER_LOG_FORMAT = "--format=%H%x1f%(trailers:only,unfold)%x1e";
+
 /** Commits on the integration branch that name this run in an `Orch-Run` trailer, with their trailers. */
 async function integrationCommits(root: string, branch: string, runId: string): Promise<OrchTrailerCommit[]> {
-  const answer = await git(root, ["log", branch, "--fixed-strings", `--grep=Orch-Run: ${runId}`, "--format=%H%x1f%(trailers:only,unfold)%x1e"]);
+  const answer = await git(root, ["log", branch, "--fixed-strings", `--grep=Orch-Run: ${runId}`, TRAILER_LOG_FORMAT]);
   if (answer.code !== 0) return [];
-  return answer.stdout
+  return trailerCommits(answer.stdout);
+}
+
+/**
+ * The declared-new paths of `wave` that this run's wave itself landed: absent at the wave's first
+ * dispatch base, and every commit that added the path since then carries this run's `Orch-Run` and
+ * this wave's `Orch-Wave`. Anything git cannot answer lands nothing. @req FR-NODE-360 AC-1, AC-2
+ */
+export async function newFilesLandedBy(root: string, runId: string, wave: string, firstBase: string, paths: readonly string[]): Promise<{ path: string; commit: string }[]> {
+  if ((await git(root, ["rev-parse", "--verify", "--quiet", `${firstBase}^{commit}`])).code !== 0) return [];
+  const landed: { path: string; commit: string }[] = [];
+  for (const declared of paths) {
+    if ((await git(root, ["cat-file", "-e", `${firstBase}:${declared}`])).code === 0) continue;
+    const added = await git(root, ["log", "--diff-filter=A", TRAILER_LOG_FORMAT, `${firstBase}..HEAD`, "--", `:(top,literal)${declared}`]);
+    if (added.code !== 0) continue;
+    const commits = trailerCommits(added.stdout);
+    const [latest] = commits;
+    if (latest === undefined) continue;
+    const ofThisWave = (commit: OrchTrailerCommit) => {
+      const named = commit.trailers["Orch-Wave"];
+      return commit.trailers["Orch-Run"] === runId && named !== undefined && (named === String(waveNumber(wave)) || sameWave(named, wave));
+    };
+    if (commits.every(ofThisWave)) landed.push({ path: declared, commit: latest.commit });
+  }
+  return landed;
+}
+
+function trailerCommits(stdout: string): OrchTrailerCommit[] {
+  return stdout
     .split("\x1e")
     .map((record) => record.trim())
     .filter((record) => record.length > 0)

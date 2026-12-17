@@ -43,6 +43,8 @@ export const GATE_IDS = [
   "route-probe-unreadable",
   // @req FR-NODE-339 — a route-proposal resolved by recommended-fastpath that the classifier withheld.
   "route-gate-fastpath-withheld",
+  // @req FR-NODE-359 — a gate record whose probe_path or probe_digest is not the probe the freeze reads.
+  "route-gate-probe-mismatch",
   "route-escalation-after-landed-state",
   "route-deescalation-refused",
   "partition-review-unrecorded",

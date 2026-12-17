@@ -185,11 +185,23 @@ export interface PreservationCheckInput {
   readonly head?: string;
 }
 
+export type PreservationVerdict = "passed" | "damaged" | "incomplete";
+
+/** @req FR-NODE-361 AC-2 — where an incomplete check goes, so the text form names the next step. */
+export const PRESERVATION_INCOMPLETE_HANDOFF =
+  "The unchecked files are not a weakening and not a pass: the verifier checks them, proving with a run that each base test, assertion and run condition is still in the head.";
+
 export interface PreservationReport {
   readonly base: { readonly rev: string; readonly commit: string };
   readonly head: { readonly rev: string; readonly commit: string };
   /** True only when there is no row and no unchecked file. */
   readonly passed: boolean;
+  /**
+   * @req FR-NODE-361 AC-1 — `damaged` when a row is reported, `incomplete` when no row is but a file
+   * could not be checked, `passed` otherwise: a file the check cannot read is not a weakening, and it
+   * is not preserved either, so it gets its own word.
+   */
+  readonly verdict: PreservationVerdict;
   readonly rows: readonly PreservationRow[];
   readonly unchecked: readonly UncheckedFile[];
   readonly notChecked: typeof PRESERVATION_NOT_CHECKED;
@@ -286,6 +298,7 @@ export async function checkPreservation(input: PreservationCheckInput, git: GitR
     base: { rev: input.base, commit: base },
     head: { rev: headRev, commit: head },
     passed: rows.length === 0 && unchecked.length === 0,
+    verdict: rows.length > 0 ? "damaged" : unchecked.length > 0 ? "incomplete" : "passed",
     rows,
     unchecked,
     notChecked: PRESERVATION_NOT_CHECKED
@@ -304,9 +317,10 @@ function rowLine(row: PreservationRow): string {
 /** The text form of a report: a verdict line, one line per row and unchecked file, then the AC-4 statement. */
 export function formatPreservationReport(report: PreservationReport): string {
   return [
-    `Preservation check ${report.base.commit.slice(0, 12)}..${report.head.commit.slice(0, 12)}: ${report.passed ? "passed" : "failed"} (${report.rows.length} rows, ${report.unchecked.length} unchecked)`,
+    `Preservation check ${report.base.commit.slice(0, 12)}..${report.head.commit.slice(0, 12)}: ${report.verdict} (${report.rows.length} rows, ${report.unchecked.length} unchecked)`,
     ...report.rows.map(rowLine),
     ...report.unchecked.map((file) => `unchecked ${file.path} ${file.reason}`),
+    ...(report.verdict === "incomplete" ? [PRESERVATION_INCOMPLETE_HANDOFF] : []),
     PRESERVATION_NOT_CHECKED
   ].join("\n");
 }

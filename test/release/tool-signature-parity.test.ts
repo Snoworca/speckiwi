@@ -344,8 +344,10 @@ describe("FR-NODE-122 gate-id parity", () => {
     // @req FR-NODE-351 AC-1, AC-4 — 75 in 5.11.1: `human-takeover`, the gate a run a person took over
     // ends under, and `abort-reason-outside-vocabulary`, the refusal of a `run abort` reason outside
     // this union, joined.
-    expect(GATE_IDS).toHaveLength(75);
-    expect(new Set(GATE_IDS).size).toBe(75);
+    // @req FR-NODE-359 AC-1 — 76 in 5.12.5: `route-gate-probe-mismatch`, the refusal `route freeze`
+    // gives a gate record whose probe_path or probe_digest is not the probe it freezes, joined.
+    expect(GATE_IDS).toHaveLength(76);
+    expect(new Set(GATE_IDS).size).toBe(76);
   });
 
   it("AC-1 — extracts gate ids from the three-column critical_gates[] table and from the severity rows", () => {

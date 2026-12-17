@@ -32,11 +32,11 @@ wave 종료 검증과 최종 검증의 **공용 엔진** SSOT. `kiwi-wave-master
 | 분할 | `speckiwi orchestrate wave check --waves <그래프> --run-id {run_id} --json` | 그래프를 고쳐 다시 check 한다(`wave-decomposition.md §6`) |
 | PRD 커버리지 | `speckiwi prd coverage <PRD> --target <제품 target> --json` | `wave-decomposition.md §5` 로 멈춘다 |
 | AC 인용 | wave 의 AC 에 대해 `speckiwi coverage --tests --ids <wave 의 요구 ID> --json`(MCP `check_test_sufficiency`) | `test-sufficiency.md` 대로 인용 공백을 채운다 |
-| 테스트 우선 | 착지한 요구마다 `Commit-Kind: test` 커밋이 `Commit-Kind: implementation` 커밋의 조상인가(`parallel-waves.md` PW-8) | 그 요구를 재진입으로 다시 구현한다(§7) |
-| 보존 | `speckiwi orchestrate preservation check --base <wave 의 base_sha> --head <wave head> --json` | 보고된 행마다 그 변경을 요구하는 AC 가 없거나 테스트 약화면 재진입으로 되돌린다(§7) |
+| 테스트 우선 | 착지한 요구마다 `Commit-Kind: test` 커밋이 `Commit-Kind: implementation` 커밋의 조상인가(`parallel-waves.md` PW-8) — `Test-Only` 테스트 커밋 하나로 착지한 characterization 요구는 PW-8 의 `Test-Only` 조건을 본다 | 그 요구를 재진입으로 다시 구현한다(§7) |
+| 보존 | `speckiwi orchestrate preservation check --base <wave 의 base_sha> --head <wave head> --json` | 보고된 행마다 그 변경을 요구하는 AC 가 없거나 테스트 약화면 재진입으로 되돌린다(§7). 행이 없고 `unchecked` 만 남은 `verdict` `incomplete` 는 실패가 아니다 — 재진입하지 않고 `unchecked` 파일을 §3 검증자 입력에 더한다 |
 | 회귀 | 호출자가 pin 한 회귀 명령 — `failing_tests ⊆ baseline_failing_tests`, 기준선 캡처에 실패했으면 exit 0 | `kiwi-review-fix-loop` 위임(§7) |
 
-기계 검사가 판정한 것을 검증자에게 다시 묻지 않는다. 검증자에게 남는 것은 인용된 테스트가 그 AC 를 정말 검증하는가, wave 를 가로지르는 통합 동작, PRD 제외 항목의 침범, 그리고 `preservation check` 가 보지 않는다고 적은 단언 약화(바뀐 기대값, 느슨해진 술어)다.
+기계 검사가 판정한 것을 검증자에게 다시 묻지 않는다. 검증자에게 남는 것은 인용된 테스트가 그 AC 를 정말 검증하는가, wave 를 가로지르는 통합 동작, PRD 제외 항목의 침범, 그리고 `preservation check` 가 보지 않는다고 적은 단언 약화(바뀐 기대값, 느슨해진 술어)와 그 검사가 `unchecked` 로 남긴 파일이다 — 그 파일의 base 테스트·단언·실행 조건이 head 에 남았는지를 §4 대로 red 테스트로 드러낸다.
 
 ---
 

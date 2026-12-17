@@ -190,6 +190,47 @@ export function routeGateFastpathViolations(decision: RouteDecision, gate: Route
     }));
 }
 
+/** The refusal `route freeze` gives a gate record whose probe is not the probe it freezes. */
+export const ROUTE_GATE_PROBE_MISMATCH = "route-gate-probe-mismatch";
+
+export interface RouteGateProbeViolation {
+  field: "probe_path" | "probe_digest";
+  recorded: string;
+  expected: string;
+  remedy: string;
+}
+
+/** The one spelling of a probe digest, written by the freeze and recomputed by the resume. */
+export function routeProbeDigest(bytes: string | Uint8Array): string {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+/**
+ * @req FR-NODE-359 AC-1, AC-2 — the probe digest is a fact the tool can compute, so the gate record's
+ * copy of it is checked rather than trusted: a value resume would spell differently, or a probe_path
+ * resume would hash instead of the frozen probe, is a drift the run would otherwise meet on every resume.
+ */
+export function routeGateProbeViolations(gate: RouteGateRecord, probe: { path: string; recordedPath: string; digest: string }): RouteGateProbeViolation[] {
+  const violations: RouteGateProbeViolation[] = [];
+  if (probe.recordedPath !== probe.path) {
+    violations.push({
+      field: "probe_path",
+      recorded: typeof gate.probe_path === "string" ? gate.probe_path : "",
+      expected: probe.path,
+      remedy: `Write probe_path "${probe.path}" in the gate record, the probe this freeze reads, then freeze again.`
+    });
+  }
+  if (gate.probe_digest !== probe.digest) {
+    violations.push({
+      field: "probe_digest",
+      recorded: typeof gate.probe_digest === "string" ? gate.probe_digest : "",
+      expected: probe.digest,
+      remedy: `Write probe_digest "${probe.digest}" in the gate record (the sha256 of the probe bytes, with the sha256: prefix), then freeze again.`
+    });
+  }
+  return violations;
+}
+
 /** The lock's bytes. One function, so the digest and the file can never be taken over different text. */
 export function serializeRouteLock(lock: RouteLock): string {
   return `${JSON.stringify(lock, null, 2)}\n`;
@@ -212,9 +253,17 @@ export function resumeRung(frozen: FrozenRoute): Rung {
   return frozen.rung;
 }
 
+// @req FR-NODE-359 AC-4 — a run frozen before the freeze checked the gate record may hold the bare hex
+// of the same bytes, with or without the sha256: prefix and in either case; it names the same digest,
+// so both sides are read in the one spelling before they are compared.
+function probeDigestSpelling(digest: string): string {
+  const hex = /^(?:sha256:)?([0-9a-fA-F]{64})$/.exec(digest)?.[1];
+  return hex === undefined ? digest : `sha256:${hex.toLowerCase()}`;
+}
+
 /** @req FR-NODE-113 — 09 §9.5 step 3. A digest that no longer matches is drift, not a reclassification. */
 export function checkRouteDrift(frozen: FrozenRoute, observed: { probeDigest: string; lockDigest: string }): RouteDrift | null {
-  if (frozen.probe_digest !== observed.probeDigest) {
+  if (probeDigestSpelling(frozen.probe_digest) !== probeDigestSpelling(observed.probeDigest)) {
     return { code: "run-invariant-drift", field: "probe_digest", recorded: frozen.probe_digest, observed: observed.probeDigest };
   }
   const recordedLock = frozen.lock.slice(frozen.lock.lastIndexOf("@") + 1);

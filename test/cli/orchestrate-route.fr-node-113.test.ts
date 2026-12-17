@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,7 +19,8 @@ import { pinResumeRunRoot } from "./support/resume-run-root.js";
 
 const RUN_ID = "run-a";
 const LOCK_OUT = "routing/route.lock.json";
-const PROBE_DIGEST = "sha256:6a1f2c8bd6a1f2c8bd6a1f2c8bd6a1f2c8bd6a1f2c8bd6a1f2c8bd6a1f2c8bd6";
+// The freeze checks the gate record against the probe bytes (FR-NODE-359), so this is their real digest.
+const PROBE_DIGEST = `sha256:${createHash("sha256").update(`${JSON.stringify(probeDocument(), null, 2)}\n`).digest("hex")}`;
 
 function io() {
   return { stdout: new PassThrough(), stderr: new PassThrough() };
