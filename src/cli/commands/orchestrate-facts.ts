@@ -231,15 +231,37 @@ export async function newFilesLandedBy(root: string, runId: string, wave: string
 }
 
 /**
- * Commits reachable from any branch and not from `base` that carry this run's `Orch-Run` and the lane's
- * `Orch-Lane` trailer: the lane's work, wherever a worker left it. @req FR-NODE-362 AC-4
+ * Commits reachable from any ref, any worktree's HEAD or any reflog entry and not from `base` that
+ * carry this run's `Orch-Run` trailer, by their `Orch-Lane`: the lanes' work, wherever a worker left
+ * it, a detached HEAD it switched away from or a branch it deleted included. `null` when git cannot
+ * list them. @req FR-NODE-362 AC-3 AC-4
  */
-export async function laneCommitsPastBase(root: string, runId: string, lane: string, base: string): Promise<string[] | null> {
-  const answer = await git(root, ["log", "--branches", "--not", base, "--fixed-strings", `--grep=Orch-Run: ${runId}`, TRAILER_LOG_FORMAT]);
+async function runWorkPastBase(root: string, runId: string, base: string): Promise<Record<string, string[]> | null> {
+  const answer = await git(root, ["log", "--all", "--reflog", "--not", base, "--fixed-strings", `--grep=Orch-Run: ${runId}`, TRAILER_LOG_FORMAT]);
   if (answer.code !== 0) return null;
-  return trailerCommits(answer.stdout)
-    .filter((commit) => commit.trailers["Orch-Run"] === runId && commit.trailers["Orch-Lane"] === lane)
-    .map((commit) => commit.commit);
+  const byLane: Record<string, string[]> = {};
+  for (const commit of trailerCommits(answer.stdout)) {
+    const lane = commit.trailers["Orch-Lane"];
+    if (commit.trailers["Orch-Run"] !== runId || lane === undefined) continue;
+    (byLane[lane] ??= []).push(commit.commit);
+  }
+  return byLane;
+}
+
+/** The lane's commits past `base` (see `runWorkPastBase`). @req FR-NODE-362 AC-4 */
+export async function laneCommitsPastBase(root: string, runId: string, lane: string, base: string): Promise<string[] | null> {
+  const byLane = await runWorkPastBase(root, runId, base);
+  return byLane === null ? null : (byLane[lane] ?? []);
+}
+
+/** Each resolved dispatch base with the run's lane work past it; a base git cannot list is left out. @req FR-NODE-362 AC-3 */
+async function laneWorkPastBases(root: string, runId: string, resolved: Readonly<Record<string, string>>): Promise<Record<string, Record<string, string[]>>> {
+  const work: Record<string, Record<string, string[]>> = {};
+  for (const base of new Set(Object.values(resolved))) {
+    const byLane = await runWorkPastBase(root, runId, base);
+    if (byLane !== null) work[base] = byLane;
+  }
+  return work;
 }
 
 function trailerCommits(stdout: string): OrchTrailerCommit[] {
@@ -341,6 +363,7 @@ async function collectGitFacts(root: string, card: ResumeCard, runId: string, vi
   const worktrees = await git(root, ["worktree", "list", "--porcelain"]);
   const status = await git(root, ["status", "--porcelain=v1", "-z"]);
   const commonDir = await gitCommonDir(root);
+  const resolvedShas = await resolvedDispatchBases(root, view);
   return {
     branches,
     worktrees: worktrees.code === 0 ? await withCleanliness(parseWorktrees(worktrees.stdout)) : [],
@@ -349,7 +372,8 @@ async function collectGitFacts(root: string, card: ResumeCard, runId: string, vi
     integrationHead,
     hostStatusPaths: status.code === 0 ? parseStatusPaths(status.stdout) : [],
     integrationCommits: integrationHead === "" ? [] : await integrationCommits(root, branch, runId),
-    resolvedShas: await resolvedDispatchBases(root, view),
+    resolvedShas,
+    laneWorkPastBase: await laneWorkPastBases(root, runId, resolvedShas),
     ...(commonDir === undefined ? {} : { commonDir })
   };
 }

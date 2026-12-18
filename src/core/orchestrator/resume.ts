@@ -73,6 +73,12 @@ export interface GitFacts {
   resolvedShas?: Readonly<Record<string, string>>;
   /** The repository's git common directory. @req FR-NODE-362 AC-2 */
   commonDir?: string;
+  /**
+   * By full dispatch base, then by lane: the commits after that base, on any ref, worktree HEAD or reflog, that
+   * carry the run's `Orch-Run` and the lane's `Orch-Lane`. A base left out is unknown, which no rule
+   * reads as none. @req FR-NODE-362 AC-3
+   */
+  laneWorkPastBase?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
 }
 
 /** What `orchestrate lane pin` writes into a lane worktree's git directory. @req FR-NODE-362 AC-1 */
@@ -100,7 +106,8 @@ export type AttributionFailure =
   | "worktree-recreated"
   | "worktree-moved"
   | "uncommitted-change"
-  | "unattributed-worktree";
+  | "unattributed-worktree"
+  | "lane-work-elsewhere";
 
 /** What `orchestrate lane pin` writes into a lane worktree's git directory, by name. @req FR-NODE-362 AC-1 */
 export const LANE_PIN_FILE = "speckiwi-lane-pin.json";
@@ -344,7 +351,10 @@ function unstartedAtBase(
   const base = gitFacts.resolvedShas?.[recorded];
   if (base === undefined || base !== branch.sha) return null;
   // @req FR-NODE-362 AC-2 AC-3 — from here the branch is at its base, so the lane is either proved
-  // unstarted or stopped as unattributed: being at the base is no evidence of a landing.
+  // unstarted or stopped as unattributed: being at the base is no evidence of a landing. A commit of the
+  // lane after the base anywhere is work a worktree check cannot see once the worker moved back.
+  const work = gitFacts.laneWorkPastBase?.[base];
+  if (work === undefined || (work[key.lane]?.length ?? 0) > 0) return { ok: false, detail: "lane-work-elsewhere" };
   const identity = readLaneIdentity(last?.isolation?.lane_identity);
   if (identity !== null) return pinnedAtBase(identity, branch, gitFacts, key, base);
   const trees = gitFacts.worktrees.filter((tree) => tree.branch !== null && isLaneRef(tree.branch, key.lane, prefixes));

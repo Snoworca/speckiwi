@@ -93,7 +93,7 @@ import { loadPrdFile } from "../../core/prd/files.js";
 import { checkTestSufficiency, type TestSufficiencyReport } from "../../core/testing/test-sufficiency.js";
 import { collectResumeFacts, filePointer, laneCommitsPastBase, newFilesLandedBy, trackedPathsAtHead } from "./orchestrate-facts.js";
 import { prepareLanePin, removeLanePin, writeLanePin } from "./orchestrate-lane.js";
-import { adoptionProblems, laneDispatches, type LaneKey } from "../../core/orchestrator/lane-adoption.js";
+import { adoptionProblems, laneDispatches, type AdoptionProblem, type LaneKey } from "../../core/orchestrator/lane-adoption.js";
 import {
   CURRENT_WAVES_SCHEMA_VERSION,
   ENGINES,
@@ -1491,18 +1491,24 @@ interface JournalAppendOutcome {
  * so the write lives here; the stamp, the validate-then-rename and the refusal path move with it.
  * @req FR-NODE-127
  */
+/** Appends one line, or several as consecutive lines under one lock and one validation: all of them or none. @req FR-NODE-362 AC-4 */
 async function appendWavesLine(
   root: ProjectRoot,
   relativePath: string,
   runId: string,
-  payload: Record<string, unknown>,
-  dryRun: boolean
+  line: Record<string, unknown> | ReadonlyArray<Record<string, unknown>>,
+  dryRun: boolean,
+  underLock?: () => Promise<JournalDiagnostic[]>
 ): Promise<JournalAppendOutcome> {
   const absolute = path.resolve(root.root, relativePath);
+  const payloads: ReadonlyArray<Record<string, unknown>> = Array.isArray(line) ? line : [line];
+  const payload = payloads[0] as Record<string, unknown>;
   // @req FR-NODE-245 AC-3 — a failed action's error can echo the address it was sent to, so every
   // shared secret pattern is redacted before the line is written.
-  const redacted = typeof payload.error === "string" ? { ...payload, error: redactSecrets(payload.error).text } : payload;
-  const stamped = JSON.stringify({ ...redacted, writer: JOURNAL_WRITER_STAMP });
+  const stamped = payloads
+    .map((entry) => (typeof entry.error === "string" ? { ...entry, error: redactSecrets(entry.error).text } : entry))
+    .map((entry) => JSON.stringify({ ...entry, writer: JOURNAL_WRITER_STAMP }))
+    .join("\n");
   // @req FR-FLOW-155 AC-2 — the candidate is read under the engine of the line being appended, and
   // the engine comes from `engineOf` because that is the resolver the parser filters with. Pinned to
   // a literal, the candidate view was empty for every `kiwi-wave-master` line, an empty view raises
@@ -1533,6 +1539,12 @@ async function appendWavesLine(
     const diagnostics = await validateProspectiveJournal(root, relativePath, runId, stamped, engine);
     if (diagnostics.some((entry) => entry.severity === "error")) {
       return withCleanupDiagnostic({ written: false, diagnostics }, await releaseJournalLock(acquired.capability, relativePath));
+    }
+    // @req FR-NODE-362 AC-4 — a caller's own check of the journal, and any write it pairs with the lines,
+    // run while the lock is held, so a second writer cannot pass the same check in between.
+    const refused = underLock === undefined ? [] : await underLock();
+    if (refused.some((entry) => entry.severity === "error")) {
+      return withCleanupDiagnostic({ written: false, diagnostics: refused }, await releaseJournalLock(acquired.capability, relativePath));
     }
 
     // @req FR-NODE-196 AC-2 — one O_APPEND write, not a rewrite of the file. The previous shape read
@@ -2291,16 +2303,30 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         const intent = { ...(intentLine ? recordOf(intentLine) : { ...recordOf(last), isolation: undefined }), event: "intent" };
         const result = { ...recordOf(last), event: "result", isolation: { ...last.isolation, base_sha: base, lane_identity: prepared.identity, adopted: true } };
         const dryRun = options.dryRun === true;
-        if (!dryRun) await writeLanePin(prepared);
-        for (const line of [intent, result]) {
-          const outcome = await appendWavesLine(root, options.journal as string, key.runId, line, dryRun);
-          if (!outcome.written && (!dryRun || outcome.diagnostics.some((entry) => entry.severity === "error"))) {
-            if (!dryRun && line === intent) await removeLanePin(prepared);
-            return refuse(outcome.contended === true ? "journal-artifact-lock-held" : "run-invariant-drift", [
-              ...outcome.diagnostics,
-              { pinWritten: !dryRun && line === result, intentWritten: line === result }
-            ]);
-          }
+        // @req FR-NODE-362 AC-4 — every journal condition is checked again under the journal lock, where no
+        // other writer can append, and only then is the pin written and the two lines land together; any
+        // failure after the pin removes it, since an intent without its result reads as a live dispatch
+        // nobody can adopt and a pin without its lines is a token nothing recorded.
+        let pinWritten = false;
+        let changed: AdoptionProblem[] = [];
+        const recheck = async (): Promise<JournalDiagnostic[]> => {
+          const now = await readJournalView(root, key.runId, options.journal as string);
+          const latest = laneDispatches(now, key).at(-1);
+          changed = adoptionProblems({ view: now, key, gitFacts, worktree, laneCommitsPastBase: commits ?? [] });
+          if (changed.length === 0 && latest?.journalLine !== last.journalLine) changed = [{ condition: "already-pinned" }];
+          if (changed.length > 0) return [{ code: "lane-journal-changed", message: "the lane's journal changed since adopt read it", severity: "error" }];
+          await writeLanePin(prepared);
+          pinWritten = true;
+          return [];
+        };
+        const outcome = await appendWavesLine(root, options.journal as string, key.runId, [intent, result], dryRun, recheck).catch(async (error: unknown) => {
+          if (pinWritten) await removeLanePin(prepared);
+          throw error;
+        });
+        if (changed.length > 0) return refuse("ledger-reconciliation-divergent", changed);
+        if (!outcome.written && (!dryRun || outcome.diagnostics.some((entry) => entry.severity === "error"))) {
+          if (pinWritten) await removeLanePin(prepared);
+          return refuse(outcome.contended === true ? "journal-artifact-lock-held" : "run-invariant-drift", outcome.diagnostics);
         }
         return { lane_identity: prepared.identity, base_sha: base, adopted: true };
       });

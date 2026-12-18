@@ -59,6 +59,7 @@ function facts(trees: Tree[], overrides: Overrides<GitFacts> = {}): GitFacts {
       branches: [{ name: BRANCH, sha: BASE, ancestorOfIntegration: true }],
       worktrees: trees,
       resolvedShas: { [BASE]: BASE },
+      laneWorkPastBase: { [BASE]: {} },
       commonDir: COMMON,
       ...overrides
     })
@@ -118,7 +119,10 @@ describe("FR-NODE-362 AC-3 — a lane at its base that is not proved unstarted s
     ["the worktree moved to another branch", dispatched(IDENTITY), facts([laneTree({ branch: "wip" })]), "worktree-moved"],
     ["the worktree holds an uncommitted change", dispatched(IDENTITY), facts([laneTree({ clean: false })]), "uncommitted-change"],
     ["the worktree has no known status", dispatched(IDENTITY), facts([laneTree({ clean: undefined })]), "uncommitted-change"],
-    ["an unpinned lane worktree holds an uncommitted change", dispatched(null), facts([laneTree({ pin: undefined, clean: false })]), "uncommitted-change"]
+    ["an unpinned lane worktree holds an uncommitted change", dispatched(null), facts([laneTree({ pin: undefined, clean: false })]), "uncommitted-change"],
+    ["a commit of the lane after the base is on another ref or worktree HEAD", dispatched(IDENTITY), facts([laneTree()], { laneWorkPastBase: { [BASE]: { "lane-1": [OTHER] } } }), "lane-work-elsewhere"],
+    ["the lane's commits after the base could not be listed", dispatched(IDENTITY), facts([laneTree()], { laneWorkPastBase: undefined }), "lane-work-elsewhere"],
+    ["an unpinned lane has a commit after the base elsewhere", dispatched(null), facts([laneTree({ pin: undefined })], { laneWorkPastBase: { [BASE]: { "lane-1": [OTHER] } } }), "lane-work-elsewhere"]
   ];
 
   // @req FR-NODE-362 AC-3
@@ -128,6 +132,12 @@ describe("FR-NODE-362 AC-3 — a lane at its base that is not proved unstarted s
     expect(entry?.nextVerb).toBeNull();
     expect(entry?.evidence).toEqual({ reason: "lane-attribution-unconfirmed", branch: BRANCH, detail });
     expect(state.blocking).toBe("ledger-reconciliation-divergent");
+  });
+
+  // @req FR-NODE-362 AC-3 — another lane's commits are that lane's evidence, not this one's.
+  it("a commit of another lane after the base leaves the pinned lane unstarted", async () => {
+    const { entry } = await lane(dispatched(IDENTITY), facts([laneTree()], { laneWorkPastBase: { [BASE]: { "lane-2": [OTHER] } } }));
+    expect(entry?.klass).toBe("not-dispatched");
   });
 
   // @req FR-NODE-362 AC-3

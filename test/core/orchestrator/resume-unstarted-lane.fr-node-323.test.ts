@@ -35,6 +35,7 @@ function facts(overrides: { tip?: string; worktree?: GitFacts["worktrees"][numbe
     branches: [{ name: BRANCH, sha: overrides.tip ?? BASE, ancestorOfIntegration: true }],
     worktrees: worktree === null ? [] : [worktree],
     resolvedShas: overrides.resolved ?? { [BASE]: BASE, [SHORT]: BASE },
+    laneWorkPastBase: { [BASE]: {} },
     integrationCommits: overrides.witness
       ? [{ commit: OTHER, trailers: { "Orch-Run": "run-a", "Orch-Wave": "1", "Orch-Stage": "1", "Orch-Lane": "lane-1" } }]
       : []

@@ -36,12 +36,14 @@ describe("FR-NODE-362 AC-6 — the skill text states the lane identity rules", (
       "`worktree-recreated`",
       "`worktree-moved`",
       "`uncommitted-change`",
+      "`lane-work-elsewhere`",
+      "어느 ref 나 워크트리 HEAD 나 reflog 에 있거나 git 이 그 목록을 주지 못하면",
       "`lane-possibly-live`"
     ]) {
       expect(pinned, `${root}: ${phrase}`).toContain(phrase);
     }
     const adopt = lines.find((line) => line.includes("orchestrate lane adopt")) ?? "";
-    for (const phrase of ["사용자가 그 워크트리가 그 lane 의 것임을 확인한 뒤", "--worktree <path> --json", "저널을 손으로 고치지 않는다"]) {
+    for (const phrase of ["사용자가 그 워크트리가 그 lane 의 것임을 확인한 뒤", "--worktree <path> --json", "base 뒤의 어느 ref 나 워크트리 HEAD 나 reflog 에도 그 lane 의", "저널을 손으로 고치지 않는다"]) {
       expect(adopt, `${root}: ${phrase}`).toContain(phrase);
     }
   });

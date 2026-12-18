@@ -3,7 +3,40 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { appendFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import type * as ArtifactLock from "../../src/core/workflow/artifact-lock.js";
+import type * as Mutation from "../../src/core/workflow/mutation.js";
+
+const journalLock = vi.hoisted(() => ({ refuse: false, taken: 0, beforeAcquire: null as null | (() => Promise<void>), appendThrows: false }));
+
+vi.mock("../../src/core/workflow/mutation.js", async (importOriginal) => {
+  const real = await importOriginal<typeof Mutation>();
+  return {
+    ...real,
+    appendUtf8LineAndSync: async (...args: Parameters<typeof Mutation.appendUtf8LineAndSync>) => {
+      if (journalLock.appendThrows && String(args[0]).endsWith("waves.jsonl")) throw Object.assign(new Error("EIO: i/o error, write"), { code: "EIO" });
+      return real.appendUtf8LineAndSync(...args);
+    }
+  };
+});
+
+vi.mock("../../src/core/workflow/artifact-lock.js", async (importOriginal) => {
+  const real = await importOriginal<typeof ArtifactLock>();
+  return {
+    ...real,
+    acquireArtifactLock: async (input: Parameters<typeof ArtifactLock.acquireArtifactLock>[0]) => {
+      if (!String(input.artifactPath).endsWith("waves.jsonl")) return real.acquireArtifactLock(input);
+      const before = journalLock.beforeAcquire;
+      journalLock.beforeAcquire = null;
+      if (before !== null) await before();
+      if (journalLock.refuse) return { ok: false, reason: "held", holder: { owner: "another writer" } } as never;
+      const acquired = await real.acquireArtifactLock(input);
+      if (acquired.ok) journalLock.taken += 1;
+      return acquired;
+    }
+  };
+});
+
 import { main } from "../../src/cli/index.js";
 import { createMcpServer } from "../../src/mcp/server.js";
 import { resumeCardPath, type ResumeCard } from "../../src/core/orchestrator/resume-card.js";
@@ -19,6 +52,13 @@ const created: string[] = [];
 
 afterAll(async () => {
   for (const directory of created) await rm(directory, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  journalLock.refuse = false;
+  journalLock.taken = 0;
+  journalLock.beforeAcquire = null;
+  journalLock.appendThrows = false;
 });
 
 function git(root: string, ...args: string[]): string {
@@ -45,6 +85,16 @@ const BRANCH = `kiwi/orch/${RUN}/w1s1/${LANE}`;
 const V20 = { schema_version: "2.0.0", run_id: RUN, engine: "kiwi-orchestrator", writer: "speckiwi-orchestrate/test" } as const;
 const LANE_LINE = { ...V20, ts: "2026-12-18T00:00:00.000Z", wave: "wave-1", stage: 1, lane: LANE, verb: "dispatch-lane" };
 const LANE_OPTIONS = ["--run-id", RUN, "--wave", "1", "--stage", "1", "--lane", LANE];
+const TRAILERS = `Orch-Run: ${RUN}\nOrch-Wave: 1\nOrch-Stage: 1\nOrch-Lane: ${LANE}`;
+
+/** A commit carrying the lane's trailers, made in a new worktree from the base: on a branch, or detached on none. */
+async function laneCommitElsewhere(run: Run, name: string, detached: boolean): Promise<void> {
+  const elsewhere = path.join(run.root, ".others", name);
+  git(run.root, "worktree", "add", "-q", ...(detached ? ["--detach"] : ["-b", `wip/${name}`]), elsewhere, run.base);
+  await writeFile(path.join(elsewhere, "done.ts"), "export const done = 1;\n");
+  git(elsewhere, "add", "done.ts");
+  git(elsewhere, "commit", "-q", "-m", "lane work", "-m", TRAILERS);
+}
 
 interface Run {
   root: string;
@@ -201,6 +251,41 @@ describe("FR-NODE-362 AC-5 — a pinned lane resumes beside unrelated worktrees 
         git(run.root, "worktree", "remove", "--force", run.worktree);
         git(run.root, "worktree", "add", "-q", run.worktree, BRANCH);
       }
+    ],
+    [
+      "left a commit of the lane on a side branch and came back clean",
+      "lane-work-elsewhere",
+      async (run: Run) => {
+        git(run.worktree, "switch", "-q", "-c", "wip/side");
+        await writeFile(path.join(run.worktree, "done.ts"), "export const done = 1;\n");
+        git(run.worktree, "add", "done.ts");
+        git(run.worktree, "commit", "-q", "-m", "lane work", "-m", TRAILERS);
+        git(run.worktree, "switch", "-q", BRANCH);
+      }
+    ],
+    ["sits beside a commit of the lane on another worktree's detached HEAD", "lane-work-elsewhere", (run: Run) => laneCommitElsewhere(run, "lane-detached", true)],
+    [
+      "left a commit of the lane on a detached HEAD and came back clean",
+      "lane-work-elsewhere",
+      async (run: Run) => {
+        git(run.worktree, "switch", "-q", "--detach");
+        await writeFile(path.join(run.worktree, "done.ts"), "export const done = 1;\n");
+        git(run.worktree, "add", "done.ts");
+        git(run.worktree, "commit", "-q", "-m", "lane work", "-m", TRAILERS);
+        git(run.worktree, "switch", "-q", BRANCH);
+      }
+    ],
+    [
+      "left a commit of the lane on a side branch it then deleted",
+      "lane-work-elsewhere",
+      async (run: Run) => {
+        git(run.worktree, "switch", "-q", "-c", "wip/gone");
+        await writeFile(path.join(run.worktree, "done.ts"), "export const done = 1;\n");
+        git(run.worktree, "add", "done.ts");
+        git(run.worktree, "commit", "-q", "-m", "lane work", "-m", TRAILERS);
+        git(run.worktree, "switch", "-q", BRANCH);
+        git(run.worktree, "branch", "-q", "-D", "wip/gone");
+      }
     ]
   ])("refuses a lane whose worktree %s", async (_case, detail, change) => {
     const run = await pinnedRun();
@@ -252,17 +337,8 @@ describe("FR-NODE-362 AC-4 — lane adopt pins a lane dispatched without an iden
 
   it.each([
     ["the lane worktree holds an uncommitted change", "worktree-not-clean", (run: Run) => writeFile(path.join(run.worktree, "half.ts"), "export const half = 1;\n")],
-    [
-      "a commit past the base carries the lane's trailers",
-      "lane-commit-past-base",
-      async (run: Run) => {
-        const elsewhere = path.join(run.root, ".others", "lane-work");
-        git(run.root, "worktree", "add", "-q", "-b", "wip/lane", elsewhere, run.base);
-        await writeFile(path.join(elsewhere, "done.ts"), "export const done = 1;\n");
-        git(elsewhere, "add", "done.ts");
-        git(elsewhere, "commit", "-q", "-m", "lane work", "-m", `Orch-Run: ${RUN}\nOrch-Wave: 1\nOrch-Stage: 1\nOrch-Lane: ${LANE}`);
-      }
-    ],
+    ["a commit past the base carries the lane's trailers", "lane-commit-past-base", (run: Run) => laneCommitElsewhere(run, "lane-work", false)],
+    ["a commit carrying the lane's trailers sits on another worktree's detached HEAD", "lane-commit-past-base", (run: Run) => laneCommitElsewhere(run, "lane-detached", true)],
     ["the lane worktree is locked", "worktree-locked", (run: Run) => git(run.root, "worktree", "lock", "--reason", "pid 4242", run.worktree)],
     ["the lane worktree is detached", "worktree-not-on-lane-branch", (run: Run) => git(run.worktree, "checkout", "-q", "--detach")]
   ])("refuses, writing nothing, when %s", async (_case, condition, change) => {
@@ -277,6 +353,67 @@ describe("FR-NODE-362 AC-4 — lane adopt pins a lane dispatched without an iden
     expect(readFileSync(journal, "utf8")).toBe(before);
     expect(existsSync(path.join(git(run.worktree, "rev-parse", "--absolute-git-dir"), "speckiwi-lane-pin.json"))).toBe(false);
   }, 120_000);
+
+  it("writes neither the pin nor a journal line when the journal lock cannot be taken, and appends both lines under one lock", async () => {
+    const run = await sharedRun();
+    const journal = path.join(run.root, "kiwi", "waves.jsonl");
+    const before = readFileSync(journal, "utf8");
+    journalLock.refuse = true;
+    const refused = await adopt(run);
+    expect(refused.exit, JSON.stringify(refused.payload)).toBe(2);
+    expect(refused.payload.gate).toBe("journal-artifact-lock-held");
+    expect(readFileSync(journal, "utf8")).toBe(before);
+    expect(existsSync(path.join(git(run.worktree, "rev-parse", "--absolute-git-dir"), "speckiwi-lane-pin.json"))).toBe(false);
+
+    journalLock.refuse = false;
+    const adopted = await adopt(run);
+    expect(adopted.exit, JSON.stringify(adopted.payload)).toBe(0);
+    expect(journalLock.taken).toBe(1);
+    expectDispatch(await resume(run), run);
+  }, 180_000);
+
+  it("rechecks the journal under its lock: an integrate-lane result appended after its first reading refuses it, writing nothing", async () => {
+    const run = await sharedRun();
+    const journal = path.join(run.root, "kiwi", "waves.jsonl");
+    const integrated = [
+      { ...V20, ts: "2026-12-18T00:02:00.000Z", wave: "wave-1", stage: 1, lane: LANE, verb: "integrate-lane", event: "intent", inputs_digest: "sha256:x" },
+      { ...V20, ts: "2026-12-18T00:02:01.000Z", wave: "wave-1", stage: 1, lane: LANE, verb: "integrate-lane", event: "result" }
+    ];
+    journalLock.beforeAcquire = () => appendFile(journal, `${integrated.map((line) => JSON.stringify(line)).join("\n")}\n`);
+    const refused = await adopt(run);
+    expect(refused.exit, JSON.stringify(refused.payload)).toBe(2);
+    expect(refused.payload.violations?.map((entry) => entry.condition)).toContain("integrated");
+    const tail = readFileSync(journal, "utf8").trim().split("\n").slice(-2).map((line) => (JSON.parse(line) as { verb: string }).verb);
+    expect(tail).toEqual(["integrate-lane", "integrate-lane"]);
+    expect(existsSync(path.join(git(run.worktree, "rev-parse", "--absolute-git-dir"), "speckiwi-lane-pin.json"))).toBe(false);
+  }, 180_000);
+
+  it("removes the pin when the journal write throws after the pin was written", async () => {
+    const run = await sharedRun();
+    const journal = path.join(run.root, "kiwi", "waves.jsonl");
+    const before = readFileSync(journal, "utf8");
+    journalLock.appendThrows = true;
+    const failed = await adopt(run);
+    expect(failed.exit).not.toBe(0);
+    expect(readFileSync(journal, "utf8")).toBe(before);
+    expect(existsSync(path.join(git(run.worktree, "rev-parse", "--absolute-git-dir"), "speckiwi-lane-pin.json"))).toBe(false);
+  }, 180_000);
+
+  it("lets one of two concurrent adopts through and refuses the other as already pinned, writing one pair", async () => {
+    const run = await sharedRun();
+    const journal = path.join(run.root, "kiwi", "waves.jsonl");
+    const before = readFileSync(journal, "utf8").trim().split("\n").length;
+    const answers = await Promise.all([adopt(run), adopt(run)]);
+    expect(answers.map((answer) => answer.exit).sort(), JSON.stringify(answers.map((answer) => answer.payload))).toEqual([0, 2]);
+    const refused = answers.find((answer) => answer.exit === 2);
+    expect(refused?.payload.violations?.map((entry) => entry.condition)).toContain("already-pinned");
+    const lines = readFileSync(journal, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { isolation?: { lane_identity?: { token: string } } });
+    expect(lines.length).toBe(before + 2);
+    const pinFile = path.join(git(run.worktree, "rev-parse", "--absolute-git-dir"), "speckiwi-lane-pin.json");
+    expect((JSON.parse(readFileSync(pinFile, "utf8")) as { token: string }).token).toBe(lines[lines.length - 1]?.isolation?.lane_identity?.token);
+    expect(answers.find((answer) => answer.exit === 0)?.payload.lane_identity?.token).toBe(lines[lines.length - 1]?.isolation?.lane_identity?.token);
+    expectDispatch(await resume(run), run);
+  }, 180_000);
 });
 
 describe("FR-NODE-362 AC-1 AC-4 — the MCP tools reach the same verbs", () => {
