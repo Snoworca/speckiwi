@@ -221,7 +221,8 @@ describe("FR-NODE-362 AC-5 — a pinned lane resumes beside unrelated worktrees 
   it("refuses a recorded identity that lacks a field", async () => {
     const run = await sharedRun();
     const pinned = await pin(run);
-    const { token: _dropped, ...partial } = pinned.payload.lane_identity as unknown as Record<string, unknown>;
+    const partial: Record<string, unknown> = { ...pinned.payload.lane_identity };
+    delete partial.token;
     await recordPinnedDispatch(run, partial);
     expectUnconfirmed(await resume(run), "identity-incomplete");
   }, 120_000);

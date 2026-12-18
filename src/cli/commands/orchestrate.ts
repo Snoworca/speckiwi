@@ -2282,8 +2282,10 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         if (problems.length > 0 || prepared === null || !prepared.ok || last === undefined) return refuse("ledger-reconciliation-divergent", problems);
 
         const recordOf = (line: WavesEvent): Record<string, unknown> => {
-          const { journalLine: _line, writer: _writer, ...rest } = line as WavesEvent & { writer?: unknown };
-          return { ...rest, ts: new Date().toISOString() };
+          const record: Record<string, unknown> = { ...line };
+          delete record.journalLine;
+          delete record.writer;
+          return { ...record, ts: new Date().toISOString() };
         };
         const intentLine = [...dispatches].reverse().find((line) => line.event === "intent");
         const intent = { ...(intentLine ? recordOf(intentLine) : { ...recordOf(last), isolation: undefined }), event: "intent" };
