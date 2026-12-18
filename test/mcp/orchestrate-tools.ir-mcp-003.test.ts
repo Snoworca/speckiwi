@@ -64,7 +64,10 @@ const REGISTERED_BEYOND_PHASE1 = [
   "orchestrate_wave_check",
   "orchestrate_wave_show",
   "orchestrate_wave_actions",
-  "orchestrate_preservation_check"
+  "orchestrate_preservation_check",
+  // 5.12.5 — the lane identity verbs (FR-NODE-362).
+  "orchestrate_lane_pin",
+  "orchestrate_lane_adopt"
 ] as const;
 
 async function tempRoot(): Promise<string> {

@@ -92,8 +92,6 @@ describe("FR-NODE-323 AC-2 — every other case stays as it was", () => {
 
   const behind: Array<[string, Json[], GitFacts]> = [
     ["a merge witness on the integration branch", dispatched(BASE), facts({ witness: true })],
-    ["uncommitted changes in the lane worktree", dispatched(BASE), facts({ worktree: { path: TREE, branch: BRANCH, locked: false, clean: false } })],
-    ["a lane worktree with no known status", dispatched(BASE), facts({ worktree: { path: TREE, branch: BRANCH, locked: false } })],
     ["a last dispatch line with no base_sha", dispatched(null), facts()],
     ["a base the facts do not resolve", dispatched(SHORT), facts({ resolved: {} })],
     ["a tip past the base (a lane commit merged by --no-ff or fast-forward)", dispatched(BASE), facts({ tip: OTHER, resolved: { [BASE]: BASE, [OTHER]: OTHER } })]
@@ -107,16 +105,27 @@ describe("FR-NODE-323 AC-2 — every other case stays as it was", () => {
     expect(state.blocking).toBe("ledger-reconciliation-divergent");
   });
 
+  // @req FR-NODE-323 AC-2, FR-NODE-362 AC-3 — the lane's own worktree is dirty or unknown: it stops unattributed.
+  it.each([
+    ["uncommitted changes in the lane worktree", { path: TREE, branch: BRANCH, locked: false, clean: false }],
+    ["a lane worktree with no known status", { path: TREE, branch: BRANCH, locked: false }]
+  ])("%s is divergent lane-attribution-unconfirmed", async (_name, tree) => {
+    const { state, entry } = await lane(dispatched(BASE), facts({ worktree: tree as GitFacts["worktrees"][number] }));
+    expect(entry?.klass).toBe("divergent");
+    expect(entry?.evidence).toEqual({ reason: "lane-attribution-unconfirmed", branch: BRANCH, detail: "uncommitted-change" });
+    expect(state.blocking).toBe("ledger-reconciliation-divergent");
+  });
+
   // @req FR-NODE-323 AC-2 — verification round 1: a worker whose HEAD left its branch keeps its work on
   // a detached worktree while the branch stays at the base (worktree-lane.md §2).
   it.each([
     ["holds a commit past the base", { path: "/w/detached", branch: null, locked: false, clean: true, head: OTHER }],
     ["holds an uncommitted change at the base", { path: "/w/detached", branch: null, locked: false, clean: false, head: BASE }],
     ["has no known status", { path: "/w/detached", branch: null, locked: false, head: BASE }]
-  ])("a detached worktree that %s keeps the lane journal-behind-git", async (_name, detached) => {
+  ])("a detached worktree that %s stops the lane as unattributed", async (_name, detached) => {
     const gitFacts = facts();
     gitFacts.worktrees.push(detached as GitFacts["worktrees"][number]);
-    expect((await lane(dispatched(BASE), gitFacts)).entry?.klass).toBe("journal-behind-git");
+    expect((await lane(dispatched(BASE), gitFacts)).entry?.evidence).toEqual({ reason: "lane-attribution-unconfirmed", branch: BRANCH, detail: "unattributed-worktree" });
   });
 
   // @req FR-NODE-323 AC-2 — verification round 2: the worker's worktree moved to a branch that is no
@@ -124,8 +133,8 @@ describe("FR-NODE-323 AC-2 — every other case stays as it was", () => {
   it.each([
     ["holds a commit on another branch", { path: "/w/lane-1", branch: "wip", locked: false, clean: true, head: OTHER }],
     ["holds an uncommitted change on another branch at the base", { path: "/w/lane-1", branch: "wip", locked: false, clean: false, head: BASE }]
-  ])("a worktree that %s keeps the lane journal-behind-git", async (_name, moved) => {
-    expect((await lane(dispatched(BASE), facts({ worktree: moved as GitFacts["worktrees"][number] }))).entry?.klass).toBe("journal-behind-git");
+  ])("a worktree that %s stops the lane as unattributed", async (_name, moved) => {
+    expect((await lane(dispatched(BASE), facts({ worktree: moved as GitFacts["worktrees"][number] }))).entry?.evidence).toEqual({ reason: "lane-attribution-unconfirmed", branch: BRANCH, detail: "unattributed-worktree" });
   });
 
   // @req FR-NODE-323 AC-1

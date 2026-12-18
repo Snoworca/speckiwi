@@ -4,7 +4,7 @@ import path from "node:path";
 import type { WaveSdsDigest } from "../../core/orchestrator/freeze.js";
 import type { OrchTrailerCommit } from "../../core/orchestrator/lane-state.js";
 import type { ResumeCard } from "../../core/orchestrator/resume-card.js";
-import { LANE_BRANCH, type DriftInputs, type GitFacts } from "../../core/orchestrator/resume.js";
+import { LANE_BRANCH, LANE_PIN_FILE, type DriftInputs, type GitFacts, type LanePin } from "../../core/orchestrator/resume.js";
 import { routeLockDigest, routeProbeDigest, type RouteLock } from "../../core/orchestrator/route-lock.js";
 import { declarationEntryDigest, parseWaveDeclaration } from "../../core/orchestrator/wave-declaration.js";
 import type { WavesJournalView } from "../../core/orchestrator/waves-journal.js";
@@ -176,7 +176,7 @@ function lockReasonOf(block: readonly string[]): { lockReason?: string } {
 }
 
 /** `git worktree list --porcelain`, one entry per block. */
-function parseWorktrees(text: string): GitFacts["worktrees"] {
+export function parseWorktrees(text: string): GitFacts["worktrees"] {
   return text
     .split(/\r?\n\r?\n/)
     .map(lines)
@@ -230,6 +230,18 @@ export async function newFilesLandedBy(root: string, runId: string, wave: string
   return landed;
 }
 
+/**
+ * Commits reachable from any branch and not from `base` that carry this run's `Orch-Run` and the lane's
+ * `Orch-Lane` trailer: the lane's work, wherever a worker left it. @req FR-NODE-362 AC-4
+ */
+export async function laneCommitsPastBase(root: string, runId: string, lane: string, base: string): Promise<string[] | null> {
+  const answer = await git(root, ["log", "--branches", "--not", base, "--fixed-strings", `--grep=Orch-Run: ${runId}`, TRAILER_LOG_FORMAT]);
+  if (answer.code !== 0) return null;
+  return trailerCommits(answer.stdout)
+    .filter((commit) => commit.trailers["Orch-Run"] === runId && commit.trailers["Orch-Lane"] === lane)
+    .map((commit) => commit.commit);
+}
+
 function trailerCommits(stdout: string): OrchTrailerCommit[] {
   return stdout
     .split("\x1e")
@@ -275,9 +287,39 @@ async function withCleanliness(trees: GitFacts["worktrees"]): Promise<GitFacts["
     trees.map(async (tree) => {
       if (tree.primary === true) return tree;
       const status = await git(tree.path, ["status", "--porcelain"]);
-      return status.code === 0 ? { ...tree, clean: status.stdout.trim().length === 0 } : tree;
+      const identified = { ...tree, ...(await worktreeIdentity(tree.path)) };
+      return status.code === 0 ? { ...identified, clean: status.stdout.trim().length === 0 } : identified;
     })
   );
+}
+
+/**
+ * A linked worktree's own git directory, read from the `gitdir:` line of its `.git` file, and the lane
+ * pin in that directory when one is there. Files only, so 50 worktrees cost no extra git process.
+ * @req FR-NODE-362 AC-2
+ */
+export async function worktreeIdentity(worktree: string): Promise<{ gitDir?: string; pin?: LanePin }> {
+  const pointer = await readFile(path.join(worktree, ".git"), "utf8").catch(() => null);
+  const line = pointer?.split(/\r?\n/).find((entry) => entry.startsWith("gitdir:"));
+  if (line === undefined) return {};
+  const gitDir = path.resolve(worktree, line.slice("gitdir:".length).trim());
+  const pin = readLanePin(await readJsonOrNull(gitDir, LANE_PIN_FILE));
+  return { gitDir, ...(pin === null ? {} : { pin }) };
+}
+
+/** A pin file's content when it has every field with the right type. @req FR-NODE-362 AC-1 */
+export function readLanePin(value: unknown): LanePin | null {
+  if (!isRecord(value)) return null;
+  const { run_id, wave, stage, lane, token } = value;
+  if (typeof run_id !== "string" || typeof lane !== "string" || typeof token !== "string") return null;
+  if (typeof wave !== "number" || typeof stage !== "number") return null;
+  return { run_id, wave, stage, lane, token };
+}
+
+/** The repository's git common directory, absolute; `undefined` when git cannot say. @req FR-NODE-362 AC-2 */
+export async function gitCommonDir(root: string): Promise<string | undefined> {
+  const answer = await git(root, ["rev-parse", "--git-common-dir"]);
+  return answer.code === 0 ? path.resolve(root, answer.stdout.trim()) : undefined;
 }
 
 /** The git half of a resume's facts, read from the repository at `root`. @req FR-NODE-217 AC-2 */
@@ -298,6 +340,7 @@ async function collectGitFacts(root: string, card: ResumeCard, runId: string, vi
 
   const worktrees = await git(root, ["worktree", "list", "--porcelain"]);
   const status = await git(root, ["status", "--porcelain=v1", "-z"]);
+  const commonDir = await gitCommonDir(root);
   return {
     branches,
     worktrees: worktrees.code === 0 ? await withCleanliness(parseWorktrees(worktrees.stdout)) : [],
@@ -306,7 +349,8 @@ async function collectGitFacts(root: string, card: ResumeCard, runId: string, vi
     integrationHead,
     hostStatusPaths: status.code === 0 ? parseStatusPaths(status.stdout) : [],
     integrationCommits: integrationHead === "" ? [] : await integrationCommits(root, branch, runId),
-    resolvedShas: await resolvedDispatchBases(root, view)
+    resolvedShas: await resolvedDispatchBases(root, view),
+    ...(commonDir === undefined ? {} : { commonDir })
   };
 }
 

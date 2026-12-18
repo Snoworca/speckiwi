@@ -102,7 +102,7 @@ describe("FR-NODE-323 AC-3 — the tool collects the base and the lane worktree'
     const refused = await cli(["--root", root, "orchestrate", "resume", "--json"]);
     expect(refused.exit, JSON.stringify(refused.payload)).toBe(2);
     expect(refused.payload.gate).toBe("ledger-reconciliation-divergent");
-    expect(refused.payload.violations?.[0]?.klass).toBe("journal-behind-git");
+    expect(refused.payload.violations?.[0]?.klass).toBe("divergent");
 
     git(root, "worktree", "remove", "--force", worktree);
   }, 120_000);

@@ -91,7 +91,9 @@ import { DEFAULT_PROPOSAL_CAPS, proposalRequirementsOf, proposeWaves, readExpect
 import { checkPreservation, formatPreservationReport, type PreservationReport } from "../../core/orchestrator/preservation.js";
 import { loadPrdFile } from "../../core/prd/files.js";
 import { checkTestSufficiency, type TestSufficiencyReport } from "../../core/testing/test-sufficiency.js";
-import { collectResumeFacts, filePointer, newFilesLandedBy, trackedPathsAtHead } from "./orchestrate-facts.js";
+import { collectResumeFacts, filePointer, laneCommitsPastBase, newFilesLandedBy, trackedPathsAtHead } from "./orchestrate-facts.js";
+import { prepareLanePin, removeLanePin, writeLanePin } from "./orchestrate-lane.js";
+import { adoptionProblems, laneDispatches, type LaneKey } from "../../core/orchestrator/lane-adoption.js";
 import {
   CURRENT_WAVES_SCHEMA_VERSION,
   ENGINES,
@@ -175,7 +177,7 @@ export const ORCHESTRATE_DEFERRED_VERB_ROWS = ["lane audit", "lane harvest", "la
  * Rows a requirement after the two phases registers. Declared apart from the phase rows so neither
  * phase's census grows when one lands. @req IR-CLI-082 AC-1, IR-CLI-104
  */
-export const ORCHESTRATE_LATER_VERB_ROWS = ["wave status", "wave show", "wave actions", "wave check", "wave propose", "preservation check"] as const;
+export const ORCHESTRATE_LATER_VERB_ROWS = ["wave status", "wave show", "wave actions", "wave check", "wave propose", "preservation check", "lane pin|adopt"] as const;
 
 /**
  * Every row the CLI actually registers: the phase-1 surface plus each phase-2 row already landed.
@@ -207,7 +209,9 @@ export const ORCHESTRATE_MUTATION_VERB_ROWS = [
   "issue open|plan|resolve|defer|list",
   // @req IR-CLI-092 — applying a replay writes SRS at the host root, so the leaf is a mutation and
   // carries `--dry-run`. Omitting it here classified the leaf as a read and the surface test caught it.
-  "replay apply"
+  "replay apply",
+  // @req FR-NODE-362 AC-1 AC-4 — pin writes into a worktree's git directory, adopt into the journal.
+  "lane pin|adopt"
 ] as const;
 
 /**
@@ -383,6 +387,9 @@ export const ORCHESTRATE_TOOL_BINDINGS: readonly OrchestrateToolBinding[] = [
   { tool: "orchestrate_wave_check", description: "Checks a 2.0.0 work graph against the SRS and, with run_id, the run journal, and reports each defect under a named code: the graph's own parse refusals (duplicate node, unknown edge endpoint, self or duplicate edge, cycle), acceptance criteria that do not exist, are discarded or expired, the partition (every live criterion of the scope in exactly one node), a requirement split across nodes (warning), a dependency held by a later node, a secret or an http(s) URL in the graph, a repeated action id or an unknown message placeholder, a journal wave missing from the graph, and a draft requirement (warning). It also previews every node's stage without writing a lanes lock. Diagnostics are bounded to 50, errors first, with a per-code summary; allDiagnostics returns them all. The answer is not ok, and the command exits 1, exactly when an error diagnostic is reported. Read-only.", path: ["wave", "check"], kind: "read", options: [o("--waves", "waves", "string", true), RUN_ID_OPTION, ENGINE_OPTION, JOURNAL_OPTION, o("--all-diagnostics", "allDiagnostics", "boolean")] },
   // @req FR-NODE-247 AC-1 — read-only: the draft is printed, never written.
   { tool: "orchestrate_wave_propose", description: `Computes a draft 2.0.0 work graph for a run from exactly one of target (its non-discarded requirements), requirements (a comma-separated ID list) or acs (comma-separated "<REQ-ID> AC-<n>" entries, each named requirement keeping only its listed criteria) and files, a JSON file mapping each requirement ID to the paths it is expected to touch: whole requirements are grouped by a deterministic greedy merge under the caps (maxRequirements 5, maxAcs 25, maxFiles 25 by default), a dependency cycle stays in one node, nodes are ordered by their dependencies and edges carry the requirement IDs behind them, so the same input always yields the same graph and the agent only rewrites the descriptive fields. A named ID that is no requirement or is discarded is a usage error; a requirement with no live criterion, a cycle over a cap, and an expected path that does not exist at HEAD while a tracked path lies within Levenshtein distance 2 of it are refusals; an expected path with no such neighbour is accepted as a new file. A path the run creates is listed as ${NEW_FILE_ITEM_FORM}: it skips the near-miss check, is refused when it exists at HEAD, and keeps the marker in the draft. Prints the draft and the hub paths left out of affinity, and writes no file. Read-only.`, path: ["wave", "propose"], kind: "read", options: [o("--target", "target"), o("--requirements", "requirements"), o("--acs", "acs"), o("--files", "files", "string", true), o("--run-id", "runId", "string", true), o("--max-requirements", "maxRequirements"), o("--max-acs", "maxAcs"), o("--max-files", "maxFiles")] },
+  // @req FR-NODE-362 AC-1 AC-4 — the lane identity verbs, so a session without a shell can pin and adopt.
+  { tool: "orchestrate_lane_pin", description: "Pins a lane worktree at dispatch: writes a token unique to the call into the worktree's own git directory and returns lane_identity (worktree, git_dir, common_dir, token), which the host records on the lane's dispatch-lane result as isolation.lane_identity so a resume can tell that worktree from unrelated ones. Refuses the repository's own worktree, a path that is no worktree, and a worktree off the lane's branch. Writes the pin file.", path: ["lane", "pin"], kind: "mutation", options: [o("--run-id", "runId", "string", true), o("--wave", "wave", "string", true), o("--stage", "stage", "string", true), o("--lane", "lane", "string", true), o("--worktree", "worktree", "string", true), DRY_RUN_OPTION] },
+  { tool: "orchestrate_lane_adopt", description: "Adopts a lane dispatched without a lane_identity, after a person confirmed the worktree is the lane's: refuses, naming each failed condition and writing nothing, unless the dispatch finished, nothing landed or settled the lane, no branch holds a commit past the base with the lane's Orch-Run and Orch-Lane trailers, and the worktree is on the lane branch at the base, clean and unlocked; then pins the worktree and appends a dispatch-lane intent and result carrying the identity. Writes the pin file and the journal.", path: ["lane", "adopt"], kind: "mutation", options: [o("--run-id", "runId", "string", true), o("--wave", "wave", "string", true), o("--stage", "stage", "string", true), o("--lane", "lane", "string", true), o("--worktree", "worktree", "string", true), JOURNAL_OPTION, DRY_RUN_OPTION] },
   // @req FR-NODE-252 AC-1 — read-only: git is asked, nothing is written.
   { tool: "orchestrate_preservation_check", description: "Reports the preservation layer of the diff between two revisions (head defaulting to HEAD): every file that existed at base and is deleted or renamed, every exported name of a JavaScript or TypeScript file that is gone or whose parameter list or type text changed, and every deleted test file, removed test case, assertion removed from a case that remains, added skip or focus marker and commented-out case. A changed source file in another language is listed as unchecked and does not pass. The verdict is damaged when a row is reported, incomplete when only unchecked files remain — they are not a weakening and go to the verifier — and passed otherwise; a replaced expected value or a loosened predicate is not checked and stays the verifier's to judge. The same two revisions give the same rows. Read-only.", path: ["preservation", "check"], kind: "read", options: [o("--base", "base", "string", true), o("--head", "head")] },
   { tool: "orchestrate_duplication_plan", description: "Audits lane diffs against the lanes' declared write sets, which bound each lane's candidates to the paths it said it would touch, and proposes the duplication candidates a reviewer should look at. Which wave that is comes from how the caller assembled the diff file; this tool applies no wave filter of its own. Read-only.", path: ["duplication", "plan"], kind: "read", options: [o("--diffs", "diffs", "string", true), o("--write-sets", "writeSets", "string", true), o("--wave", "wave")] },
@@ -1024,6 +1031,16 @@ export function autoGateInputFromPayload(payload: Record<string, unknown>): Auto
   }
 
   return { gateId, critical, options, mode, votes, quorum: { expected: quorum.expected, present: quorum.present }, tieRung: false };
+}
+
+/** The lane the `orchestrate lane` verbs name. @req FR-NODE-362 AC-1 */
+function laneKeyOf(options: Record<string, unknown>): LaneKey {
+  const count = (value: unknown, flag: string): number => {
+    const text = requireOption(value, flag);
+    if (!/^\d+$/.test(text)) throw new OperationalError(`${flag} must be a whole number, not ${text}`);
+    return Number.parseInt(text, 10);
+  };
+  return { runId: requireOption(options.runId, "--run-id"), wave: count(options.wave, "--wave"), stage: count(options.stage, "--stage"), lane: requireOption(options.lane, "--lane") };
 }
 
 function requireOption(value: unknown, flag: string): string {
@@ -2217,6 +2234,73 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
           if (!released.ok) return unreleased(released, { runLockHeld: true, journalWritten: outcome.written });
         }
         return { reason: options.reason, journalWritten: outcome.written, ...(takeover ? { takeover } : {}), ...(alreadyRecorded ? { alreadyRecorded: true } : {}) };
+      });
+    });
+
+  // ---- lane identity ---------------------------------------------------------------------------------
+  // @req FR-NODE-362 AC-1 AC-4 — a lane worktree's identity, pinned at dispatch or adopted afterwards.
+  const laneIdentity = orchestrate.command("lane").description("a lane worktree's identity");
+  const laneKeyOptions = (target: Command): Command =>
+    target
+      .requiredOption("--run-id <id>", "the run the lane belongs to")
+      .requiredOption("--wave <n>", "the lane's wave number")
+      .requiredOption("--stage <n>", "the lane's stage number")
+      .requiredOption("--lane <id>", "the lane id")
+      .requiredOption("--worktree <path>", "the lane's worktree");
+
+  laneKeyOptions(addMutationOptions(laneIdentity.command("pin"))).action(async (options) => {
+    await mutate(options, async () => {
+      const root = projectRoot(command);
+      const prepared = await prepareLanePin(root.root, laneKeyOf(options), options.worktree as string);
+      if (!prepared.ok) throw new OperationalError(prepared.problem);
+      if (options.dryRun !== true) await writeLanePin(prepared);
+      return { lane_identity: prepared.identity, pinPath: prepared.pinPath };
+    });
+  });
+
+  laneKeyOptions(addMutationOptions(laneIdentity.command("adopt")))
+    .option("--journal <path>", "run journal path", WAVES_JOURNAL_PATH)
+    .action(async (options) => {
+      await mutate(options, async () => {
+        const root = projectRoot(command);
+        const key = laneKeyOf(options);
+        const view = await readJournalView(root, key.runId, options.journal as string);
+        const cardText = await readFile(path.resolve(root.root, resumeCardPath(key.runId)), "utf8").catch(() => null);
+        const card = cardText === null ? null : readCard(cardText);
+        if (card === null || !card.ok) return refuse("resume-card-missing-or-invalid", [{ code: "card-unreadable", path: resumeCardPath(key.runId) }]);
+        const { gitFacts } = await collectResumeFacts(root.root, key.runId, card.card, view);
+        const dispatches = laneDispatches(view, key);
+        const last = dispatches[dispatches.length - 1];
+        const recorded = last?.isolation?.base_sha;
+        const base = typeof recorded === "string" ? gitFacts.resolvedShas?.[recorded] : undefined;
+        const commits = base === undefined ? [] : await laneCommitsPastBase(root.root, key.runId, key.lane, base);
+        const worktree = await realOrResolved(path.resolve(root.root, options.worktree as string));
+        const problems = adoptionProblems({ view, key, gitFacts, worktree, laneCommitsPastBase: commits ?? [] });
+        if (commits === null) problems.push({ condition: "lane-commits-unreadable" });
+        const prepared = problems.length > 0 ? null : await prepareLanePin(root.root, key, options.worktree as string);
+        if (prepared !== null && !prepared.ok) problems.push({ condition: "worktree-unpinnable", detail: prepared.problem });
+        if (problems.length > 0 || prepared === null || !prepared.ok || last === undefined) return refuse("ledger-reconciliation-divergent", problems);
+
+        const recordOf = (line: WavesEvent): Record<string, unknown> => {
+          const { journalLine: _line, writer: _writer, ...rest } = line as WavesEvent & { writer?: unknown };
+          return { ...rest, ts: new Date().toISOString() };
+        };
+        const intentLine = [...dispatches].reverse().find((line) => line.event === "intent");
+        const intent = { ...(intentLine ? recordOf(intentLine) : { ...recordOf(last), isolation: undefined }), event: "intent" };
+        const result = { ...recordOf(last), event: "result", isolation: { ...last.isolation, base_sha: base, lane_identity: prepared.identity, adopted: true } };
+        const dryRun = options.dryRun === true;
+        if (!dryRun) await writeLanePin(prepared);
+        for (const line of [intent, result]) {
+          const outcome = await appendWavesLine(root, options.journal as string, key.runId, line, dryRun);
+          if (!outcome.written && (!dryRun || outcome.diagnostics.some((entry) => entry.severity === "error"))) {
+            if (!dryRun && line === intent) await removeLanePin(prepared);
+            return refuse(outcome.contended === true ? "journal-artifact-lock-held" : "run-invariant-drift", [
+              ...outcome.diagnostics,
+              { pinWritten: !dryRun && line === result, intentWritten: line === result }
+            ]);
+          }
+        }
+        return { lane_identity: prepared.identity, base_sha: base, adopted: true };
       });
     });
 

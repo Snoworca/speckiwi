@@ -609,9 +609,10 @@ describe("FR-FLOW-167 the triage table", () => {
   // rows plus the tools AC-1 names as departed from the notes and AC-1.
   it("FR-FLOW-167 AC-1: the denominator is the binding array, the exclusion set is the requirement's own, and a tool leaves the judged set only as AC-1 names it", () => {
     // 4.1.0 added the read-only `orchestrate wave status` leaf (IR-CLI-104), so eight became nine; 5.3.0
-    // added `wave show`, `wave check`, `wave actions`, `wave propose` and `preservation check`, so fourteen.
-    expect(EXCLUSIONS.leaves, "the denominator note must name the fourteen excluded CLI leaves").toHaveLength(14);
-    expect(EXCLUSIONS.tools, "fourteen leaves plus orchestrate_validate is fifteen exclusions").toHaveLength(15);
+    // added `wave show`, `wave check`, `wave actions`, `wave propose` and `preservation check`, so fourteen;
+    // 5.12.5 added `lane pin` and `lane adopt` (FR-NODE-362), so sixteen.
+    expect(EXCLUSIONS.leaves, "the denominator note must name the sixteen excluded CLI leaves").toHaveLength(16);
+    expect(EXCLUSIONS.tools, "sixteen leaves plus orchestrate_validate is seventeen exclusions").toHaveLength(17);
     expect(renamedLeaves().size, "AC-1 must name the excluded leaf 4.0.0 renamed").toBeGreaterThan(0);
     for (const [from, to] of renamedLeaves()) {
       expect(EXCLUSIONS.leaves, `the rename AC-1 states must reach the exclusion set: ${from} → ${to}`).toContain(to);

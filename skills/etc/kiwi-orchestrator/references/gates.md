@@ -20,7 +20,7 @@ SKILL.md 에서 옮긴 절을 문장 그대로 담는다. 언제 읽는지는 SK
 | `lane-worker-possibly-live` | 워커 워크트리가 `locked` 로 보고되어 그 워커가 살아 있을 수 있음 — 다시 dispatch 하지 않는다(FR-FLOW-118). `--auto` 가 결정하지 않는다 — `NEEDS_USER` | Phase 3.f / 재개 |
 | `journal-artifact-lock-held` | run 저널 아티팩트 락을 다른 writer 가 보유 | append 시점 |
 | `resume-card-missing-or-invalid` | run 의 이벤트는 있는데 재개 카드가 읽히지 않거나 상한을 넘음 | Phase 0 |
-| `ledger-reconciliation-divergent` | 현재 `(wave, stage)` 에 대해 저널·git ref·커밋 trailer 가 불일치 | Phase 0 |
+| `ledger-reconciliation-divergent` | 현재 `(wave, stage)` 에 대해 저널·git ref·커밋 trailer 가 불일치. `violations` 의 `evidence.reason` 이 `lane-attribution-unconfirmed` 이면 레인 브랜치가 dispatch base 에 그대로 있는데 시작되지 않았음을 입증하지 못한 것이다 — 병합으로 읽지 않는다. 복구는 `evidence.detail` 이 가리키는 워크트리 상태를 사용자가 확인하는 것이고, 신원 없이 dispatch 한 lane 이면 `orchestrate lane adopt` 다(`run-ledger.md §5`) | Phase 0 |
 | `run-invariant-drift` | 재계산한 `invariant_digest` 가 카드가 **현재 지시하는** lock 들과 불일치 | Phase 0 |
 | `interrupted-external-action` | externally-visible 동사의 `intent` 에 `result` 가 없고, 그 동사가 선언한 점검으로도 외부 효과가 해소되지 않음. `violations` 의 `klass` 가 `lane-possibly-live` 이고 `evidence.reason` 이 `locked-worktree` 인 lane 은 `lane-worker-possibly-live` 다 — 그 lane 을 다시 dispatch 하지 않고 워크트리의 잠금을 풀지 않으며, 워크트리 경로와 pid(`evidence.lockReason`)를 보고하고 멈춘다(§V.dispatch-lane 복구, `run-ledger.md` 의 `dispatch-lane`) | Phase 0 / 3.f ~ 3.j |
 | `integration-branch-unavailable` | run 의 통합 브랜치를 `--base-branch` 에서 생성하거나 채택할 수 없음 | Phase 0.b |

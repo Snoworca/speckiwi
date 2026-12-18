@@ -37,7 +37,19 @@ export interface GitFacts {
    * rule reads as clean. `head` is the commit its HEAD is at; `primary` marks the repository's own
    * worktree, the first git lists. @req FR-NODE-323 AC-1 AC-2
    */
-  worktrees: Array<{ path: string; branch: string | null; locked: boolean; lockReason?: string; clean?: boolean; head?: string; primary?: boolean }>;
+  worktrees: Array<{
+    path: string;
+    branch: string | null;
+    locked: boolean;
+    lockReason?: string;
+    clean?: boolean;
+    head?: string;
+    primary?: boolean;
+    /** The worktree's own git directory. @req FR-NODE-362 AC-2 */
+    gitDir?: string;
+    /** The lane pin `orchestrate lane pin` wrote into that git directory, when one is there. @req FR-NODE-362 AC-2 */
+    pin?: LanePin;
+  }>;
   /**
    * Phase 2's freshness conjunct (§P2 5.5.3). Phase 1 creates no worktree, so liveness here is decided
    * by the workspace lock and by the unattributed-workspace window alone — which is what keeps this
@@ -59,6 +71,60 @@ export interface GitFacts {
    * hold a short sha and this module cannot ask git which commit it is. @req FR-NODE-323 AC-1
    */
   resolvedShas?: Readonly<Record<string, string>>;
+  /** The repository's git common directory. @req FR-NODE-362 AC-2 */
+  commonDir?: string;
+}
+
+/** What `orchestrate lane pin` writes into a lane worktree's git directory. @req FR-NODE-362 AC-1 */
+export interface LanePin {
+  run_id: string;
+  wave: number;
+  stage: number;
+  lane: string;
+  token: string;
+}
+
+/** What a `dispatch-lane` result records as `isolation.lane_identity`. @req FR-NODE-362 AC-1 */
+export interface LaneIdentity {
+  worktree: string;
+  git_dir: string;
+  common_dir: string;
+  token: string;
+}
+
+/** Why a lane branch at its dispatch base was not proved unstarted. @req FR-NODE-362 AC-3 */
+export type AttributionFailure =
+  | "identity-incomplete"
+  | "other-repository"
+  | "worktree-missing"
+  | "worktree-recreated"
+  | "worktree-moved"
+  | "uncommitted-change"
+  | "unattributed-worktree";
+
+/** What `orchestrate lane pin` writes into a lane worktree's git directory, by name. @req FR-NODE-362 AC-1 */
+export const LANE_PIN_FILE = "speckiwi-lane-pin.json";
+
+/**
+ * Two spellings of one path: git lists `C:/w/x`, a caller may record `C:\w\x`, and Windows paths
+ * compare without case. Pure string work, so the kernel still asks no filesystem.
+ */
+export function samePath(a: string, b: string): boolean {
+  const norm = (value: string) => {
+    const slashed = value.replace(/\\/g, "/").replace(/\/+$/, "");
+    return /^[a-z]:\//i.test(slashed) ? slashed.toLowerCase() : slashed;
+  };
+  return norm(a) === norm(b);
+}
+
+/** The recorded identity when all four fields are non-empty strings, `"incomplete"` when any is not. */
+export function readLaneIdentity(value: unknown): LaneIdentity | "incomplete" | null {
+  if (value === undefined) return null;
+  if (typeof value !== "object" || value === null) return "incomplete";
+  const record = value as Record<string, unknown>;
+  const fields = ["worktree", "git_dir", "common_dir", "token"] as const;
+  if (fields.some((field) => typeof record[field] !== "string" || (record[field] as string).length === 0)) return "incomplete";
+  return { worktree: record.worktree as string, git_dir: record.git_dir as string, common_dir: record.common_dir as string, token: record.token as string };
 }
 
 /** What `lanes.lock.json` records for `computeLanePlan`'s inputs (FR-NODE-138 AC-6). */
@@ -127,7 +193,8 @@ export type LaneEvidence =
   | { reason: "locked-worktree"; worktree: string; lockReason?: string }
   | { reason: "unmatched-external-intent"; interruptedVerb: string; journalLine: number; detachedWorktrees: string[] }
   | { reason: "landed-without-integrate-result"; branch?: string; mergeWitness?: string }
-  | { reason: "unreadable-disposition"; detail: string };
+  | { reason: "unreadable-disposition"; detail: string }
+  | { reason: "lane-attribution-unconfirmed"; branch: string; detail: AttributionFailure };
 
 /** Where a lane that never started is dispatched again from. @req FR-NODE-323 AC-1 */
 export interface Redispatch {
@@ -212,7 +279,7 @@ function laneKeyParts(key: string): { wave: number; stage: number; lane: string 
  * unit id spells it (lower case, every character outside `[a-z0-9.-]` replaced by `-`).
  * @req FR-NODE-311 AC-5
  */
-function runRefPrefixes(runId: string): string[] {
+export function runRefPrefixes(runId: string): string[] {
   return [...new Set([runId, runId.toLowerCase().replace(/[^a-z0-9.-]/g, "-")])].map((id) => `kiwi/orch/${id}/`);
 }
 
@@ -222,7 +289,7 @@ function runRefPrefixes(runId: string): string[] {
  * run's lane — once linked worktrees ran side by side, another run's locked lane refused this run's
  * resume. @req FR-NODE-311 AC-5
  */
-function isLaneRef(ref: string, lane: string, prefixes: readonly string[]): boolean {
+export function isLaneRef(ref: string, lane: string, prefixes: readonly string[]): boolean {
   return ref.endsWith(`/${lane}`) && prefixes.some((prefix) => ref.startsWith(prefix));
 }
 
@@ -267,19 +334,53 @@ function unstartedAtBase(
   events: readonly WavesEvent[],
   branch: GitFacts["branches"][number],
   gitFacts: GitFacts,
-  lane: string,
+  key: { runId: string; lane: string },
   prefixes: readonly string[]
-): Redispatch | null {
+): AtBase | null {
   const dispatches = events.filter((event) => event.verb === "dispatch-lane");
-  const recorded = dispatches[dispatches.length - 1]?.isolation?.base_sha;
+  const last = dispatches[dispatches.length - 1];
+  const recorded = last?.isolation?.base_sha;
   if (typeof recorded !== "string") return null;
   const base = gitFacts.resolvedShas?.[recorded];
   if (base === undefined || base !== branch.sha) return null;
-  const trees = gitFacts.worktrees.filter((tree) => tree.branch !== null && isLaneRef(tree.branch, lane, prefixes));
-  if (trees.some((tree) => tree.clean !== true)) return null;
+  // @req FR-NODE-362 AC-2 AC-3 — from here the branch is at its base, so the lane is either proved
+  // unstarted or stopped as unattributed: being at the base is no evidence of a landing.
+  const identity = readLaneIdentity(last?.isolation?.lane_identity);
+  if (identity !== null) return pinnedAtBase(identity, branch, gitFacts, key, base);
+  const trees = gitFacts.worktrees.filter((tree) => tree.branch !== null && isLaneRef(tree.branch, key.lane, prefixes));
+  if (trees.some((tree) => tree.clean !== true)) return { ok: false, detail: "uncommitted-change" };
   const unattributed = gitFacts.worktrees.filter((tree) => tree.primary !== true && (tree.branch === null || !LANE_BRANCH.test(tree.branch)));
-  if (unattributed.some((tree) => tree.clean !== true || tree.head !== base)) return null;
-  return { base_sha: base, branch: branch.name, ...(trees[0] ? { worktree: trees[0].path } : {}) };
+  if (unattributed.some((tree) => tree.clean !== true || tree.head !== base)) return { ok: false, detail: "unattributed-worktree" };
+  return { ok: true, redispatch: { base_sha: base, branch: branch.name, ...(trees[0] ? { worktree: trees[0].path } : {}) } };
+}
+
+type AtBase = { ok: true; redispatch: Redispatch } | { ok: false; detail: AttributionFailure };
+
+/**
+ * The lane's dispatch pinned its worktree, so the worktree is identified rather than guessed: the one at
+ * the pinned path, with the pinned git directory and token, in the pinned repository. Proved on its lane
+ * branch at the base and clean, it is the only worktree the lane's work can be in — a worker that moved
+ * its HEAD moved this worktree's — so worktrees that carry no pin of this lane are other work and are
+ * not read. A worktree removed and added again at the path gets a fresh git directory without the pin.
+ * @req FR-NODE-362 AC-2 AC-3
+ */
+function pinnedAtBase(
+  identity: LaneIdentity | "incomplete",
+  branch: GitFacts["branches"][number],
+  gitFacts: GitFacts,
+  key: { runId: string; lane: string },
+  base: string
+): AtBase {
+  if (identity === "incomplete") return { ok: false, detail: "identity-incomplete" };
+  if (gitFacts.commonDir === undefined || !samePath(gitFacts.commonDir, identity.common_dir)) return { ok: false, detail: "other-repository" };
+  const tree = gitFacts.worktrees.find((entry) => samePath(entry.path, identity.worktree));
+  if (tree === undefined) return { ok: false, detail: "worktree-missing" };
+  if (tree.gitDir === undefined || !samePath(tree.gitDir, identity.git_dir) || tree.pin?.token !== identity.token) return { ok: false, detail: "worktree-recreated" };
+  if (tree.branch !== branch.name) return { ok: false, detail: "worktree-moved" };
+  if (tree.clean !== true) return { ok: false, detail: "uncommitted-change" };
+  const copies = gitFacts.worktrees.filter((entry) => entry !== tree && entry.pin?.run_id === key.runId && entry.pin.lane === key.lane);
+  if (copies.length > 0) return { ok: false, detail: "unattributed-worktree" };
+  return { ok: true, redispatch: { base_sha: base, branch: branch.name, worktree: tree.path } };
 }
 
 function classifyLanes(
@@ -324,8 +425,9 @@ function classifyLanes(
     const witness = mergeWitnessOf(gitFacts.integrationCommits ?? [], view.runId, { wave, stage, lane });
     const integrated = events.some((event) => event.verb === "integrate-lane" && event.event === "result");
     const settled = witness !== undefined || integrated || !read.ok || disposition;
-    const unstarted = branch === null || settled ? null : unstartedAtBase(events, branch, gitFacts, lane, prefixes);
-    const branchLanded = branch?.ancestorOfIntegration === true && unstarted === null;
+    const atBase = branch === null || settled ? null : unstartedAtBase(events, branch, gitFacts, { runId: view.runId, lane }, prefixes);
+    const unstarted = atBase?.ok === true ? atBase.redispatch : null;
+    const branchLanded = branch?.ancestorOfIntegration === true && atBase === null;
     const merged = branchLanded || witness !== undefined;
     const live = liveness(gitFacts, lane, prefixes, interrupted);
 
@@ -343,6 +445,10 @@ function classifyLanes(
         ...(witness ? { mergeWitness: witness.commit } : {})
       };
       return { lane, wave, stage, klass: "journal-behind-git" as LaneClassName, nextVerb: null, evidence: landed };
+    }
+    // @req FR-NODE-362 AC-3 — at its base and not proved unstarted: attribution unconfirmed, not landed.
+    if (atBase !== null && !atBase.ok && branch !== null) {
+      return { lane, wave, stage, klass: "divergent" as LaneClassName, nextVerb: null, evidence: { reason: "lane-attribution-unconfirmed", branch: branch.name, detail: atBase.detail } };
     }
     // @req FR-NODE-160 AC-4 — an un-landed wave's worker is dispatched again.
     return { lane, wave, stage, klass: "not-dispatched" as LaneClassName, nextVerb: "dispatch-lane" as VerbName, ...(unstarted ? { redispatch: unstarted } : {}) };
