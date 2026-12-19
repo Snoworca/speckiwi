@@ -91,7 +91,7 @@ import { DEFAULT_PROPOSAL_CAPS, proposalRequirementsOf, proposeWaves, readExpect
 import { checkPreservation, formatPreservationReport, type PreservationReport } from "../../core/orchestrator/preservation.js";
 import { loadPrdFile } from "../../core/prd/files.js";
 import { checkTestSufficiency, type TestSufficiencyReport } from "../../core/testing/test-sufficiency.js";
-import { collectResumeFacts, filePointer, laneCommitsPastBase, newFilesLandedBy, trackedPathsAtHead } from "./orchestrate-facts.js";
+import { collectResumeFacts, filePointer, newFilesLandedBy, trackedPathsAtHead } from "./orchestrate-facts.js";
 import { prepareLanePin, removeLanePin, writeLanePin } from "./orchestrate-lane.js";
 import { adoptionProblems, laneDispatches, type AdoptionProblem, type LaneKey } from "../../core/orchestrator/lane-adoption.js";
 import {
@@ -2280,13 +2280,14 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         const cardText = await readFile(path.resolve(root.root, resumeCardPath(key.runId)), "utf8").catch(() => null);
         const card = cardText === null ? null : readCard(cardText);
         if (card === null || !card.ok) return refuse("resume-card-missing-or-invalid", [{ code: "card-unreadable", path: resumeCardPath(key.runId) }]);
-        const { gitFacts } = await collectResumeFacts(root.root, key.runId, card.card, view);
+        const worktree = await realOrResolved(path.resolve(root.root, options.worktree as string));
+        const { gitFacts } = await collectResumeFacts(root.root, key.runId, card.card, view, { wave: key.wave, stage: key.stage, lanes: [key.lane], adoptWorktree: worktree });
         const dispatches = laneDispatches(view, key);
         const last = dispatches[dispatches.length - 1];
         const recorded = last?.isolation?.base_sha;
         const base = typeof recorded === "string" ? gitFacts.resolvedShas?.[recorded] : undefined;
-        const commits = base === undefined ? [] : await laneCommitsPastBase(root.root, key.runId, key.lane, base);
-        const worktree = await realOrResolved(path.resolve(root.root, options.worktree as string));
+        const scanned = base === undefined ? undefined : gitFacts.laneWorkPastBase?.[base];
+        const commits = base === undefined ? [] : scanned === undefined ? null : (scanned[key.lane] ?? []);
         const problems = adoptionProblems({ view, key, gitFacts, worktree, laneCommitsPastBase: commits ?? [] });
         if (commits === null) problems.push({ condition: "lane-commits-unreadable" });
         const prepared = problems.length > 0 ? null : await prepareLanePin(root.root, key, options.worktree as string);

@@ -3,12 +3,28 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { WaveSdsDigest } from "../../core/orchestrator/freeze.js";
 import type { OrchTrailerCommit } from "../../core/orchestrator/lane-state.js";
+import { laneDispatches } from "../../core/orchestrator/lane-adoption.js";
 import type { ResumeCard } from "../../core/orchestrator/resume-card.js";
-import { LANE_BRANCH, LANE_PIN_FILE, type DriftInputs, type GitFacts, type LanePin } from "../../core/orchestrator/resume.js";
+import {
+  cardPosition,
+  classifiedLanes,
+  isLaneRef,
+  LANE_BRANCH,
+  laneWaveEvents,
+  lastDispatch,
+  LANE_PIN_FILE,
+  readLaneIdentity,
+  runRefPrefixes,
+  samePath,
+  UNANSWERED_FACT,
+  type DriftInputs,
+  type GitFacts,
+  type LanePin
+} from "../../core/orchestrator/resume.js";
 import { routeLockDigest, routeProbeDigest, type RouteLock } from "../../core/orchestrator/route-lock.js";
 import { declarationEntryDigest, parseWaveDeclaration } from "../../core/orchestrator/wave-declaration.js";
 import type { WavesJournalView } from "../../core/orchestrator/waves-journal.js";
-import { sameWave, waveNumber } from "../../core/orchestrator/journal-schema.js";
+import { sameWave, waveNumber, type WavesEvent } from "../../core/orchestrator/journal-schema.js";
 import { computeRunProgress } from "../../core/orchestrator/waves-validate.js";
 import { git } from "../../core/root-facts.js";
 
@@ -199,11 +215,13 @@ export function parseWorktrees(text: string): GitFacts["worktrees"] {
 
 const TRAILER_LOG_FORMAT = "--format=%H%x1f%(trailers:only,unfold)%x1e";
 
-/** Commits on the integration branch that name this run in an `Orch-Run` trailer, with their trailers. */
-async function integrationCommits(root: string, branch: string, runId: string): Promise<OrchTrailerCommit[]> {
+/**
+ * Commits on the integration branch that name this run in an `Orch-Run` trailer, with their trailers;
+ * `null` when git does not answer. @req FR-NODE-363 AC-4
+ */
+async function integrationCommits(root: string, branch: string, runId: string): Promise<OrchTrailerCommit[] | null> {
   const answer = await git(root, ["log", branch, "--fixed-strings", `--grep=Orch-Run: ${runId}`, TRAILER_LOG_FORMAT]);
-  if (answer.code !== 0) return [];
-  return trailerCommits(answer.stdout);
+  return answer.code === 0 ? trailerCommits(answer.stdout) : null;
 }
 
 /**
@@ -248,16 +266,10 @@ async function runWorkPastBase(root: string, runId: string, base: string): Promi
   return byLane;
 }
 
-/** The lane's commits past `base` (see `runWorkPastBase`). @req FR-NODE-362 AC-4 */
-export async function laneCommitsPastBase(root: string, runId: string, lane: string, base: string): Promise<string[] | null> {
-  const byLane = await runWorkPastBase(root, runId, base);
-  return byLane === null ? null : (byLane[lane] ?? []);
-}
-
-/** Each resolved dispatch base with the run's lane work past it; a base git cannot list is left out. @req FR-NODE-362 AC-3 */
-async function laneWorkPastBases(root: string, runId: string, resolved: Readonly<Record<string, string>>): Promise<Record<string, Record<string, string[]>>> {
+/** Each base with the run's lane work past it; a base git cannot list is left out. @req FR-NODE-362 AC-3 */
+async function laneWorkPastBases(root: string, runId: string, bases: ReadonlySet<string>): Promise<Record<string, Record<string, string[]>>> {
   const work: Record<string, Record<string, string[]>> = {};
-  for (const base of new Set(Object.values(resolved))) {
+  for (const base of bases) {
     const byLane = await runWorkPastBase(root, runId, base);
     if (byLane !== null) work[base] = byLane;
   }
@@ -281,38 +293,103 @@ function trailerCommits(stdout: string): OrchTrailerCommit[] {
 }
 
 /**
- * The full commit each dispatch base the journal records names, keyed as written, so the kernel can
- * compare a short sha with a branch tip without calling git. A base git cannot resolve is left out.
- * @req FR-NODE-323 AC-3
+ * The full commit each dispatch base the classified lanes' journal lines record, keyed as written, so the
+ * kernel can compare a short sha with a branch tip without calling git; `answered` is false when git did
+ * not resolve one, since a base left out reads as "not at its base". @req FR-NODE-323 AC-3, FR-NODE-363 AC-4
  */
-async function resolvedDispatchBases(root: string, view: WavesJournalView): Promise<Record<string, string>> {
+async function resolvedDispatchBases(root: string, dispatches: readonly WavesEvent[]): Promise<{ resolved: Record<string, string>; answered: boolean }> {
   const recorded = new Set<string>();
-  for (const event of view.lines) {
+  for (const event of dispatches) {
     const base = event.isolation?.base_sha;
-    if (event.verb === "dispatch-lane" && typeof base === "string" && base.length > 0) recorded.add(base);
+    if (typeof base === "string" && base.length > 0) recorded.add(base);
   }
   const resolved: Record<string, string> = {};
+  let answered = true;
   for (const base of recorded) {
     const answer = await git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
     if (answer.code === 0) resolved[base] = answer.stdout.trim();
+    else answered = false;
   }
-  return resolved;
+  return { resolved, answered };
+}
+
+/** What a fact collection asks git about. @req FR-NODE-363 AC-1 AC-3 */
+export interface FactScope {
+  wave: number;
+  stage: number;
+  /** The lanes classified: every git question is about these. */
+  lanes: readonly string[];
+  /** The worktree `orchestrate lane adopt` names, absolute; its status is read and its lane's work scanned. */
+  adoptWorktree?: string;
+}
+
+/** How many `git status` calls run at once, so a repository with 60 worktrees does not start 60. @req FR-NODE-363 AC-3 */
+const STATUS_AT_ONCE = 8;
+
+async function mapAtMost<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length);
+  let next = 0;
+  const runner = async () => {
+    for (let index = next++; index < items.length; index = next++) results[index] = await work(items[index] as T);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
+  return results;
 }
 
 /**
- * Each worktree but the repository's own with whether its `git status --porcelain` is empty: a lane's
- * work may sit on its lane branch, detached, or on a branch that is no lane's. A worktree git cannot
- * answer for keeps no `clean`, which the kernel reads as not clean. @req FR-NODE-323 AC-2 AC-3
+ * The classified lanes' branches, with whether each is an ancestor of the integration head from one
+ * `for-each-ref --merged`; `answered` is false when git did not answer either question. @req FR-NODE-363 AC-2 AC-4
  */
-async function withCleanliness(trees: GitFacts["worktrees"]): Promise<GitFacts["worktrees"]> {
-  return Promise.all(
-    trees.map(async (tree) => {
-      if (tree.primary === true) return tree;
-      const status = await git(tree.path, ["status", "--porcelain"]);
-      const identified = { ...tree, ...(await worktreeIdentity(tree.path)) };
-      return status.code === 0 ? { ...identified, clean: status.stdout.trim().length === 0 } : identified;
-    })
-  );
+async function laneBranches(root: string, runId: string, lanes: readonly string[], integrationHead: string): Promise<{ branches: GitFacts["branches"]; answered: boolean }> {
+  const prefixes = runRefPrefixes(runId);
+  const refs = await git(root, ["for-each-ref", "--format=%(refname:short)%09%(objectname)", "refs/heads"]);
+  if (refs.code !== 0) return { branches: [], answered: false };
+  const listed = lines(refs.stdout)
+    .map((line) => line.split("\t"))
+    .map(([name = "", sha = ""]) => ({ name, sha }))
+    .filter(({ name }) => lanes.some((lane) => isLaneRef(name, lane, prefixes)));
+  const unmerged = listed.map((entry) => ({ ...entry, ancestorOfIntegration: false }));
+  if (listed.length === 0 || integrationHead === "") return { branches: unmerged, answered: true };
+  const merged = await git(root, ["for-each-ref", `--merged=${integrationHead}`, "--format=%(refname:short)", ...listed.map(({ name }) => `refs/heads/${name}`)]);
+  if (merged.code !== 0) return { branches: unmerged, answered: false };
+  const ancestors = new Set(lines(merged.stdout));
+  return { branches: listed.map((entry) => ({ ...entry, ancestorOfIntegration: ancestors.has(entry.name) })), answered: true };
+}
+
+/**
+ * The worktrees a classification rule reads the cleanliness of: those on a classified lane's branch, those
+ * pinned to one, the one at a lane's recorded identity path, the unattributed ones at the base of a lane
+ * at its base without an identity, and the adopted one. @req FR-NODE-363 AC-3, FR-NODE-323 AC-2, FR-NODE-362 AC-2
+ */
+function worktreesToRead(trees: GitFacts["worktrees"], scope: FactScope, runId: string, lanes: readonly LaneFacts[]): Set<GitFacts["worktrees"][number]> {
+  const prefixes = runRefPrefixes(runId);
+  const read = new Set<GitFacts["worktrees"][number]>();
+  for (const tree of trees) {
+    if (tree.primary === true) continue;
+    const onLane = tree.branch !== null && scope.lanes.some((lane) => isLaneRef(tree.branch as string, lane, prefixes));
+    const pinned = tree.pin?.run_id === runId && scope.lanes.includes(tree.pin.lane);
+    const adopted = scope.adoptWorktree !== undefined && samePath(tree.path, scope.adoptWorktree);
+    const atPinnedPath = lanes.some((lane) => typeof lane.identity === "object" && lane.identity !== null && samePath(tree.path, lane.identity.worktree));
+    const unattributed = tree.branch === null || !LANE_BRANCH.test(tree.branch);
+    const atUnpinnedBase = unattributed && lanes.some((lane) => lane.identity === null && lane.atBase && tree.head === lane.base);
+    if (onLane || pinned || adopted || atPinnedPath || atUnpinnedBase) read.add(tree);
+  }
+  return read;
+}
+
+/** What the collector works out about one classified lane before asking git about worktrees. */
+interface LaneFacts {
+  identity: ReturnType<typeof readLaneIdentity>;
+  /** The full commit its last dispatch recorded as base, when git resolves it. */
+  base?: string;
+  /** Whether its branch is still at that base. */
+  atBase: boolean;
+}
+
+/** A worktree with whether `git status --porcelain` is empty, asked with optional locks off; unknown keeps no `clean`. */
+async function withCleanliness(tree: GitFacts["worktrees"][number]): Promise<GitFacts["worktrees"][number]> {
+  const status = await git(tree.path, ["--no-optional-locks", "status", "--porcelain"]);
+  return status.code === 0 ? { ...tree, clean: status.stdout.trim().length === 0 } : tree;
 }
 
 /**
@@ -344,37 +421,64 @@ export async function gitCommonDir(root: string): Promise<string | undefined> {
   return answer.code === 0 ? path.resolve(root, answer.stdout.trim()) : undefined;
 }
 
-/** The git half of a resume's facts, read from the repository at `root`. @req FR-NODE-217 AC-2 */
-async function collectGitFacts(root: string, card: ResumeCard, runId: string, view: WavesJournalView): Promise<GitFacts> {
+/**
+ * The git half of a resume's facts, read from the repository at `root` for the lanes of `scope` alone.
+ * A question git does not answer is named in `unanswered` instead of read as a no. @req FR-NODE-217 AC-2,
+ * FR-NODE-363 AC-1 AC-2 AC-3 AC-4
+ */
+async function collectGitFacts(root: string, card: ResumeCard, runId: string, view: WavesJournalView, scope: FactScope): Promise<GitFacts> {
+  // shortcut: no producer writes a lane heartbeat file yet and `computeResumeState` reads none; collect them when a contract names one.
+  const none: GitFacts = { branches: [], worktrees: [], heartbeats: [], integrationHead: "", integrationCommits: [], resolvedShas: {}, laneWorkPastBase: {} };
+  if (scope.lanes.length === 0) return none;
+  const unanswered: string[] = [];
   const branch = typeof card.frozen?.integration_branch === "string" ? card.frozen.integration_branch : "";
   const head = branch === "" ? null : await git(root, ["rev-parse", "--verify", "--quiet", `${branch}^{commit}`]);
   const integrationHead = head?.code === 0 ? head.stdout.trim() : "";
+  // `rev-parse` exits 1 alike for a missing branch, a broken ref and a ref whose commit is gone, so only
+  // `show-ref` saying the branch does not exist is an answer; an unknown head leaves both the ancestry
+  // question and the witness grep unasked. @req FR-NODE-363 AC-4
+  const missing = head === null || head.code === 0 ? null : await git(root, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]);
+  if (missing !== null && missing.code !== 1) unanswered.push(UNANSWERED_FACT.laneBranches, UNANSWERED_FACT.integrationCommits);
 
-  const refs = await git(root, ["for-each-ref", "--format=%(refname:short)%09%(objectname)", "refs/heads"]);
-  const branches: GitFacts["branches"] = [];
-  for (const line of refs.code === 0 ? lines(refs.stdout) : []) {
-    const [name = "", sha = ""] = line.split("\t");
-    // Only a lane's branch is ever looked up (`branchFor`), so the ancestry question is asked of those alone.
-    if (!LANE_BRANCH.test(name)) continue;
-    const ancestor = integrationHead === "" ? null : await git(root, ["merge-base", "--is-ancestor", sha, integrationHead]);
-    branches.push({ name, sha, ancestorOfIntegration: ancestor?.code === 0 });
-  }
+  const prefixes = runRefPrefixes(runId);
+  const { branches, answered } = await laneBranches(root, runId, scope.lanes, integrationHead);
+  if (!answered) unanswered.push(UNANSWERED_FACT.laneBranches);
+  // The dispatch each lane is read at: the classification's (any stage of the card's wave), or adopt's own.
+  const lastDispatches = scope.lanes.map((lane) =>
+    scope.adoptWorktree === undefined ? lastDispatch(laneWaveEvents(view, scope.wave, lane)) : laneDispatches(view, { runId, wave: scope.wave, stage: scope.stage, lane }).at(-1)
+  );
+  const bases = await resolvedDispatchBases(root, lastDispatches.flatMap((event) => (event === undefined ? [] : [event])));
+  if (!bases.answered) unanswered.push(UNANSWERED_FACT.dispatchBases);
+  const resolvedShas = bases.resolved;
+  const lanes: LaneFacts[] = scope.lanes.map((lane, index) => {
+    const last = lastDispatches[index];
+    const recorded = last?.isolation?.base_sha;
+    const base = typeof recorded === "string" ? resolvedShas[recorded] : undefined;
+    const tip = branches.find((entry) => isLaneRef(entry.name, lane, prefixes));
+    return { identity: readLaneIdentity(last?.isolation?.lane_identity), ...(base === undefined ? {} : { base }), atBase: base !== undefined && tip?.sha === base };
+  });
 
-  const worktrees = await git(root, ["worktree", "list", "--porcelain"]);
-  const status = await git(root, ["status", "--porcelain=v1", "-z"]);
+  const listed = await git(root, ["worktree", "list", "--porcelain"]);
+  if (listed.code !== 0) unanswered.push(UNANSWERED_FACT.worktrees);
+  const trees = listed.code === 0 ? await Promise.all(parseWorktrees(listed.stdout).map(async (tree) => (tree.primary === true ? tree : { ...tree, ...(await worktreeIdentity(tree.path)) }))) : [];
+  const read = worktreesToRead(trees, scope, runId, lanes);
+  const worktrees = await mapAtMost(trees, STATUS_AT_ONCE, async (tree) => (read.has(tree) ? withCleanliness(tree) : tree));
+
+  const witnesses = integrationHead === "" ? [] : await integrationCommits(root, branch, runId);
+  if (witnesses === null) unanswered.push(UNANSWERED_FACT.integrationCommits);
+  const distinct = [...new Set(unanswered)];
+  const scanned = new Set(lanes.filter((lane) => lane.atBase || scope.adoptWorktree !== undefined).flatMap((lane) => (lane.base === undefined ? [] : [lane.base])));
   const commonDir = await gitCommonDir(root);
-  const resolvedShas = await resolvedDispatchBases(root, view);
   return {
+    ...none,
     branches,
-    worktrees: worktrees.code === 0 ? await withCleanliness(parseWorktrees(worktrees.stdout)) : [],
-    // shortcut: no producer writes a lane heartbeat file yet and `computeResumeState` reads none; collect them when a contract names one.
-    heartbeats: [],
+    worktrees,
     integrationHead,
-    hostStatusPaths: status.code === 0 ? parseStatusPaths(status.stdout) : [],
-    integrationCommits: integrationHead === "" ? [] : await integrationCommits(root, branch, runId),
+    integrationCommits: witnesses ?? [],
     resolvedShas,
-    laneWorkPastBase: await laneWorkPastBases(root, runId, resolvedShas),
-    ...(commonDir === undefined ? {} : { commonDir })
+    laneWorkPastBase: await laneWorkPastBases(root, runId, scanned),
+    ...(commonDir === undefined ? {} : { commonDir }),
+    ...(distinct.length > 0 ? { unanswered: distinct } : {})
   };
 }
 
@@ -388,15 +492,18 @@ export async function collectResumeFacts(
   root: string,
   runId: string,
   card: ResumeCard,
-  view: WavesJournalView
+  view: WavesJournalView,
+  scope?: FactScope
 ): Promise<{ gitFacts: GitFacts; driftInputs: DriftInputs }> {
+  const position = cardPosition(card);
+  const asked = scope ?? { ...position, lanes: classifiedLanes(view, position.wave, position.stage) };
   const progress = computeRunProgress(view);
   const completeWaves = new Set([...progress.waveStatuses].filter(([, status]) => status === "complete").map(([n]) => n));
   const frozen = card.frozen ?? ({} as ResumeCard["frozen"]);
   const lanePointer = frozen.lane_lock?.[`wave-${card.position?.wave}`];
   const route = await routeObserved(root, card);
   return {
-    gitFacts: await collectGitFacts(root, card, runId, view),
+    gitFacts: await collectGitFacts(root, card, runId, view, asked),
     driftInputs: {
       lockDigests: {
         design: await pointerNow(root, frozen.design_lock),

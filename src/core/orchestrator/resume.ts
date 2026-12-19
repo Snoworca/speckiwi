@@ -57,7 +57,8 @@ export interface GitFacts {
    */
   heartbeats: Array<{ lane: string; mtimeMs: number }>;
   integrationHead: string;
-  hostStatusPaths: string[];
+  /** No classification rule reads it; a `--facts` bundle written for 4.0.0 may still carry it. */
+  hostStatusPaths?: string[];
   /**
    * @req FR-NODE-160 — the commits reachable from the integration branch, with their `Orch-*`
    * trailers. This is the merge witness a phase-1 run actually leaves: the unit commits onto the
@@ -79,7 +80,20 @@ export interface GitFacts {
    * reads as none. @req FR-NODE-362 AC-3
    */
   laneWorkPastBase?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+  /**
+   * The facts git did not answer, so their lists above are unknown rather than empty or false: a lane
+   * whose class would rest on one is not settled or dispatched from it. @req FR-NODE-363 AC-4 AC-5
+   */
+  unanswered?: readonly string[];
 }
+
+/** The facts a collector reports in {@link GitFacts.unanswered}. @req FR-NODE-363 AC-4 */
+export const UNANSWERED_FACT = {
+  laneBranches: "lane-branches",
+  worktrees: "worktrees",
+  integrationCommits: "integration-commits",
+  dispatchBases: "dispatch-bases"
+} as const;
 
 /** What `orchestrate lane pin` writes into a lane worktree's git directory. @req FR-NODE-362 AC-1 */
 export interface LanePin {
@@ -201,7 +215,8 @@ export type LaneEvidence =
   | { reason: "unmatched-external-intent"; interruptedVerb: string; journalLine: number; detachedWorktrees: string[] }
   | { reason: "landed-without-integrate-result"; branch?: string; mergeWitness?: string }
   | { reason: "unreadable-disposition"; detail: string }
-  | { reason: "lane-attribution-unconfirmed"; branch: string; detail: AttributionFailure };
+  | { reason: "lane-attribution-unconfirmed"; branch: string; detail: AttributionFailure }
+  | { reason: "git-unanswered"; facts: string[] };
 
 /** Where a lane that never started is dispatched again from. @req FR-NODE-323 AC-1 */
 export interface Redispatch {
@@ -344,8 +359,7 @@ function unstartedAtBase(
   key: { runId: string; lane: string },
   prefixes: readonly string[]
 ): AtBase | null {
-  const dispatches = events.filter((event) => event.verb === "dispatch-lane");
-  const last = dispatches[dispatches.length - 1];
+  const last = lastDispatch(events);
   const recorded = last?.isolation?.base_sha;
   if (typeof recorded !== "string") return null;
   const base = gitFacts.resolvedShas?.[recorded];
@@ -393,22 +407,35 @@ function pinnedAtBase(
   return { ok: true, redispatch: { base_sha: base, branch: branch.name, worktree: tree.path } };
 }
 
-function classifyLanes(
-  view: WavesJournalView,
-  card: ResumeCard,
-  gitFacts: GitFacts,
-  interrupted: InterruptedVerb | null
-): LaneClass[] {
-  const wave = card.position?.wave ?? 0;
-  const stage = card.position?.stage ?? 0;
-  const prefixes = runRefPrefixes(view.runId);
+/**
+ * A classified lane's lines: every line of the lane in the card's wave, whatever its stage. The
+ * classification reads its last dispatch from these, so the fact collector resolves and scans the base
+ * of the same dispatch. @req FR-NODE-363 AC-1
+ */
+export function laneWaveEvents(view: WavesJournalView, wave: number, lane: string): WavesEvent[] {
+  return view.lines.filter((event) => event.lane === lane && sameWave(event.wave, `wave-${wave}`));
+}
 
-  // The denominator is the journal, never the card: the card is derived, so including it in its own
-  // denominator would make a card naming a lane nothing else knows about self-consistent, and
-  // `card-stale` could not fire. Phase 1 creates no lane branch, so the journal is the only source
-  // that names a lane of `(wave, stage)`.
-  // @req FR-NODE-160 — a line is a line of the card's wave by the one wave-name rule every journal
-  // reader uses (`sameWave`): `wave-01` is wave 1, as `lane-state.ts` already reads it.
+/** The last `dispatch-lane` line among `events`. */
+export function lastDispatch(events: readonly WavesEvent[]): WavesEvent | undefined {
+  return events.filter((event) => event.verb === "dispatch-lane").at(-1);
+}
+
+/** The wave and stage the card stands at. */
+export function cardPosition(card: ResumeCard): { wave: number; stage: number } {
+  return { wave: card.position?.wave ?? 0, stage: card.position?.stage ?? 0 };
+}
+
+/**
+ * The lanes a resume classifies: those the journal names for `(wave, stage)`, sorted. The denominator is
+ * the journal, never the card: the card is derived, so including it in its own denominator would make a
+ * card naming a lane nothing else knows about self-consistent, and `card-stale` could not fire. Phase 1
+ * creates no lane branch, so the journal is the only source that names a lane of `(wave, stage)`.
+ * @req FR-NODE-160 — a line is a line of the card's wave by the one wave-name rule every journal reader
+ * uses (`sameWave`): `wave-01` is wave 1, as `lane-state.ts` already reads it. @req FR-NODE-363 AC-1 —
+ * the git facts are collected for these lanes alone.
+ */
+export function classifiedLanes(view: WavesJournalView, wave: number, stage: number): string[] {
   const lanes = new Set<string>();
   for (const event of view.lines) {
     if (typeof event.lane !== "string") continue;
@@ -416,9 +443,21 @@ function classifyLanes(
     if (typeof event.stage === "number" && event.stage !== stage) continue;
     lanes.add(event.lane);
   }
+  return [...lanes].sort();
+}
 
-  return [...lanes].sort().map((lane) => {
-    const events = view.lines.filter((event) => event.lane === lane && sameWave(event.wave, `wave-${wave}`));
+function classifyLanes(
+  view: WavesJournalView,
+  card: ResumeCard,
+  gitFacts: GitFacts,
+  interrupted: InterruptedVerb | null
+): LaneClass[] {
+  const { wave, stage } = cardPosition(card);
+  const prefixes = runRefPrefixes(view.runId);
+  const unanswered = [...(gitFacts.unanswered ?? [])];
+
+  return classifiedLanes(view, wave, stage).map((lane) => {
+    const events = laneWaveEvents(view, wave, lane);
     // @req FR-NODE-107 — `D(k)` is a disposition whose `kind` is in the closed enum, not the mere
     // presence of a `lane_disposition` object. Classifying on presence let a mistyped kind read as
     // terminal, so a resumed session settled a lane on a value nothing recognised — and settling is
@@ -446,7 +485,10 @@ function classifyLanes(
     if (!read.ok) {
       return { lane, wave, stage, klass: "divergent" as LaneClassName, nextVerb: null, evidence: { reason: "unreadable-disposition", detail: read.detail } };
     }
-    if (disposition && !merged) return { lane, wave, stage, klass: "lane-quarantined" as LaneClassName, nextVerb: null };
+    // @req FR-NODE-363 AC-4 — the two classes below rest on "not merged" or "not live", which an
+    // unanswered git question cannot say.
+    const unknown = unanswered.length > 0 ? { lane, wave, stage, klass: "divergent" as LaneClassName, nextVerb: null, evidence: { reason: "git-unanswered" as const, facts: unanswered } } : null;
+    if (disposition && !merged) return unknown ?? { lane, wave, stage, klass: "lane-quarantined" as LaneClassName, nextVerb: null };
     if (merged && integrated) return { lane, wave, stage, klass: "lane-landed" as LaneClassName, nextVerb: null };
     if (merged && !integrated) {
       const landed: LaneEvidence = {
@@ -461,6 +503,7 @@ function classifyLanes(
       return { lane, wave, stage, klass: "divergent" as LaneClassName, nextVerb: null, evidence: { reason: "lane-attribution-unconfirmed", branch: branch.name, detail: atBase.detail } };
     }
     // @req FR-NODE-160 AC-4 — an un-landed wave's worker is dispatched again.
+    if (unknown !== null) return unknown;
     return { lane, wave, stage, klass: "not-dispatched" as LaneClassName, nextVerb: "dispatch-lane" as VerbName, ...(unstarted ? { redispatch: unstarted } : {}) };
   });
 }

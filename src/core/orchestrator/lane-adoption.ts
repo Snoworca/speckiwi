@@ -55,6 +55,9 @@ export function adoptionProblems(input: AdoptionInput): AdoptionProblem[] {
   if (typeof recorded !== "string") problems.push({ condition: "base-unrecorded" });
   else if (base === undefined) problems.push({ condition: "base-unresolved", detail: recorded });
 
+  // @req FR-NODE-363 AC-4 — an unanswered list reads as none below; adoption needs it to be known.
+  if ((gitFacts.unanswered ?? []).length > 0) problems.push({ condition: "git-unanswered", detail: (gitFacts.unanswered ?? []).join(", ") });
+
   const events = laneEvents(view, key);
   if (events.some((event) => event.verb === "integrate-lane" && event.event === "result")) problems.push({ condition: "integrated" });
   const disposition = readLaneDisposition(view.lines, { wave: key.wave, stage: key.stage, lane: key.lane });
