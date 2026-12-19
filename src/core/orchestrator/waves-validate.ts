@@ -10,7 +10,7 @@
 // applied per line would refuse the very first write of every verb.
 import type { Diagnostic, DiagnosticSeverity } from "../types.js";
 import { GATE_IDS, GATE_IDS_RETIRED_IN_4_0_0 } from "./auto-gate.js";
-import { firstGraphLineIndex, isRoundRecord, type WavesJournalView } from "./waves-journal.js";
+import { firstGraphLineIndex, isRoundRecord, isWaveStateLine, type WavesJournalView } from "./waves-journal.js";
 import {
   COMPLETION_STATUS,
   DONE_WHEN_ID,
@@ -613,6 +613,37 @@ function checkLaneTerminality(view: WavesJournalView, diagnostics: WavesDiagnost
 }
 
 /**
+ * A wave `complete` line over a verb of that wave whose program-counter bucket, up to that line, ends
+ * in an `intent`: resume reads that verb as interrupted, so the wave cannot also be finished. A round
+ * record never closes a verb (it is not in `byVerb`, FR-NODE-168 AC-7); a complete that is itself the verb's
+ * result closes it. Positional like {@link checkAbortGate} for append and validate (FR-NODE-127 AC-5),
+ * and a warning whenever resume reads the journal, so a journal already written resumes as before.
+ * @req FR-NODE-364 AC-1 AC-2 AC-3
+ */
+function checkCompleteOverOpenIntent(view: WavesJournalView, readOnly: boolean, diagnostics: WavesDiagnostic[]): void {
+  for (const event of view.lines) {
+    const wave = waveNumber(event.wave);
+    if (wave === null || event.status !== COMPLETION_STATUS || !isWaveStateLine(event)) continue;
+    const open: string[] = [];
+    for (const [key, events] of view.byVerb) {
+      const before = events.filter((line) => line.journalLine <= event.journalLine);
+      const last = before[before.length - 1];
+      if (last?.event === "intent" && waveNumber(last.wave) === wave) open.push(key);
+    }
+    if (open.length === 0) continue;
+    diagnostics.push(
+      diagnosticFor(
+        "wave-complete-with-open-intent",
+        readOnly ? "warning" : positionalSeverity(view, event),
+        `wave-${wave} cannot complete while a verb of it has an intent with no result: ${open.join(", ")}; append each verb's result with orchestrate journal append first (a round record does not close a verb)`,
+        event,
+        { open }
+      )
+    );
+  }
+}
+
+/**
  * @req FR-NODE-152 — a verdict-bearing line whose proofs are all of kind `journal` is refused.
  *
  * The rule's subject is a line that *carries* proofs: `journal` is the only proof with no external
@@ -773,7 +804,12 @@ function checkWorkGraphLines(view: WavesJournalView, diagnostics: WavesDiagnosti
   });
 }
 
-export function validateWavesJournal(view: WavesJournalView): WavesDiagnostic[] {
+/** `readOnly`: the journal is read to resume it, so its newest line is history like any other. */
+export interface ValidateWavesJournalOptions {
+  readonly readOnly?: boolean;
+}
+
+export function validateWavesJournal(view: WavesJournalView, options: ValidateWavesJournalOptions = {}): WavesDiagnostic[] {
   const diagnostics: WavesDiagnostic[] = [];
   for (const event of view.lines) checkRoundInvariants(event, diagnostics);
   checkAbortGate(view, diagnostics);
@@ -786,6 +822,7 @@ export function validateWavesJournal(view: WavesJournalView): WavesDiagnostic[] 
   checkExclusionClasses(view, diagnostics);
   checkWriterStamp(view, diagnostics);
   checkLaneTerminality(view, diagnostics);
+  checkCompleteOverOpenIntent(view, options.readOnly === true, diagnostics);
   checkJournalOnlyProofs(view, diagnostics);
   return diagnostics;
 }

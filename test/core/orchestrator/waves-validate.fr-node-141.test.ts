@@ -239,6 +239,14 @@ const CASES: Record<string, RuleCase> = {
     kind: "journal",
     violating: mutate(2, { abort_gate: "made-up-gate" })
   },
+  // @req FR-NODE-364 AC-1 AC-3 — a wave complete over an open post-merge-verify intent of that wave;
+  // the legal journal closes the verb with its result first.
+  "wave-complete-with-open-intent": {
+    kind: "journal",
+    engine: "kiwi-orchestrator",
+    violating: [waveVerify(V14), intent("post-merge-verify", { stage: 2 }), complete(V14), finalVerify(V14)],
+    legal: [waveVerify(V14), intent("post-merge-verify", { stage: 2 }), result("post-merge-verify", { stage: 2 }), complete(V14), finalVerify(V14)]
+  },
   // @req FR-NODE-351 AC-3 — a takeover field on a line that is no human-takeover abort.
   "takeover-malformed": {
     kind: "journal",

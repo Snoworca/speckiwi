@@ -87,6 +87,8 @@ kept finding 을 남긴 채 상한 전에 끝난 경우 — 교차 wave HALT, �
 
 저널을 되읽는 것으로 이 호출을 대신할 수 없다. 저널 검사는 착지한 줄의 일부 규칙만 보며, 수정이 적용된 라운드인지를 담는 필드가 저널에 없어 위 표의 그 조항은 저널 쪽에서 구조적으로 판정되지 않는다.
 
+**라운드 기록은 verb 를 닫지 않는다.** `orchestrate round record` 가 쓰는 라운드 줄은 프로그램 카운터의 짝 맞추기에서 빠지므로(FR-NODE-168 AC-7), intent 를 쓰는 kiwi-orchestrator 는 루프가 끝나 다음 단계로 넘어가기 전에 그 루프의 verb — loop D `verify-design` · L `verify-lane` · P `post-merge-verify` · F `final-verify` — 의 `result` 를 MCP `orchestrate_journal_append`(CLI `speckiwi orchestrate journal append`)로 덧붙여 그 intent 를 닫는다. 닫지 않으면 재개가 그 verb 를 중단된 것으로 읽어 끝난 wave 를 다시 돌리고, 열린 intent 가 남은 wave 의 `complete` 는 `journal append` 가 `wave-complete-with-open-intent` 로 거절한다.
+
 ---
 
 ## 6. 진동(oscillation) 감지

@@ -584,6 +584,8 @@ export const JOURNAL_RULE_CODES = [
   "journal-version-downgrade",
   "lane-not-terminal",
   "integrated-lane-without-merge-sha",
+  // @req FR-NODE-364 AC-1 — a wave complete over a verb of that wave still holding an open intent.
+  "wave-complete-with-open-intent",
   "journal-only-verdict",
   "abort-gate-outside-vocabulary",
   // @req FR-NODE-351 AC-3 — a human-takeover abort line without its steps, or steps anywhere else.
@@ -775,6 +777,13 @@ export const JOURNAL_RULES: readonly WavesRule[] = [
     code: "integrated-lane-without-merge-sha",
     rule: "on a complete or final-verify line only, an integrated lane carries a merge_sha",
     source: "05 §4.2",
+    enforcement: "diagnostic",
+    producer: "journal"
+  },
+  {
+    code: "wave-complete-with-open-intent",
+    rule: "a wave complete needs every verb of that wave to have a result after its last intent — error on the newest line, warning on history and whenever resume reads the journal",
+    source: "FR-NODE-364 AC-1",
     enforcement: "diagnostic",
     producer: "journal"
   },

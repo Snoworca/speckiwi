@@ -5,7 +5,7 @@ SKILL.md 에서 옮긴 절을 문장 그대로 담는다. 언제 읽는지는 SK
 <!-- block: V -->
 ## §V — 동사 색인
 
-닫힌 enum 이다. **동사마다 스킬 섹션 하나**이므로 재개된 에이전트는 문서 전체가 아니라 섹션 하나를 읽는다. 각 섹션은 recovery class 를 선언한다. wave 워커를 다루는 동사는 여섯 lane 동사 — `dispatch-lane` · `collect-lane` · `verify-lane` · `remediate-lane` · `integrate-lane` · `release-lane` — 와 `probe-isolation` · `replay-deferred-mutations` 이며, 절차는 `parallel-waves.md §5` 가 소유한다. **enum 밖의 동사는 재개 시 즉시 정지다.**
+닫힌 enum 이다. **동사마다 스킬 섹션 하나**이므로 재개된 에이전트는 문서 전체가 아니라 섹션 하나를 읽는다. 각 섹션은 recovery class 를 선언한다. wave 워커를 다루는 동사는 여섯 lane 동사 — `dispatch-lane` · `collect-lane` · `verify-lane` · `remediate-lane` · `integrate-lane` · `release-lane` — 와 `probe-isolation` · `replay-deferred-mutations` 이며, 절차는 `parallel-waves.md §5` 가 소유한다. **enum 밖의 동사는 재개 시 즉시 정지다.** 라운드를 기록하는 동사 — `verify-design` · `verify-lane` · `post-merge-verify` · `final-verify` — 는 루프가 끝나 다음 단계로 넘어가기 전에 자기 `result` 를 `orchestrate journal append` 로 덧붙인다. 라운드 기록은 동사를 닫지 않는다(`verify-loop.md §5`).
 
 ### §V.probe-isolation
 

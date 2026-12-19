@@ -1911,7 +1911,7 @@ export function registerOrchestrateCommands(command: Command, context: CliContex
         // @req FR-NODE-213 AC-6 — a retired term is a warning on history only so that appends into the
         // run are not blocked; resume refuses it at any severity, or the retired verb comes back as the
         // next action.
-        const invalid = validateWavesJournal(view).filter(
+        const invalid = validateWavesJournal(view, { readOnly: true }).filter(
           (entry) => entry.severity === "error" || entry.code === "vocabulary-retired-in-4-0-0"
         );
         if (invalid.length > 0) {

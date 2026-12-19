@@ -34,7 +34,7 @@ const WRITER = "speckiwi-orchestrate/test";
 
 const PRIOR = { schema_version: "2.0.0", run_id: "run-a", engine: "kiwi-orchestrator", verb: "author-design", event: "intent", wave: "wave-1", writer: WRITER };
 
-/** Two independent errors on one line: a retired verb at 2.0.0 and a `complete` with no passing verify. */
+/** Three independent errors on one line: a retired verb at 2.0.0, a `complete` with no passing verify, and a `complete` over the open author-design intent (FR-NODE-364). */
 const INVALID = { schema_version: "2.0.0", run_id: "run-a", engine: "kiwi-orchestrator", verb: "execute-unit", event: "result", wave: "wave-1", status: "complete", proof: { kind: "digest", ref: "sha256:out" }, writer: WRITER };
 
 /** A line that passes with a warning only: `complete-without-verification` rides on a passing verify. */
@@ -60,7 +60,7 @@ describe("FR-NODE-127 AC-5 — validate answers what append answers; the install
     const appended = await run(["--root", appendRoot, "orchestrate", "journal", "append", "--run-id", "run-a", "--payload", JSON.stringify(INVALID)]);
     expect(appended.exit).toBe(2);
     const appendErrors = shape(appended.payload.violations).filter((entry) => entry.severity === "error");
-    expect(appendErrors.map((entry) => entry.code), "the probe carries two independent errors").toEqual(["complete-without-latest-pass", "vocabulary-retired-in-4-0-0"]);
+    expect(appendErrors.map((entry) => entry.code), "the probe carries three independent errors").toEqual(["complete-without-latest-pass", "vocabulary-retired-in-4-0-0", "wave-complete-with-open-intent"]);
 
     // The same line, already in the file — written before the gate existed, or around it.
     const historicalRoot = await mkdtemp(path.join(tmpdir(), "speckiwi-fr-node-127-ac5-history-"));
