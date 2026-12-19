@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkReviewRound, type ReviewRoundSources } from "../../../src/core/review/review-round.js";
+import { objectTypesFrom } from "./support/object-types.js";
 
 // FR-NODE-274 AC-9 — the optional head_sha and the base-merge guidance, judged over recorded state and a
 // fake git. The guidance only adds to the scope report: every verdict, reason and count stays what the
@@ -45,8 +46,7 @@ function sources(value: unknown, git: Git = {}): ReviewRoundSources & { mergeCal
   return {
     mergeCalls,
     readState: async () => JSON.stringify(value),
-    isTree: async (sha) => TREES.includes(sha),
-    isCommit: async (sha) => (git.commits ?? [...HEADS, MERGE]).includes(sha),
+    objectTypes: objectTypesFrom(TREES, git.commits ?? [...HEADS, MERGE]),
     changedPaths: async (from, to) => (git.diffs ?? MISSING_DIFF)[`${from}..${to}`] ?? [],
     mergeCommits: async (from, to) => {
       mergeCalls.push(`${from}..${to}`);

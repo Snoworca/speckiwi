@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkReviewRound, type ReviewRoundSources } from "../../../src/core/review/review-round.js";
+import { objectTypesFrom } from "./support/object-types.js";
 
 // FR-NODE-274 AC-4 (GitHub issue 72) — a latest round recorded with `coverage_passed: false` names
 // `coverage` among the reasons, read as recorded (AC-7: the check runs no comparison). Verdicts,
@@ -30,7 +31,7 @@ function state(rounds: unknown[], limits: Record<string, unknown> = {}): Record<
 function sources(value: unknown, diffs: Record<string, string[]> = {}): ReviewRoundSources {
   return {
     readState: async () => JSON.stringify(value),
-    isTree: async (sha) => TREES.includes(sha),
+    objectTypes: objectTypesFrom(TREES),
     changedPaths: async (from, to) => diffs[`${from}..${to}`] ?? [],
     mergeCommits: async () => undefined,
     firstLine: async () => undefined

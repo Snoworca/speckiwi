@@ -11,10 +11,8 @@ import { isReviewCodeFile } from "./code-file-class.js";
 export interface ReviewRoundSources {
   /** The text of a file relative to the workspace root, or undefined when there is none. */
   readState(relativePath: string): Promise<string | undefined>;
-  /** Whether `sha` names a tree object in the repository. */
-  isTree(sha: string): Promise<boolean>;
-  /** Whether `sha` names a commit object in the repository. */
-  isCommit(sha: string): Promise<boolean>;
+  /** The type git names for each of `shas` (`tree`, `commit`, …, or `missing`), from one read. */
+  objectTypes(shas: readonly string[]): Promise<ObjectTypes>;
   /** The repository-relative POSIX paths that differ between two trees, or undefined when git cannot tell. */
   changedPaths(fromTree: string, toTree: string): Promise<string[] | undefined>;
   /** The merge commits reachable from `toCommit` and not from `fromCommit`, or undefined when git cannot tell. */
@@ -22,6 +20,12 @@ export interface ReviewRoundSources {
   /** The first line of a file as a tree holds it, or undefined when the tree holds no such file. */
   firstLine(tree: string, posixPath: string): Promise<string | undefined>;
 }
+
+/**
+ * git's answer about a set of objects, or why there is none: an object is missing only when git says so.
+ * @req FR-NODE-274 AC-11
+ */
+export type ObjectTypes = { answered: true; types: Readonly<Record<string, string>> } | { answered: false; reason: string };
 
 export type ReviewRoundVerdict = "PASS" | "CONTINUE" | "NEEDS_USER";
 
@@ -282,9 +286,12 @@ export async function checkReviewRound(runId: string, sources: ReviewRoundSource
   if (parsed === undefined) return fail("PARSE", `${statePath}: the run state is not valid JSON`);
   const record = parseRecord(parsed.value);
   if (typeof record === "string") return fail("VALIDATION", `${statePath}: ${record}`);
+  // @req FR-NODE-274 AC-11 — a read git did not answer says nothing about the objects, so it is IO.
+  const objects = await sources.objectTypes([...new Set(record.rounds.flatMap((entry) => (entry.headSha === null ? [entry.treeSha] : [entry.treeSha, entry.headSha])))]);
+  if (!objects.answered) return fail("IO", `${statePath}: git did not answer whether the recorded objects exist (${objects.reason}); run the check again`);
   for (const [index, entry] of record.rounds.entries()) {
-    if (!(await sources.isTree(entry.treeSha))) return fail("VALIDATION", `${statePath}: rounds[${index}].tree_sha ${entry.treeSha} names no tree object in the repository`);
-    if (entry.headSha !== null && !(await sources.isCommit(entry.headSha))) return fail("VALIDATION", `${statePath}: rounds[${index}].head_sha ${entry.headSha} names no commit object in the repository`);
+    if (objects.types[entry.treeSha] !== "tree") return fail("VALIDATION", `${statePath}: rounds[${index}].tree_sha ${entry.treeSha} names no tree object in the repository`);
+    if (entry.headSha !== null && objects.types[entry.headSha] !== "commit") return fail("VALIDATION", `${statePath}: rounds[${index}].head_sha ${entry.headSha} names no commit object in the repository`);
   }
   const scope = await judgeScope(record, sources);
   if (typeof scope === "string") return fail("IO", `${statePath}: ${scope}`);

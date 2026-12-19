@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkReviewRound, type ReviewRoundSources } from "../../../src/core/review/review-round.js";
+import { objectTypesFrom } from "./support/object-types.js";
 
 // FR-NODE-274 — the read-only review-round check, judged here over recorded state and a fake git so
 // every verdict is visible without a repository. The one real-git run is in the CLI test.
@@ -49,7 +50,7 @@ function sources(value: unknown, diffs: Record<string, string[]> = {}, trees: re
       expect(relativePath).toBe(STATE);
       return value === undefined ? undefined : typeof value === "string" ? value : JSON.stringify(value);
     },
-    isTree: async (sha) => trees.includes(sha),
+    objectTypes: objectTypesFrom(trees),
     changedPaths: async (from, to) => diffs[`${from}..${to}`] ?? [],
     firstLine: async () => undefined
   };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkReviewRound, type ReviewRoundSources } from "../../../src/core/review/review-round.js";
+import { objectTypesFrom } from "./support/object-types.js";
 
 // FR-NODE-341 — a refused tree_sha names the value it received (GitHub issue 47). A caller that captured
 // `git write-tree` together with its CRLF warning line got only "must be a git tree object ID" and had
@@ -15,7 +16,7 @@ function state(treeSha: unknown): string {
 }
 
 function sources(text: string): ReviewRoundSources {
-  return { readState: async () => text, isTree: async (sha) => sha === TREE, changedPaths: async () => [], firstLine: async () => undefined };
+  return { readState: async () => text, objectTypes: objectTypesFrom([TREE]), changedPaths: async () => [], firstLine: async () => undefined };
 }
 
 async function messageFor(treeSha: unknown): Promise<string> {
