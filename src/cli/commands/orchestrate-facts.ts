@@ -169,23 +169,6 @@ function lines(text: string): string[] {
   return text.split(/\r?\n/).filter((line) => line.length > 0);
 }
 
-/**
- * The paths `git status --porcelain=v1 -z` names: `XY path\0`, and for a rename or copy a second
- * `orig\0` entry that carries no status prefix. @req FR-NODE-217 AC-2
- */
-export function parseStatusPaths(output: string): string[] {
-  const entries = output.split("\0").filter((entry) => entry.length > 0);
-  const paths: string[] = [];
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index] as string;
-    paths.push(entry.slice(3));
-    if (!/[RC]/.test(entry.slice(0, 2))) continue;
-    index += 1;
-    if (index < entries.length) paths.push(entries[index] as string);
-  }
-  return paths;
-}
-
 function lockReasonOf(block: readonly string[]): { lockReason?: string } {
   const reason = block.find((line) => line.startsWith("locked "))?.slice("locked ".length).trim();
   return reason ? { lockReason: reason } : {};
