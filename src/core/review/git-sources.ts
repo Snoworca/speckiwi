@@ -5,7 +5,7 @@ import { environmentWithoutRepositoryLocation, git, type GitAnswer } from "../ro
 import type { ObjectTypes, ReviewRoundSources } from "./review-round.js";
 
 // @req FR-NODE-274 AC-2 AC-5 AC-6 AC-9 — the review-round check's reads of a workspace: the state file, and
-// git's read verbs (`cat-file --batch-check`, `cat-file blob`, `diff --name-only`, `rev-list --merges`) under `--no-optional-locks`, so
+// git's read verbs (`cat-file --batch-check`, `cat-file blob`, `diff --name-only`, `rev-list --parents --ancestry-path`, `rev-list --merges`) under `--no-optional-locks`, so
 // neither the index nor the object store nor a ref is touched. The repository is the one `-C` finds
 // (FR-NODE-227).
 
@@ -39,8 +39,9 @@ export function workspaceReviewRoundSources(root: string): ReviewRoundSources {
     },
     objectTypes: async (shas) => objectTypesOf(await git(root, ["--no-optional-locks", "cat-file", "--batch-check=%(objectname) %(objecttype)"], env, shas.map((sha) => `${sha}\n`).join("")), shas),
     mergeCommits: async (fromCommit, toCommit) => {
-      const answer = await git(root, ["--no-optional-locks", "rev-list", "--merges", `${fromCommit}..${toCommit}`, "--"], env);
-      return answer.code === 0 ? answer.stdout.split(/\r?\n/).filter((line) => line !== "") : undefined;
+      const ancestry = await ancestryPath(root, fromCommit, toCommit, env);
+      if (ancestry !== undefined) return ancestry === "rewritten" ? mergesSince(root, fromCommit, toCommit, env) : ancestry.merges;
+      return undefined;
     },
     changedPaths: async (fromTree, toTree) => {
       const answer = await git(root, ["--no-optional-locks", "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-relative", fromTree, toTree, "--"], env);
@@ -51,4 +52,27 @@ export function workspaceReviewRoundSources(root: string): ReviewRoundSources {
       return answer.code === 0 ? answer.stdout.split(/\r?\n/, 1)[0] : undefined;
     }
   };
+}
+
+/**
+ * @req FR-NODE-274 AC-9 — the merges among the commits descended from `fromCommit` that `toCommit`
+ * reaches, or "rewritten" when `fromCommit` is not an ancestor of `toCommit`.
+ */
+async function ancestryPath(root: string, fromCommit: string, toCommit: string, env: NodeJS.ProcessEnv): Promise<{ merges: string[] } | "rewritten" | undefined> {
+  const answer = await git(root, ["--no-optional-locks", "rev-list", "--parents", "--ancestry-path", `${fromCommit}..${toCommit}`, "--"], env);
+  if (answer.code !== 0) return undefined;
+  const merges: string[] = [];
+  let reachesTo = toCommit === fromCommit;
+  for (const line of answer.stdout.split(/\r?\n/)) {
+    const [sha, ...parents] = line.split(" ").filter((part) => part !== "");
+    if (sha === undefined) continue;
+    if (sha === toCommit) reachesTo = true;
+    if (parents.length > 1) merges.push(sha);
+  }
+  return reachesTo ? { merges } : "rewritten";
+}
+
+async function mergesSince(root: string, fromCommit: string, toCommit: string, env: NodeJS.ProcessEnv): Promise<string[] | undefined> {
+  const answer = await git(root, ["--no-optional-locks", "rev-list", "--merges", `${fromCommit}..${toCommit}`, "--"], env);
+  return answer.code === 0 ? answer.stdout.split(/\r?\n/).filter((line) => line !== "") : undefined;
 }

@@ -862,7 +862,7 @@ pr_responded: true|false
 
 **2회차부터 분모는 회차 범위다.** 1회차의 분모는 위 `self_scope.files[]` 이고, 2회차부터는 `check_review_round` 가 정하는 회차 범위(FR-NODE-274 AC-2) — 직전 회차 리뷰가 읽은 스냅숏 `tree_sha` 와 이번 회차 리뷰가 읽는 스냅숏 `tree_sha` 사이에서 달라진 파일을 §11 부류 필터로 거르고 `.kiwi/` 아래 경로를 뺀 것과 그 변경이 닿는 파일 — 를 분모로 옮긴다. 전체 범위로 넓힌 회차(`scope` 가 `full`, 사유는 `scope_widen_reason`)만 다시 `self_scope.files[]` 를 분모로 쓴다.
 
-**기준 브랜치를 병합한 뒤의 회차.** since-prev 회차의 `check_review_round` 판정이 `CONTINUE`(이유 `scope`)이고 결과에 `scope.mergeGuidance` 가 붙으면(직전 회차와 이번 회차의 `head_sha` 사이에 병합 커밋이 있으면), 그 병합이 기준 브랜치를 들여온 것일 때 빠진 파일을 넣어 다시 리뷰하는 대신 그 회차를 전체 범위로 다시 리뷰하고 `scope: "full"` 과 `scope_widen_reason` 으로 기록한다 — 병합으로 들어온 다른 사람의 파일은 1회차 분모 `self_scope.files[]` 에 없으므로 전체 범위 회차의 분모에도 들지 않는다. 1회차 뒤에 이 브랜치가 처음 손댄 파일도 같은 까닭으로 그 분모에 없으므로, 그런 파일이 있으면 그 회차의 `files[]` 와 분모에 더해 함께 리뷰한다. 판정은 이 안내와 관계없이 그대로다.
+**기준 브랜치를 병합한 뒤의 회차.** since-prev 회차의 `check_review_round` 판정이 `CONTINUE`(이유 `scope`)이거나 상한에 닿은 `NEEDS_USER`(이유 `scope` · `round-cap`)이고 결과에 `scope.mergeGuidance` 가 붙으면(직전 회차의 `head_sha` 에서 이어져 이번 회차의 `head_sha` 에 닿는 병합 커밋이 있으면. rebase 나 amend 로 직전 회차의 `head_sha` 가 이번 회차 `head_sha` 의 조상이 아니게 되었으면 그 사이의 병합 커밋을 모두 나열한다), 그 병합이 기준 브랜치를 들여온 것일 때 빠진 파일을 넣어 다시 리뷰하는 대신 그 회차를 전체 범위로 다시 리뷰하고 `scope: "full"` 과 `scope_widen_reason` 으로 기록한다 — 상한에 닿은 회차도 이렇게 다시 기록하면 통과할 수 있다. 병합으로 들어온 다른 사람의 파일은 1회차 분모 `self_scope.files[]` 에 없으므로 전체 범위 회차의 분모에도 들지 않는다. 1회차 뒤에 이 브랜치가 처음 손댄 파일도 같은 까닭으로 그 분모에 없으므로, 그런 파일이 있으면 그 회차의 `files[]` 와 분모에 더해 함께 리뷰한다. 검사는 빠진 파일 가운데 어느 것을 병합이 들여왔는지 가리지 못하므로, 직전 회차 뒤에 이 브랜치가 바꾼 파일은 커밋했든 안 했든 병합도 그 파일을 건드렸더라도 그 회차의 `files[]` 에 넣어 리뷰한다. 판정은 이 안내와 관계없이 그대로다.
 
 **`hunks_total` 은 루프가 센다 — 리뷰어가 세지 않는다.** 분모의 파일마다 아래 명령으로 세어 `review_denominator[]` 의 각 항목에 `hunks_total` 로 함께 싣는다.
 

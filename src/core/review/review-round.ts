@@ -15,7 +15,7 @@ export interface ReviewRoundSources {
   objectTypes(shas: readonly string[]): Promise<ObjectTypes>;
   /** The repository-relative POSIX paths that differ between two trees, or undefined when git cannot tell. */
   changedPaths(fromTree: string, toTree: string): Promise<string[] | undefined>;
-  /** The merge commits reachable from `toCommit` and not from `fromCommit`, or undefined when git cannot tell. */
+  /** The merge commits descended from `fromCommit` that `toCommit` reaches (`--ancestry-path`), every merge between them when `fromCommit` is no ancestor of `toCommit` (rewritten history), or undefined when git cannot tell. */
   mergeCommits(fromCommit: string, toCommit: string): Promise<string[] | undefined>;
   /** The first line of a file as a tree holds it, or undefined when the tree holds no such file. */
   firstLine(tree: string, posixPath: string): Promise<string | undefined>;
@@ -50,8 +50,11 @@ export interface ReviewRoundReport {
     readonly missingFiles: string[];
     /** A `full` round whose widen reason is null or empty. */
     readonly widenReasonMissing: boolean;
-    /** Present only on a since-prev scope failure with merge commits between the two recorded heads (AC-9). */
-    readonly mergeGuidance?: { readonly mergeCommits: string[]; readonly text: string };
+    /** Present only on a since-prev scope failure with merge commits since round N-1's head (AC-9). */
+    readonly mergeGuidance?: {
+      readonly mergeCommits: string[];
+      readonly text: string;
+    };
   };
   readonly counts: {
     readonly block: number;
@@ -234,9 +237,13 @@ async function judgeScope(record: RoundRecord, sources: ReviewRoundSources): Pro
 }
 
 /**
- * @req FR-NODE-274 AC-9 — files a base merge brought in fail a since-prev scope; on a CONTINUE for that
- * failure the merges between the two recorded heads point the lead at a full-scope round. It is read
- * after the verdict and never feeds it.
+ * @req FR-NODE-274 AC-9 — files a base merge brought in fail a since-prev scope; for that failure, the
+ * run continuing or stopped at a cap alike, the merges descended from round N-1's head point the lead at
+ * a full-scope round, which can pass even at the cap. It does not say which missing files the merges
+ * brought in: git's history cannot tell this branch's changes from a merged branch's (a change left
+ * uncommitted, one made inside a merge commit, one from a clone that never took in round N-1's head), so
+ * a count would hide some of the branch's own files. A full round missing its widen reason gets none. It
+ * is read after the verdict and never feeds it.
  */
 async function baseMergeGuidance(record: RoundRecord, sources: ReviewRoundSources): Promise<ReviewRoundReport["scope"]["mergeGuidance"]> {
   const latest = record.rounds[record.rounds.length - 1] as RoundEntry;
@@ -244,7 +251,7 @@ async function baseMergeGuidance(record: RoundRecord, sources: ReviewRoundSource
   if (previous === undefined || previous.headSha === null || latest.headSha === null) return undefined;
   const mergeCommits = await sources.mergeCommits(previous.headSha, latest.headSha);
   if (mergeCommits === undefined || mergeCommits.length === 0) return undefined;
-  const text = `Merge commits since round ${previous.round}'s head: ${mergeCommits.join(", ")}. If one of them merged the base branch, review round ${latest.round} again over the full scope and record it with scope "full" and a scope_widen_reason; the verdict above does not change.`;
+  const text = `Merge commits since round ${previous.round}'s head: ${mergeCommits.join(", ")}. This check cannot tell which missing files those merges brought in. If one of them merged the base branch, review round ${latest.round} again over the full scope and record it with scope "full" and a scope_widen_reason, which can pass even at the round cap unless another stop applies; in that round, add to that round's files[] every missing file this branch changed, committed or not, since round ${previous.round}, and review it. The verdict above does not change.`;
   return { mergeCommits, text };
 }
 
@@ -307,6 +314,6 @@ export async function checkReviewRound(runId: string, sources: ReviewRoundSource
     roundCap: record.roundCap
   };
   const judged = judgeVerdict(record, scope.failed, counts, latest);
-  const mergeGuidance = judged.verdict === "CONTINUE" && judged.reasons.includes("scope") ? await baseMergeGuidance(record, sources) : undefined;
+  const mergeGuidance = judged.reasons.includes("scope") && latest.scope === "since-prev" ? await baseMergeGuidance(record, sources) : undefined;
   return ok({ statePath, round: latest.round, ...judged, scope: mergeGuidance === undefined ? scope : { ...scope, mergeGuidance }, counts });
 }

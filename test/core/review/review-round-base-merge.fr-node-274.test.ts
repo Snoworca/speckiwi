@@ -63,6 +63,20 @@ async function reportOf(value: unknown, git: Git = {}) {
   return result.value;
 }
 
+describe("FR-NODE-274 AC-9 — a full round with no widen reason gets no base-merge guidance", () => {
+  // @req FR-NODE-274 AC-9
+  it("leaves the guidance out of a full round whose widen reason is empty, below the cap and at it", async () => {
+    for (const roundCap of [5, 2]) {
+      for (const reason of ["", "  ", null]) {
+        const report = await reportOf(state(withHeads([round(1), round(2, { scope: "full", scope_widen_reason: reason })]), { round_cap: roundCap }));
+        expect(report.reasons).toContain("scope");
+        expect(report.scope.widenReasonMissing).toBe(true);
+        expect("mergeGuidance" in report.scope).toBe(false);
+      }
+    }
+  });
+});
+
 describe("FR-NODE-274 AC-9 — the base-merge guidance on a since-prev scope failure", () => {
   // @req FR-NODE-274 AC-9
   it("lists the merge commits between the two heads and tells the lead to review the round again over the full scope", async () => {
@@ -75,6 +89,9 @@ describe("FR-NODE-274 AC-9 — the base-merge guidance on a since-prev scope fai
     expect(text).toContain("base branch");
     expect(text).toContain('scope "full"');
     expect(text).toContain("scope_widen_reason");
+    expect(text).toContain("cannot tell which missing files those merges brought in");
+    expect(text).toContain("add to that round's files[] every missing file this branch changed, committed or not");
+    expect(Object.keys(report.scope.mergeGuidance ?? {}).sort()).toEqual(["mergeCommits", "text"]);
   });
 
   // @req FR-NODE-274 AC-9
@@ -116,14 +133,15 @@ describe("FR-NODE-274 AC-9 — the base-merge guidance on a since-prev scope fai
   });
 
   // @req FR-NODE-274 AC-9
-  it("adds no guidance when a scope failure stops the run NEEDS_USER, since the lead stops there instead of reviewing again", async () => {
+  it("adds the guidance to a scope failure that stops the run NEEDS_USER, without changing the verdict", async () => {
     const capped = await reportOf(state(withHeads([round(1), round(2)]), { round_cap: 2 }));
     expect({ verdict: capped.verdict, reasons: capped.reasons }).toEqual({ verdict: "NEEDS_USER", reasons: ["scope", "round-cap"] });
-    expect("mergeGuidance" in capped.scope).toBe(false);
+    expect(capped.scope.mergeGuidance?.mergeCommits).toEqual([MERGE]);
+    expect(capped.scope.mergeGuidance?.text).toContain("round cap");
     const earlier = { id: "B", tier: "block", family: "f", introduced_by_round: 1 };
     const majority = await reportOf(state(withHeads([round(1), round(2, { findings: [earlier] })])));
     expect({ verdict: majority.verdict, reasons: majority.reasons }).toEqual({ verdict: "NEEDS_USER", reasons: ["scope", "earlier-fix-majority"] });
-    expect("mergeGuidance" in majority.scope).toBe(false);
+    expect(majority.scope.mergeGuidance?.mergeCommits).toEqual([MERGE]);
   });
 
   // @req FR-NODE-274 AC-9
