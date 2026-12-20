@@ -1,4 +1,5 @@
 import { isUtf8 } from "node:buffer";
+import { parseRawDiff } from "../git-raw-diff.js";
 import { fail, ok, type Result } from "../result.js";
 import { testFileMatcher } from "../testing/test-citations.js";
 import { exportSurface, type ExportSurface } from "./js-export-surface.js";
@@ -227,24 +228,13 @@ interface RawChange {
 }
 
 /** `git diff --raw -z` records of files that existed at base; additions are dropped. */
-function parseRawDiff(output: Buffer): RawChange[] {
-  const fields = output.toString("utf8").split("\0");
+function parseChanges(output: Buffer): RawChange[] {
   const changes: RawChange[] = [];
-  let index = 0;
-  while (index < fields.length) {
-    const meta = fields[index] as string;
-    index += 1;
-    if (!meta.startsWith(":")) continue;
-    const [baseMode, headMode, baseOid, headOid, status] = meta.slice(1).split(" ") as [string, string, string, string, string];
-    const letter = status.charAt(0);
-    const path = fields[index] as string;
-    index += 1;
-    if (letter === "R" || letter === "C") {
-      const newPath = fields[index] as string;
-      index += 1;
-      if (letter === "R") changes.push({ status: "renamed", path, newPath, baseMode, headMode, baseOid, headOid });
-    } else if (letter === "D") changes.push({ status: "deleted", path, baseMode, headMode, baseOid, headOid });
-    else if (letter !== "A") changes.push({ status: "modified", path, baseMode, headMode, baseOid, headOid });
+  for (const entry of parseRawDiff(output.toString("utf8"))) {
+    const sides = { path: entry.srcPath, baseMode: entry.srcMode, headMode: entry.dstMode, baseOid: entry.srcOid, headOid: entry.dstOid };
+    if (entry.status === "R") changes.push({ status: "renamed", ...sides, newPath: entry.dstPath });
+    else if (entry.status === "D") changes.push({ status: "deleted", ...sides });
+    else if (entry.status !== "A" && entry.status !== "C") changes.push({ status: "modified", ...sides });
   }
   return changes.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
 }
@@ -289,7 +279,7 @@ export async function checkPreservation(input: PreservationCheckInput, git: GitR
   );
   const rows: PreservationRow[] = [];
   const unchecked: UncheckedFile[] = [];
-  for (const change of parseRawDiff(diff)) {
+  for (const change of parseChanges(diff)) {
     const result = preservationRowsFor(await changedFile(git, input.root, change));
     rows.push(...result.rows);
     unchecked.push(...result.unchecked);

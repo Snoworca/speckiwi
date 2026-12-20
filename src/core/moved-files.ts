@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import { parseRawDiff } from "./git-raw-diff.js";
 import { environmentWithoutRepositoryLocation, git, type GitAnswer } from "./root-facts.js";
 
 // @req FR-NODE-335 AC-2 AC-3, FR-NODE-354 AC-2
@@ -69,17 +70,8 @@ interface DiffEntry {
 }
 
 /** The entries of a `--raw -z` diff: `:modes blobs status NUL path NUL`, with two paths for a rename. */
-function parseRawDiff(output: string): DiffEntry[] {
-  const fields = output.split("\0");
-  const entries: DiffEntry[] = [];
-  let index = 0;
-  while (fields[index]?.startsWith(":")) {
-    const [, , oldBlob = "", newBlob = "", code = ""] = (fields[index] ?? "").split(" ");
-    const paths = code.startsWith("R") ? 2 : 1;
-    entries.push({ status: code.charAt(0), similarity: Number(code.slice(1)), from: fields[index + 1] ?? "", to: fields[index + paths] ?? "", oldBlob, newBlob });
-    index += 1 + paths;
-  }
-  return entries;
+function diffEntries(output: string): DiffEntry[] {
+  return parseRawDiff(output).map((entry) => ({ status: entry.status, similarity: entry.score, from: entry.srcPath, to: entry.dstPath, oldBlob: entry.srcOid, newBlob: entry.dstOid }));
 }
 
 /** Why a rename is not followed; `deleted` when the commit removed exactly this file and renamed nothing from it. */
@@ -142,7 +134,7 @@ export async function createMoveFinder(root: string): Promise<MoveFinder> {
     const command = commit === STAGED ? ["diff-index", "--cached", ...DIFF_FORMAT, "HEAD"] : ["diff-tree", "--no-commit-id", ...DIFF_FORMAT, commit];
     const answer = await run(...command);
     if (answer.failure === "timeout") return { unread: "timed-out" };
-    return answer.code === 0 ? parseRawDiff(answer.stdout) : `git could not read the changes of ${commit}`;
+    return answer.code === 0 ? diffEntries(answer.stdout) : `git could not read the changes of ${commit}`;
   }
   const diffOf = remembered(readDiff);
 
