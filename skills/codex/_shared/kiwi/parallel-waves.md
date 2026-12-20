@@ -46,6 +46,8 @@ Every `{artifact_root}` below is replaced by that argument.
 
 **Code comments (FR-FLOW-234)**: the `kiwi-coder` a worker runs reads `codeComments` from `get_work_mode` before it writes code, so the dispatch card does not carry it. With `off` the worker follows `_shared/kiwi/code-comments.md`: no explanatory comment, while the `@req` and task-name tags, the AC citations on test lines and directive comments are still written.
 
+**Code placement (FR-FLOW-249)**: the `kiwi-coder` a worker runs follows `_shared/kiwi/code-placement.md`, so the dispatch card does not carry it. Before writing, the worker decides the file for each new responsibility and reports it; after writing, it runs `speckiwi code-size check` with the lane's base as `--base`.
+
 ---
 
 ## 2. Concurrency — parallel by default, `--serial` runs every fan-out one at a time

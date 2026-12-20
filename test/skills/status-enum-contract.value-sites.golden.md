@@ -2743,6 +2743,7 @@ verified	verified-changes-adjective	_shared/kiwi/pipeline-v1.md	it-auto-push | C
 
 ## packaged-documents
 
+blocked	-	docs/.kiwi/hooks/pre-commit.mjs	speckiwi: the size gate blocked this commit: ${lines.length} fi
 blocked	-	docs/rule/SRS-MD-Rules-v2.8.0.md	1. Are there no blocked requirements?
 blocked	-	docs/rule/SRS-MD-Rules-v2.8.0.md	4. List of blocked requirements
 blocked	-	docs/rule/SRS-MD-Rules-v2.8.0.md	blocked -> in_progress

@@ -461,7 +461,7 @@ The Kiwi skills use MCP tools for every read and every SRS change. The matching 
 | Orchestrator run surface | 33 `orchestrate_*` tools: the run lock and journal, routing probe and freeze, the wave schedule and wave status, lane pin and adopt, verification rounds, wave close, resume and replay, and the `--auto` gate decision. |
 | Workflow & pipeline | 15 `workflow_*` tools: pipeline emit/status/tail, worklog, artifacts (SDS files included), session status, and repair and reclassification records. |
 
-**122 tools ship in total.** The table names every tool a skill calls directly. The last two rows are families, documented in the skills that drive them. After an upgrade, trust the count that `speckiwi doctor` reports, because that is what the server registered.
+**124 tools ship in total.** The table names every tool a skill calls directly. The last two rows are families, documented in the skills that drive them. After an upgrade, trust the count that `speckiwi doctor` reports, because that is what the server registered.
 
 **A write tool refuses an argument it does not declare.** It fails with `USAGE` naming the argument and writes nothing; a read tool still ignores one and names it in `undeclared` on the answer. For example, `add_requirement` takes its trace rows as `trace`, and a call that passes `traceLinks` (the field name `get_requirement` returns) is refused. Before 5.3.8 such an argument was dropped and the call succeeded without it. `add_requirement` also refuses a trace or evidence row with a key it does not know, or a cell that is an object, an array or `null`.
 
@@ -473,12 +473,12 @@ The server writes SRS only at the root it found at startup. A session whose serv
 | --- | --- |
 | `workflow_*` (all 15) | accepted |
 | `orchestrate_*` | accepted, except `orchestrate_replay_apply` (a deferred SRS change replays only at the host root) and `orchestrate_preflight` (it takes `mcpRoot` and `gitRoot` instead) |
-| The SRS query tools — `list_requirements`, `search_requirements`, `get_requirement`, `validate_spec`, `summarize_target`, `get_active_target`, `list_targets`, `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `list_completed_work`, `validate_step`, `get_work_mode`, `check_vibe_gate`, `list_dirty_edges`, `list_compat_edges`, `list_steps`, `check_sds`, `check_test_sufficiency`, `check_review_round` | accepted; each reads the named checkout and writes nothing |
+| The SRS query tools — `list_requirements`, `search_requirements`, `get_requirement`, `validate_spec`, `summarize_target`, `get_active_target`, `list_targets`, `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `list_completed_work`, `validate_step`, `get_work_mode`, `check_vibe_gate`, `list_dirty_edges`, `list_compat_edges`, `list_steps`, `check_sds`, `check_test_sufficiency`, `check_review_round`, `check_code_size` | accepted; each reads the named checkout and writes nothing |
 | Every tool that writes under `docs/spec` or allocates a Requirement ID — `add_requirement`, `update_status`, `supersede_requirement`, `sync_index`, `diagnose_requirement_id_collisions`, `plan_requirement_id_collision_repair` and the rest | refused |
 | `mcp_workspace_info` and `get_next_work_order` | refused: the first reports which root answered, and the second assembles a work order rather than reading a checkout's SRS |
 
 - **Refusal is the default.** A tool accepts `workspaceRoot` only when it declares the workspace scope it admits. A new tool that declares none refuses the argument.
-- **An accepted root must be the absolute git top level of a worktree of the same repository** as the server's root. Anything else is refused with a `workspace-root-*` reason before the tool runs, so a path that does not exist is never created. Every tool in the SRS query row except `check_review_round` is also refused when the named checkout has no `docs/spec/00.index.md`; `check_review_round` reads the run state under `.kiwi/sessions` rather than the SRS, so a checkout without the index is accepted.
+- **An accepted root must be the absolute git top level of a worktree of the same repository** as the server's root. Anything else is refused with a `workspace-root-*` reason before the tool runs, so a path that does not exist is never created. Every tool in the SRS query row except `check_review_round` and `check_code_size` is also refused when the named checkout has no `docs/spec/00.index.md`; `check_review_round` reads the run state under `.kiwi/sessions` and `check_code_size` reads git, so a checkout without the index is accepted; `check_code_size` judges such a checkout against the default code line limit of 800, since no state.md sets another.
 - **A path argument under `docs/spec` is refused on such a call.** Only tools that take no caller-supplied path are exempt. So `check_test_sufficiency` refuses a step SDS path there (a step `design.md`, written under `--sds`); check a step with `speckiwi coverage --tests` inside its worktree instead.
 
 **Confirm which root answered before any target-scoped read or mutation.** Every result carries `mcpWorkspace`, with `workspaceRoot`, `rootSource`, `indexPath` and `packageVersion`. `rootSource` is `server-cwd-discovery`, `per-call-workspace-root` or `unbound`:
@@ -1489,7 +1489,7 @@ Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. �
 | 오케스트레이터 실행 | `orchestrate_*` 33개: 실행 잠금과 저널, 경로 탐색과 경로 동결, wave 일정과 wave 상태, 레인 고정과 기존 레인 연결, 검증 라운드, wave 종료, 재개와 재생, `--auto` 모드의 판정을 다룹니다. |
 | 워크플로와 파이프라인 | `workflow_*` 15개 — 파이프라인 emit/status/tail, 작업 기록(worklog), 산출물(SDS 파일 포함), 세션 상태, 복구와 재분류 기록을 다룹니다. |
 
-**총 122개 도구가 배포됩니다.** 표는 스킬이 직접 부르는 도구를 모두 나열합니다. 마지막 두 행은 도구군이며, 그 도구들을 쓰는 스킬의 문서에 설명되어 있습니다. 업그레이드한 뒤에는 `speckiwi doctor`가 보고하는 개수를 믿으십시오. 그 개수가 서버가 실제로 등록한 도구 수입니다.
+**총 124개 도구가 배포됩니다.** 표는 스킬이 직접 부르는 도구를 모두 나열합니다. 마지막 두 행은 도구군이며, 그 도구들을 쓰는 스킬의 문서에 설명되어 있습니다. 업그레이드한 뒤에는 `speckiwi doctor`가 보고하는 개수를 믿으십시오. 그 개수가 서버가 실제로 등록한 도구 수입니다.
 
 **쓰기 도구는 선언하지 않은 인자를 거부합니다.** 그 인자를 밝힌 `USAGE` 오류로 끝나고 아무것도 쓰지 않습니다. 읽기 도구는 지금처럼 그런 인자를 무시하되, 응답의 `undeclared`에 그 이름을 싣습니다. 예를 들어 `add_requirement`는 trace 행을 `trace`로 받으므로, `traceLinks`(`get_requirement`가 돌려주는 필드 이름)를 넘긴 호출은 거부됩니다. 5.3.8 전에는 그런 인자가 버려지고 호출은 그 값 없이 성공했습니다. `add_requirement`는 모르는 키가 있는 trace·evidence 행이나, 객체·배열·`null`인 칸도 거부합니다.
 
@@ -1501,12 +1501,12 @@ Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. �
 | --- | --- |
 | `workflow_*` (15개 전부) | 받습니다 |
 | `orchestrate_*` | 받습니다. 단, `orchestrate_replay_apply`(미뤄 둔 SRS 변경은 호스트 루트에서만 재생합니다)와 `orchestrate_preflight`(대신 `mcpRoot`와 `gitRoot`를 받습니다)는 예외입니다 |
-| SRS 조회 도구 — `list_requirements`, `search_requirements`, `get_requirement`, `validate_spec`, `summarize_target`, `get_active_target`, `list_targets`, `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `list_completed_work`, `validate_step`, `get_work_mode`, `check_vibe_gate`, `list_dirty_edges`, `list_compat_edges`, `list_steps`, `check_sds`, `check_test_sufficiency`, `check_review_round` | 받습니다. 각 도구는 지정한 체크아웃을 읽기만 하고 아무것도 쓰지 않습니다 |
+| SRS 조회 도구 — `list_requirements`, `search_requirements`, `get_requirement`, `validate_spec`, `summarize_target`, `get_active_target`, `list_targets`, `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `list_completed_work`, `validate_step`, `get_work_mode`, `check_vibe_gate`, `list_dirty_edges`, `list_compat_edges`, `list_steps`, `check_sds`, `check_test_sufficiency`, `check_review_round`, `check_code_size` | 받습니다. 각 도구는 지정한 체크아웃을 읽기만 하고 아무것도 쓰지 않습니다 |
 | `docs/spec` 아래에 쓰거나 요구사항 ID를 할당하는 모든 도구: `add_requirement`, `update_status`, `supersede_requirement`, `sync_index`, `diagnose_requirement_id_collisions`, `plan_requirement_id_collision_repair` 등 | 거부합니다 |
 | `mcp_workspace_info`와 `get_next_work_order` | 거부합니다. 앞의 도구는 어느 루트가 응답했는지 보고하고, 뒤의 도구는 체크아웃의 SRS를 읽는 대신 작업 지시를 조립하기 때문입니다 |
 
 - **기본은 거부입니다.** 도구는 자신이 허용하는 작업 공간 범위를 선언했을 때만 `workspaceRoot`를 받습니다. 아무것도 선언하지 않은 새 도구는 이 인수를 거부합니다.
-- **받아들이는 루트는 서버의 루트와 같은 저장소에 속한 worktree의 git 최상위 절대 경로여야 합니다.** 그 밖의 값은 도구가 실행되기 전에 `workspace-root-*` 사유와 함께 거부되므로, 존재하지 않는 경로가 새로 만들어지는 일은 없습니다. 지정한 체크아웃에 `docs/spec/00.index.md`가 없으면 SRS 조회 도구 행의 도구 가운데 `check_review_round`를 뺀 나머지도 거부됩니다. `check_review_round`는 SRS가 아니라 `.kiwi/sessions` 아래의 실행 상태를 읽으므로, 인덱스가 없는 체크아웃도 받아들입니다.
+- **받아들이는 루트는 서버의 루트와 같은 저장소에 속한 worktree의 git 최상위 절대 경로여야 합니다.** 그 밖의 값은 도구가 실행되기 전에 `workspace-root-*` 사유와 함께 거부되므로, 존재하지 않는 경로가 새로 만들어지는 일은 없습니다. 지정한 체크아웃에 `docs/spec/00.index.md`가 없으면 SRS 조회 도구 행의 도구 가운데 `check_review_round`와 `check_code_size`를 뺀 나머지도 거부됩니다. `check_review_round`는 `.kiwi/sessions` 아래의 실행 상태를 읽고 `check_code_size`는 git 을 읽으므로, 인덱스가 없는 체크아웃도 받아들입니다. 이때 `check_code_size`는 다른 한도를 정한 state.md 가 없으므로 기본 한도 800 줄로 판정합니다.
 - **이런 호출에서는 `docs/spec` 아래를 가리키는 경로 인수를 거부합니다.** 호출자에게서 경로를 받지 않는 도구만 예외입니다. 그래서 `check_test_sufficiency`는 이런 호출에서 step SDS 경로(`--sds`로 쓴 step `design.md`)를 거부합니다. step은 그 worktree 안에서 `speckiwi coverage --tests`로 확인하십시오.
 
 **대상 단위의 조회나 변경을 하기 전에는 어느 루트가 응답했는지 확인하십시오.** 모든 결과에는 `workspaceRoot`, `rootSource`, `indexPath`, `packageVersion`을 담은 `mcpWorkspace`가 들어 있습니다. `rootSource`는 `server-cwd-discovery`, `per-call-workspace-root`, `unbound` 중 하나입니다.

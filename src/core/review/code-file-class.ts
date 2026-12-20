@@ -10,7 +10,7 @@ import path from "node:path";
 // carry an extension no rule below admits, so step 1 needs no rule of its own here.
 
 /** Source extensions, test files included. */
-const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
+export const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
   ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs",
   ".py", ".java", ".kt", ".kts", ".go", ".rs", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs",
   ".rb", ".php", ".swift", ".scala", ".sh", ".bash", ".ps1", ".sql", ".vue", ".svelte"

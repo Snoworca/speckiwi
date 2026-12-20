@@ -14,7 +14,7 @@ import type {
   TargetEntry,
   TextFile
 } from "../types.js";
-import { WORK_MODES } from "../types.js";
+import { DEFAULT_CODE_LINE_LIMIT, WORK_MODES, type SizeGateMode } from "../types.js";
 import { parseMarkdownTable, parseMarkdownTableResult, parseMetadataRows, splitTableRow } from "./table.js";
 import { classifyDocumentLines, maskInlineComments, type ClassifyOptions } from "./document-lines.js";
 import { findMarkdownLinks } from "./markdown-links.js";
@@ -24,6 +24,15 @@ const STEP_MODE_ENUM = new Set<string>(WORK_MODES);
 const STEP_MODE_RE = /^\s*Mode:\s*(.*)$/;
 const STEP_ACTIVE_TASK_RE = /^\s*Active Task:\s*(.*)$/;
 export const STEP_CODE_COMMENTS_RE = /^\s*Code Comments:\s*(.*)$/;
+export const STEP_SIZE_GATE_RE = /^\s*Size Gate:\s*(.*)$/;
+export const STEP_CODE_LINE_LIMIT_RE = /^\s*Code Line Limit:\s*(.*)$/;
+
+/** @req IR-CLI-131 AC-1 AC-3 — a positive integer within the safe range, or undefined. */
+export function parseCodeLineLimit(value: string | undefined): number | undefined {
+  if (value === undefined || !/^[1-9][0-9]*$/.test(value)) return undefined;
+  const limit = Number(value);
+  return Number.isSafeInteger(limit) ? limit : undefined;
+}
 
 // @req FR-PARSE-026 @req FR-PARSE-031 @req FR-PARSE-032
 export function parseStepState(lines: readonly string[]): StepStateParseResult {
@@ -52,12 +61,16 @@ export function parseStepState(lines: readonly string[]): StepStateParseResult {
   let modeRaw: string | undefined;
   let activeTaskRaw: string | undefined;
   let codeCommentsRaw: string | undefined;
+  let sizeGateRaw: string | undefined;
+  let codeLineLimitRaw: string | undefined;
   for (let i = 0; i < metaCount; i += 1) {
     const l = lines[i] ?? "";
     if (codeCommentsRaw === undefined) {
       const m = STEP_CODE_COMMENTS_RE.exec(l);
       if (m) codeCommentsRaw = (m[1] ?? "").trim();
     }
+    if (sizeGateRaw === undefined) sizeGateRaw = STEP_SIZE_GATE_RE.exec(l)?.[1]?.trim();
+    if (codeLineLimitRaw === undefined) codeLineLimitRaw = STEP_CODE_LINE_LIMIT_RE.exec(l)?.[1]?.trim();
     if (modeRaw === undefined) {
       const m = STEP_MODE_RE.exec(l);
       if (m) modeRaw = (m[1] ?? "").trim();
@@ -79,10 +92,16 @@ export function parseStepState(lines: readonly string[]): StepStateParseResult {
 
   // @req IR-CLI-121 AC-1 — fail-open like the mode: anything but off reads as on.
   const codeComments: CodeCommentMode = codeCommentsRaw === "off" ? "off" : "on";
+  // @req IR-CLI-131 AC-1 — fail-open to the defaults: anything but on reads as off, and anything but a
+  // positive integer as the default limit.
+  const sizeGate: SizeGateMode = sizeGateRaw === "on" ? "on" : "off";
+  const codeLineLimit = parseCodeLineLimit(codeLineLimitRaw) ?? DEFAULT_CODE_LINE_LIMIT;
 
   return Object.assign(entries, {
     mode,
     codeComments,
+    sizeGate,
+    codeLineLimit,
     ...(activeTask !== undefined ? { activeTask } : {}),
     ...(modeInvalid ? { modeInvalid: true } : {})
   }) as StepStateParseResult;

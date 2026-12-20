@@ -34,6 +34,7 @@ Phase 2 에서 쓴 acceptance 줄은 Phase 3 에서 테스트로 옮기기 전�
 | §0.11 | **`--auto` option SSOT.** This skill follows `../_shared/kiwi/auto-option.md` v1.0. Its `critical_gates[]` are declared in §0.AG below — with the table declared, the shared safe default (`auto-option.md` §1) that leaves `--auto` **inactive** for this skill no longer applies. |
 | §0.12 | **The step SDS is opt-in.** design.md is written only when the user passes `--sds` or asks for an SDS in words — without the opt-in the run writes no SDS and implements from none. The default contract is intent.md `## Acceptance` (§2.3). |
 | §0.CC | **Code comments (FR-FLOW-234).** Before writing code, read `codeComments` from MCP `get_work_mode` (CLI `speckiwi mode --json` without MCP; `on` when absent). With `off`, follow `_shared/kiwi/code-comments.md`: write no explanatory comment, and still write the `@req` and task-name tags, the AC citations on test lines and directive comments. Change the setting only when the user asks |
+| §0.CP | **Code placement (FR-FLOW-249).** Follow `_shared/kiwi/code-placement.md` before and after writing code: before writing, decide the file for each new responsibility and report it; after writing, check with `speckiwi code-size check` |
 
 ### §0.AG — `--auto` critical_gates[] declaration
 

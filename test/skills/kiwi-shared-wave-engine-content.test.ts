@@ -721,8 +721,10 @@ describe("FR-FLOW-110 — the resolved-skill reader", () => {
         "parallel-waves",
         // @req FR-FLOW-186 AC-4 — the test-sufficiency contract is cited from §0.14.
         "test-sufficiency",
-        // @req FR-FLOW-234 AC-3 — the code-comments contract is cited last, from §0.CC.
-        "code-comments"
+        // @req FR-FLOW-234 AC-3 — the code-comments contract is cited from §0.CC.
+        "code-comments",
+        // @req FR-FLOW-249 AC-3 — the code-placement contract is cited last, from §0.CP.
+        "code-placement"
       ]);
     }
   });

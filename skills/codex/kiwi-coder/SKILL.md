@@ -63,6 +63,7 @@ For covered workflow artifact flows, use official SpecKiwi workflow tools before
 | §0.22 | **요구는 틀릴 수 있다 — 우회하지 말고 보고한다**. 구현 중 요구와 코드가 어긋나면 요구를 억지로 만족시키는 우회 구현을 하지 않고 그 자리에서 보고한다. 충돌로 보는 것 셋: (1) 요구가 단언한 사실을 코드가 반증한다, (2) 기준을 적힌 대로는 만족시킬 수 없다, (3) 같은 요구의 두 부분이 서로 다른 답을 낸다. 해소는 **요구를 고치거나**(그 수정은 해당 요구의 Change Notes 에 남는다) **그대로 두는 이유를 기록**하는 것이다 — 저자가 알아보지 못할 방식으로 기준의 문면만 맞추는 것은 해소가 아니다 |
 | §8.4 참고 | `--mini`/`--loops N` 는 kiwi-review-fix-loop follow-up 에 전파 (loop-option.md §6) |
 | §0.CC | **코드 주석 설정 (FR-FLOW-234)**. 코드를 쓰기 전에 MCP `get_work_mode` 의 `codeComments` 를 읽는다(MCP 가 없으면 CLI `speckiwi mode --json`, 값이 없으면 `on`). `off` 이면 `_shared/kiwi/code-comments.md` 를 따른다: 설명 주석은 쓰지 않고, `@req`·작업 이름 태그와 시험 줄의 AC 인용, 지시 주석은 그대로 쓴다. 설정은 사용자가 요청할 때만 바꾼다 |
+| §0.CP | **코드 위치 (FR-FLOW-249)**. 코드를 쓰기 전과 쓴 뒤에 `_shared/kiwi/code-placement.md` 를 따른다: 쓰기 전에 새 책임마다 넣을 파일을 정해 보고에 적고, 쓴 뒤에 `speckiwi code-size check` 로 확인한다 |
 
 ### §0.G — 핵심 게이트 결정표
 

@@ -14,6 +14,7 @@ import {
 } from "../skills/install-skill.js";
 import type { SkillAgent } from "../skills/types.js";
 import { unregisterSpeckiwiMcp } from "./mcp-registration.js";
+import { isEarlierPreCommitRunner } from "./earlier-runners.js";
 import { removeStatusCacheIgnore } from "./status-cache-gitignore.js";
 import {
   GIT_PRE_COMMIT_RUNNER,
@@ -522,7 +523,10 @@ async function removeHookRunners(rootPath: string, apply: boolean, state: Remove
   for (const runner of ["pre-commit.mjs", "trace.mjs"] as const) {
     const bundled = await loadBundledHookRunner(runner);
     if (bundled === undefined) continue; // Nothing to compare against; never guess.
-    await removeIfRendered(path.join(hooksDir, runner), bundled, apply, state);
+    const runnerPath = path.join(hooksDir, runner);
+    // @req FR-NODE-365 AC-5 — an earlier release's runner is as much ours as this one.
+    const existing = runner === "pre-commit.mjs" ? await readFile(runnerPath, "utf8").catch(() => undefined) : undefined;
+    await removeIfRendered(runnerPath, existing !== undefined && isEarlierPreCommitRunner(existing) ? existing : bundled, apply, state);
   }
 }
 

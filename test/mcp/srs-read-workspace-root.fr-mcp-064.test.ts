@@ -73,7 +73,12 @@ const SRS_QUERY_TOOLS = [...NO_PATH_TOOLS, ...CALLER_PATH_TOOLS] as const;
  * fixture below; IR-MCP-013's own suite proves it answers from the named checkout.
  */
 const RUN_STATE_TOOLS = ["check_review_round"] as const;
-const AC1_TOOLS = [...SRS_QUERY_TOOLS, ...RUN_STATE_TOOLS] as const;
+/**
+ * The code-size check opened in 5.12.6 by IR-CLI-130 AC-6: it reads git and the code line limit, not the
+ * SRS, so like the run-state reader it has no row in the SRS divergence fixture. It names revisions, not paths.
+ */
+const GIT_READ_TOOLS = ["check_code_size"] as const;
+const AC1_TOOLS = [...SRS_QUERY_TOOLS, ...RUN_STATE_TOOLS, ...GIT_READ_TOOLS] as const;
 
 /** The tools AC-5 names as staying closed, each for a reason the requirement records. */
 const STAY_CLOSED = [
@@ -221,8 +226,8 @@ const DIVERGENCES: readonly Divergence[] = [
     args: {},
     read: (payload) => val(payload),
     // IR-CLI-121 AC-4 — the code-comment setting is reported beside the mode.
-    host: { mode: "wait", codeComments: "on" },
-    worktree: { mode: "tdd", activeTask: STEP, codeComments: "on" }
+    host: { mode: "wait", codeComments: "on", sizeGate: "off", codeLineLimit: 800 },
+    worktree: { mode: "tdd", activeTask: STEP, codeComments: "on", sizeGate: "off", codeLineLimit: 800 }
   },
   {
     tool: "check_vibe_gate",
@@ -486,7 +491,7 @@ afterAll(async () => {
 
 describe("FR-MCP-064 — the SRS query tools answer from a per-call workspace root", { timeout: 180_000 }, () => {
   // @req FR-MCP-064 AC-1
-  it("opens exactly the twenty it names outside the workflow_* and orchestrate_* families", () => {
+  it("opens exactly the twenty-one it names outside the workflow_* and orchestrate_* families", () => {
     expect(unclassified).toEqual([]);
     const opened = accepting
       .filter((name) => !name.startsWith("workflow_") && !name.startsWith("orchestrate_"))
@@ -498,7 +503,7 @@ describe("FR-MCP-064 — the SRS query tools answer from a per-call workspace ro
   });
 
   // @req FR-MCP-064 AC-1 — the schema and the gate come from one declaration, so neither can move alone.
-  it("advertises the argument on each of the twenty and hands each handler the call context", () => {
+  it("advertises the argument on each of the twenty-one and hands each handler the call context", () => {
     const registered = registrations(host);
     for (const tool of AC1_TOOLS) {
       expect(Object.prototype.hasOwnProperty.call(toolSchemas[tool] ?? {}, WORKSPACE_ROOT_KEY), `${tool} must advertise ${WORKSPACE_ROOT_KEY}`).toBe(true);
@@ -675,10 +680,10 @@ describe("FR-MCP-064 — the SRS query tools answer from a per-call workspace ro
       .filter(([, record]) => Array.isArray(record.metadata?.callerPathKeys))
       .map(([name]) => name)
       .sort();
-    expect(declaring).toEqual([...NO_PATH_TOOLS, ...RUN_STATE_TOOLS].sort());
+    expect(declaring).toEqual([...NO_PATH_TOOLS, ...RUN_STATE_TOOLS, ...GIT_READ_TOOLS].sort());
     // AC-7: the two SDS readers take caller paths, so they declare nothing and every argument is scanned.
     for (const tool of CALLER_PATH_TOOLS) expect(declaring, `${tool} must not declare a path exemption`).not.toContain(tool);
-    for (const tool of [...NO_PATH_TOOLS, ...RUN_STATE_TOOLS]) {
+    for (const tool of [...NO_PATH_TOOLS, ...RUN_STATE_TOOLS, ...GIT_READ_TOOLS]) {
       expect(registered.get(tool)?.metadata?.callerPathKeys, `${tool} takes no caller-supplied path`).toEqual([]);
     }
   });

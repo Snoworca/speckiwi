@@ -42,7 +42,7 @@ export interface AgentInstructionOptions {
 // worktree CLI as the write path when no session can start there.
 // @req FR-FLOW-234 — v1.15 names set_code_comments, so the code-comment setting is no longer CLI-only.
 // @req IR-MCP-012 AC-2 — v1.16 lists `speckiwi repair references` among the CLI-only SRS mutations.
-export const AGENT_INSTRUCTION_VERSION = "1.18";
+export const AGENT_INSTRUCTION_VERSION = "1.19";
 /**
  * The one exception to "the CLI is for diagnostics only", as every skill sentence that states that rule
  * follows it. @req FR-NODE-327 AC-5
@@ -583,6 +583,8 @@ export function renderAgentInstructionSnippet(options: AgentInstructionOptions =
     "7. When the mode is `vibe`, code may come first for the Active Task, so the TDD principle and the stop-and-ask rule above do not hold that task back; the step SRS MUST still be synthesized (MCP `synthesize_step_srs`, or CLI `speckiwi step synthesize <task>` when MCP is unavailable) before the commit that lands the task, and before that synthesis, and before any earlier commit that carries the task's code, write the step's acceptance lines in its `intent.md` (one for any tagged code no line covers yet) and fill each `@step <task-name>:` tag with the AC numbers its code implements, because the synthesis copies the tags and never rewrites an existing step SRS; `check_vibe_gate` (CLI `speckiwi vibe-gate check`) only confirms that the Active Task's step directory exists, not that the synthesis ran. Switch to vibe only when the user asks for it.",
     // @req FR-FLOW-234 AC-4 — the user's code-comment setting, read with the mode (IR-CLI-121).
     "When `get_work_mode` reports `codeComments: off`, write no explanatory comment in code you write or change: keep the trace tags with the AC numbers the code implements (`@req <REQ-ID> AC-<n>`, or `@step <task-name>: AC-<n>` for step work; the tag alone on its line), the `<REQ-ID> AC-<n>` citations on test lines and the directive comments a language or tool needs, and leave existing comments in place. Trace tags carry those AC numbers whatever the setting. Change the setting only when the user asks, with MCP `set_code_comments` (CLI `speckiwi comments on|off` when MCP is unavailable).",
+    // @req FR-FLOW-249 AC-4 — most commits that grew a 27,639-line file came from work without a kiwi skill.
+    "When you write code without a kiwi skill, decide before writing the file each new responsibility goes into, never extend a file whose line count is already over the code line limit (`codeLineLimit` in `get_work_mode`, 800 when unset), and run `speckiwi code-size check` before committing.",
     "",
     // @req FR-NODE-088 — without this the block is the whole instruction set for an agent that runs no
     // kiwi-* skill, and it carried no allocation rule at all. An agent then picks a number by copying
@@ -618,7 +620,7 @@ export function renderAgentInstructionSnippet(options: AgentInstructionOptions =
     // the rule an agent needs: a subdirectory still binds, the home directory never does.
     "1. The MCP server binds once, at startup, to the nearest directory at or above its working directory that holds `docs/spec/00.index.md` — never the home directory — and writes SRS only there.",
     "2. The `workflow_*` family accepts an optional absolute `workspaceRoot` on every tool, and the `orchestrate_*` family on every tool except `orchestrate_replay_apply` and `orchestrate_preflight`.",
-    "3. The SRS query tools also accept it: `list_requirements`, `search_requirements`, `get_requirement`, `validate_spec`, `summarize_target`, `get_active_target`, `list_targets`, `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `list_completed_work`, `validate_step`, `get_work_mode`, `check_vibe_gate`, `list_dirty_edges`, `list_compat_edges`, `list_steps`, `check_sds`, `check_test_sufficiency` and `check_review_round` — each reading the named checkout and writing nothing.",
+    "3. The SRS query tools also accept it: `list_requirements`, `search_requirements`, `get_requirement`, `validate_spec`, `summarize_target`, `get_active_target`, `list_targets`, `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `list_completed_work`, `validate_step`, `get_work_mode`, `check_vibe_gate`, `list_dirty_edges`, `list_compat_edges`, `list_steps`, `check_sds`, `check_test_sufficiency`, `check_review_round` and `check_code_size` — each reading the named checkout and writing nothing.",
     // @req FR-MCP-074 AC-5 — the reason, so a refused agent does not take the CLI's unchecked --root.
     // @req FR-NODE-327 AC-2 AC-3 — a CLI run whose working directory is the worktree writes that checkout
     // and has no argument to omit, which is why it is allowed and `--root` from elsewhere is not.

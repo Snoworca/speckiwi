@@ -516,6 +516,11 @@ export type StepStateMode = (typeof WORK_MODES)[number];
 /** @req IR-CLI-121 — the code-comment setting: on (the default) or off, kept in state.md. */
 export const CODE_COMMENT_MODES = ["on", "off"] as const;
 export type CodeCommentMode = (typeof CODE_COMMENT_MODES)[number];
+/** @req IR-CLI-131 — the pre-commit size gate switch: off (the default) or on, kept in state.md. */
+export const SIZE_GATE_MODES = ["on", "off"] as const;
+export type SizeGateMode = (typeof SIZE_GATE_MODES)[number];
+/** @req IR-CLI-131 — the code line limit when state.md names none (research 45 §2.1). */
+export const DEFAULT_CODE_LINE_LIMIT = 800;
 
 export interface StepStateEntry {
   step: string;
@@ -533,6 +538,8 @@ export type StepStateParseResult = StepStateEntry[] & {
   activeTask?: string;
   modeInvalid?: boolean;
   codeComments: CodeCommentMode;
+  sizeGate: SizeGateMode;
+  codeLineLimit: number;
 };
 
 export interface StepListEntry {

@@ -14,7 +14,7 @@ import { updateStepState } from "../../core/mutation/update-step-state.js";
 import { synthesizeStepSrs } from "../../core/mutation/synthesis.js";
 import { scaffoldStep } from "../../core/mutation/scaffold-step.js";
 import { setSdsStatus } from "../../core/mutation/set-sds-status.js";
-import { setCodeComments, setWorkMode, workModeRefusal } from "../../core/mutation/work-mode.js";
+import { setCodeComments, setCodeSize, setWorkMode, workModeRefusal } from "../../core/mutation/work-mode.js";
 import type { RequirementType, StepStateMode } from "../../core/types.js";
 import { supersedeRequirement } from "../../core/mutation/supersede-requirement.js";
 import { setActiveTarget, setTargetDescription } from "../../core/mutation/set-active-target.js";
@@ -796,6 +796,16 @@ export function registerMutationTools(server: McpServerHandle, deps: McpDependen
   // @req IR-CLI-121 AC-5 — mirrors `speckiwi comments <value>`: the same core function writes and refuses.
   server.registerTool("set_code_comments", async (input) =>
     resultToMcp(await setCodeComments(await root(deps, input), { codeComments: String(input.value), ...(input.dryRun === true ? { dryRun: true } : {}) }))
+  );
+  // @req IR-CLI-131 AC-5 — mirrors `speckiwi code-size gate|limit <value>`: the same core function writes and refuses.
+  server.registerTool("set_code_size", async (input) =>
+    resultToMcp(
+      await setCodeSize(await root(deps, input), {
+        ...(input.gate !== undefined ? { gate: String(input.gate) } : {}),
+        ...(input.limit !== undefined ? { limit: String(input.limit) } : {}),
+        ...(input.dryRun === true ? { dryRun: true } : {})
+      })
+    )
   );
   server.registerTool("supersede_requirement", async (input) =>
     resultToMcp(

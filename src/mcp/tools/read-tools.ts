@@ -1,3 +1,4 @@
+import { checkWorkspaceCodeSize } from "../../core/code-size/git-sources.js";
 import { resolveProjectRoot } from "../../core/project-root.js";
 import { parseWorkspace } from "../../core/parser/workspace-parser.js";
 import { validateWorkspace } from "../../core/validator/validate-workspace.js";
@@ -295,6 +296,14 @@ const REVIEW_READ_WORKSPACE_METADATA: Readonly<Record<string, McpToolMetadata>> 
   check_review_round: Object.freeze({ readOnlyHint: true, workspaceScope: "worktree-local" as const, callerPathKeys: Object.freeze([]) })
 });
 
+/**
+ * The code-size check reads git and the code line limit in state.md, not the SRS index, so it takes the
+ * per-call root the review-round check takes. @req IR-CLI-130 AC-6
+ */
+const CODE_SIZE_READ_WORKSPACE_METADATA: Readonly<Record<string, McpToolMetadata>> = Object.freeze({
+  check_code_size: Object.freeze({ readOnlyHint: true, workspaceScope: "worktree-local" as const, callerPathKeys: Object.freeze([]) })
+});
+
 function stringList(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : undefined;
 }
@@ -304,7 +313,8 @@ const WORKSPACE_SCOPED_METADATA: Readonly<Record<string, McpToolMetadata>> = Obj
   ...ORCHESTRATE_WORKSPACE_METADATA,
   ...SRS_READ_WORKSPACE_METADATA,
   ...SDS_READ_WORKSPACE_METADATA,
-  ...REVIEW_READ_WORKSPACE_METADATA
+  ...REVIEW_READ_WORKSPACE_METADATA,
+  ...CODE_SIZE_READ_WORKSPACE_METADATA
 });
 
 /** The metadata an SDS reader is registered with; a name outside the set throws, as for the SRS queries. */
@@ -514,6 +524,16 @@ export function registerReadTools(server: McpServerHandle, deps: McpDependencies
     const result = await checkReviewRound(typeof input.runId === "string" ? input.runId : "", workspaceReviewRoundSources(root.root));
     return result.ok ? mcpSuccess(result.value) : resultToMcp(result);
   }, REVIEW_READ_WORKSPACE_METADATA.check_review_round);
+  // @req IR-CLI-130 AC-6 — check_code_size answers from the same core as `speckiwi code-size check`.
+  server.registerTool("check_code_size", async (input, context) => {
+    const root = await projectRoot(deps, context);
+    const result = await checkWorkspaceCodeSize(root, {
+      ...(typeof input.base === "string" ? { base: input.base } : {}),
+      ...(typeof input.head === "string" ? { head: input.head } : {}),
+      ...(input.staged === true ? { staged: true } : {})
+    });
+    return result.ok ? mcpSuccess(result.value) : resultToMcp(result);
+  }, CODE_SIZE_READ_WORKSPACE_METADATA.check_code_size);
   // FR-MCP-042 — list_steps returns the Kahn topological order of docs/spec/steps/state.md with
   // cycle detection and advisory-only diagnostics.
   server.registerTool("list_steps", async (input, context) =>

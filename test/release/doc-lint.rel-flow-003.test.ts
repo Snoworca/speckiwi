@@ -361,7 +361,7 @@ describe("REL-FLOW-003 — the whole document is clean", () => {
     // 118 since 5.5.2 added `mark_acceptance_criterion_non_test` and `unmark_acceptance_criterion_non_test` (FR-NODE-315);
     // 116 since 5.4.0 added `retarget_requirements` (FR-MCP-073); 115 since 5.3.7 added `set_target_description` (FR-NODE-276).
     // 119 since 5.10.0 added `set_code_comments` (IR-CLI-121); 120 since 5.12.2 added `declare_working_root` (FR-MCP-079); 122 since 5.12.5 added `orchestrate_lane_pin` and `orchestrate_lane_adopt` (FR-NODE-362).
-    expect(truth.toolNames.size).toBe(122);
+    expect(truth.toolNames.size).toBe(124);
     expect([...truth.counts.values()].every((count) => count > 0)).toBe(true);
 
     expect(lintDocument(readme, truth)).toEqual([]);

@@ -5,9 +5,9 @@ import { parseMarkdownTable } from "../parser/table.js";
 import { parseWorkspace } from "../parser/workspace-parser.js";
 import { mutationFail, mutationOk } from "./guards.js";
 import { assertSafeStateCell } from "./table-cell.js";
-import { CODE_COMMENT_MODES, WORK_MODES, type CodeCommentMode, type MutationResult, type ProjectRoot, type StepStateMode, type TextFile } from "../types.js";
+import { CODE_COMMENT_MODES, DEFAULT_CODE_LINE_LIMIT, SIZE_GATE_MODES, WORK_MODES, type CodeCommentMode, type MutationResult, type ProjectRoot, type SizeGateMode, type StepStateMode, type TextFile } from "../types.js";
 import { oneOf } from "../closed-values.js";
-import { STEP_CODE_COMMENTS_RE } from "../parser/index-parser.js";
+import { parseCodeLineLimit, STEP_CODE_COMMENTS_RE, STEP_CODE_LINE_LIMIT_RE, STEP_SIZE_GATE_RE } from "../parser/index-parser.js";
 
 // @req FR-NODE-050 @req FR-NODE-071
 /**
@@ -26,6 +26,9 @@ export interface WorkMode {
   activeTask?: string;
   /** @req IR-CLI-121 AC-4 — the code-comment setting, read from the same block. */
   codeComments: CodeCommentMode;
+  /** @req IR-CLI-131 AC-4 — the pre-commit size gate switch and the code line limit, read from the same block. */
+  sizeGate: SizeGateMode;
+  codeLineLimit: number;
 }
 
 export interface SetWorkModeInput {
@@ -51,12 +54,13 @@ export async function getWorkMode(root: ProjectRoot): Promise<WorkMode> {
   const workspace = await parseWorkspace(root);
   const stateFile = workspace.stateFile;
   if (!stateFile) {
-    return { mode: "wait", codeComments: "on" };
+    return { mode: "wait", codeComments: "on", sizeGate: "off", codeLineLimit: DEFAULT_CODE_LINE_LIMIT };
   }
   const parsed = parseStepState(stateFile.lines);
+  const settings = { codeComments: parsed.codeComments, sizeGate: parsed.sizeGate, codeLineLimit: parsed.codeLineLimit };
   return parsed.activeTask !== undefined && (parsed.mode === "vibe" || parsed.mode === "tdd")
-    ? { mode: parsed.mode, activeTask: parsed.activeTask, codeComments: parsed.codeComments }
-    : { mode: parsed.mode, codeComments: parsed.codeComments };
+    ? { mode: parsed.mode, activeTask: parsed.activeTask, ...settings }
+    : { mode: parsed.mode, ...settings };
 }
 
 // @req FR-NODE-050
@@ -186,16 +190,62 @@ export function codeCommentsRefusal(value: string): ReturnType<typeof mutationFa
 export async function setCodeComments(root: ProjectRoot, input: { codeComments: string; dryRun?: boolean }): Promise<MutationResult<SetCodeCommentsValue>> {
   const refusal = codeCommentsRefusal(input.codeComments);
   if (refusal) return refusal;
+  const written = await writeMetadataFields(root, [{ regex: STEP_CODE_COMMENTS_RE, text: `Code Comments: ${input.codeComments}` }], input.dryRun ?? false);
+  if (written === undefined) return mutationFail("NOT_FOUND", "docs/spec/steps/state.md not found");
+  return mutationOk<SetCodeCommentsValue>({ codeComments: input.codeComments as CodeCommentMode, written });
+}
+
+/** The settings lines a missing one goes under, so the block keeps the order the settings were added in. */
+const SETTING_LINES: readonly RegExp[] = [/^\s*Mode:\s*/, /^\s*Active Task:\s*/, STEP_CODE_COMMENTS_RE, STEP_SIZE_GATE_RE, STEP_CODE_LINE_LIMIT_RE];
+
+/**
+ * @req IR-CLI-121 AC-2 @req IR-CLI-131 AC-2 — writes each `<Name>: <value>` line of the metadata block:
+ * an existing line is replaced, and the missing ones go together under the last settings line, or above
+ * the table. No other line changes. Undefined when state.md does not exist.
+ */
+async function writeMetadataFields(root: ProjectRoot, fields: readonly { regex: RegExp; text: string }[], dryRun: boolean): Promise<boolean | undefined> {
   const stateFile = (await parseWorkspace(root)).stateFile;
-  if (!stateFile) return mutationFail("NOT_FOUND", "docs/spec/steps/state.md not found");
+  if (!stateFile) return undefined;
   const limit = metadataEndLine(stateFile);
-  const text = `Code Comments: ${input.codeComments}`;
-  const existing = findMetadataField(stateFile, limit, STEP_CODE_COMMENTS_RE);
-  const anchor = Math.max(findMetadataField(stateFile, limit, /^\s*Mode:\s*/), findMetadataField(stateFile, limit, /^\s*Active Task:\s*/));
-  const operation: PatchOperation =
-    existing >= 1
-      ? { type: "replaceLine", line: existing, original: stateFile.lines[existing - 1] ?? "", replacement: text }
-      : { type: "insertLines", line: anchor >= 1 ? anchor + 1 : limit, lines: [text] };
-  const applied = await applyPatchPlan(createPatchPlan(stateFile, [operation]), { dryRun: input.dryRun ?? false });
-  return mutationOk<SetCodeCommentsValue>({ codeComments: input.codeComments as CodeCommentMode, written: applied.written });
+  const operations: PatchOperation[] = [];
+  const missing: string[] = [];
+  for (const field of fields) {
+    const existing = findMetadataField(stateFile, limit, field.regex);
+    if (existing >= 1) operations.push({ type: "replaceLine", line: existing, original: stateFile.lines[existing - 1] ?? "", replacement: field.text });
+    else missing.push(field.text);
+  }
+  if (missing.length > 0) {
+    const anchor = Math.max(...SETTING_LINES.map((regex) => findMetadataField(stateFile, limit, regex)));
+    operations.push({ type: "insertLines", line: anchor >= 1 ? anchor + 1 : limit, lines: missing });
+  }
+  return (await applyPatchPlan(createPatchPlan(stateFile, operations), { dryRun })).written;
+}
+
+export interface SetCodeSizeValue {
+  sizeGate: SizeGateMode;
+  codeLineLimit: number;
+  written: boolean;
+}
+
+/**
+ * @req IR-CLI-131 AC-2 AC-3 AC-5 — sets the size gate switch, the code line limit, or both; CLI
+ * `code-size gate|limit` and MCP set_code_size both write through it. A value outside the set is refused
+ * with USAGE before anything is read, and without state.md the write is refused as setWorkMode refuses
+ * it. The value reported for a setting not written is the one state.md holds.
+ */
+export async function setCodeSize(root: ProjectRoot, input: { gate?: string; limit?: string; dryRun?: boolean }): Promise<MutationResult<SetCodeSizeValue>> {
+  if (input.gate === undefined && input.limit === undefined) return mutationFail("USAGE", "name the size gate (on or off), the code line limit, or both");
+  if (input.gate !== undefined && !(SIZE_GATE_MODES as readonly string[]).includes(input.gate)) {
+    return mutationFail("USAGE", `Invalid size gate setting: ${input.gate}; expected ${oneOf(SIZE_GATE_MODES)}`);
+  }
+  const limit = input.limit === undefined ? undefined : parseCodeLineLimit(input.limit);
+  if (input.limit !== undefined && limit === undefined) return mutationFail("USAGE", `Invalid code line limit: ${input.limit}; expected a positive integer`);
+  const fields = [
+    ...(input.gate !== undefined ? [{ regex: STEP_SIZE_GATE_RE, text: `Size Gate: ${input.gate}` }] : []),
+    ...(limit !== undefined ? [{ regex: STEP_CODE_LINE_LIMIT_RE, text: `Code Line Limit: ${limit}` }] : [])
+  ];
+  const current = await getWorkMode(root);
+  const written = await writeMetadataFields(root, fields, input.dryRun ?? false);
+  if (written === undefined) return mutationFail("NOT_FOUND", "docs/spec/steps/state.md not found");
+  return mutationOk<SetCodeSizeValue>({ sizeGate: (input.gate as SizeGateMode | undefined) ?? current.sizeGate, codeLineLimit: limit ?? current.codeLineLimit, written });
 }

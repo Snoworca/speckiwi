@@ -31,6 +31,7 @@ import {
 } from "./templates.js";
 import { refreshRulesMetadataRow } from "./rules-references.js";
 import { CLAUDE_IMPORT_FILE_CONTENT, claudeImportsAgents } from "./claude-agents-import.js";
+import { existingRunnerFate, FOREIGN_PRE_COMMIT_RUNNER_WARNING } from "./earlier-runners.js";
 import { installSkill, removeManagedKiwiSkills } from "../skills/install-skill.js";
 import type { SkillAgent, SkillInstallPlan } from "../skills/types.js";
 import { isSelfHostingCheckout, registerSpeckiwiMcp, registerSpeckiwiMcpForUser, type AgentCli, type AgentCliRunner } from "./mcp-registration.js";
@@ -275,12 +276,15 @@ async function installHooks(
       continue;
     }
     // @req FR-NODE-338 AC-2 — the stub is replaced; any other runner is the project's and stays.
+    // @req FR-NODE-365 AC-5 — so is the pre-commit runner an earlier release installed.
     const existing = await readFile(runnerPath, "utf8").catch(() => undefined);
-    if (existing !== undefined && sameExceptLineEndings(existing, LEGACY_RUNNER_STUB)) {
+    const fate = existingRunnerFate(runner, existing, bundled, force);
+    if (existing !== undefined && (fate === "earlier" || sameExceptLineEndings(existing, LEGACY_RUNNER_STUB))) {
       if (!dryRun) await transaction.write(runnerPath, bundled);
       output.updated.push(runnerPath);
       continue;
     }
+    if (fate === "foreign") warnings.push(FOREIGN_PRE_COMMIT_RUNNER_WARNING);
     await writeIfMissing(runnerPath, bundled, output, transaction, force, dryRun);
   }
 

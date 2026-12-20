@@ -536,7 +536,7 @@ const SECTION_DIGESTS: Readonly<Record<string, Readonly<Record<string, { readonl
   "skills/claude": {
     "kiwi-bug-repro body": {
       "file": "kiwi-bug-repro/SKILL.md",
-      "digest": "9ac98b6ca5960603"
+      "digest": "54728c3d15beff34"
     },
     "kiwi-orchestrator §5.3": {
       "file": "kiwi-orchestrator/SKILL.md",
@@ -586,7 +586,7 @@ const SECTION_DIGESTS: Readonly<Record<string, Readonly<Record<string, { readonl
   "skills/codex": {
     "kiwi-bug-repro body": {
       "file": "kiwi-bug-repro/SKILL.md",
-      "digest": "78fd66aa56c5a97f"
+      "digest": "17e0fef3ba649862"
     },
     "kiwi-orchestrator §5.3": {
       "file": "kiwi-orchestrator/SKILL.md",
@@ -640,7 +640,7 @@ const SECTION_DIGESTS: Readonly<Record<string, Readonly<Record<string, { readonl
   "skills/etc": {
     "kiwi-bug-repro body": {
       "file": "kiwi-bug-repro/SKILL.md",
-      "digest": "e528f9168b094bea"
+      "digest": "9b280e1703da1348"
     },
     "kiwi-orchestrator §5.3": {
       "file": "kiwi-orchestrator/SKILL.md",
@@ -694,7 +694,7 @@ const SECTION_DIGESTS: Readonly<Record<string, Readonly<Record<string, { readonl
   ".agents/skills": {
     "kiwi-bug-repro body": {
       "file": "kiwi-bug-repro/SKILL.md",
-      "digest": "78fd66aa56c5a97f"
+      "digest": "17e0fef3ba649862"
     },
     "kiwi-orchestrator §5.3": {
       "file": "kiwi-orchestrator/SKILL.md",

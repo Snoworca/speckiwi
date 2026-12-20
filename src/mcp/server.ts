@@ -10,7 +10,7 @@ import { z } from "zod";
 import { acceptedSectionsText } from "../core/rules/section-allowlist.js";
 import { oneOf } from "../core/closed-values.js";
 import { ACCEPT_MENTIONS_OPTION_NOTE, REQUIREMENT_ID_OPTION_NOTE } from "../core/mutation/requirement-id-availability.js";
-import { CODE_COMMENT_MODES, PRIORITY_LEVELS, REQUIREMENT_STATUSES, REQUIREMENT_TYPES, RISK_LEVELS, STABILITY_LEVELS, WORK_MODES } from "../core/types.js";
+import { CODE_COMMENT_MODES, PRIORITY_LEVELS, REQUIREMENT_STATUSES, REQUIREMENT_TYPES, RISK_LEVELS, SIZE_GATE_MODES, STABILITY_LEVELS, WORK_MODES } from "../core/types.js";
 import { STEP_STATE_STATUSES } from "../core/mutation/update-step-state.js";
 import { SDS_STATUS_ORDER } from "../core/mutation/set-sds-status.js";
 import { TARGET_TYPES } from "../core/target-types.js";
@@ -604,6 +604,14 @@ export const toolSchemas: Record<string, Record<string, z.ZodTypeAny>> = withPer
   set_work_mode: { mode: z.string().describe(oneOf(WORK_MODES)), activeTask: z.string().optional(), dryRun: z.boolean().optional() },
   // @req IR-CLI-121 AC-6 — the code-comment setting, written only when the user asks.
   set_code_comments: { value: z.string().describe(oneOf(CODE_COMMENT_MODES)), dryRun: z.boolean().optional() },
+  // @req IR-CLI-131 AC-5 — the size gate switch and the code line limit, written only when the user asks.
+  set_code_size: { gate: z.string().describe(oneOf(SIZE_GATE_MODES)).optional(), limit: z.number().describe("a positive integer").optional(), dryRun: z.boolean().optional() },
+  // @req IR-CLI-130 AC-6 — the code-size check of the changed production source files.
+  check_code_size: {
+    base: z.string().describe("the commit to compare with; HEAD when omitted").optional(),
+    head: z.string().describe("judge this commit instead of the working tree").optional(),
+    staged: z.boolean().describe("judge the index instead of the working tree").optional()
+  },
   // FR-MCP-054 — read-only synthesis-presence gate probe (mirrors `speckiwi vibe-gate check`).
   check_vibe_gate: {},
   // FR-MCP-065 — one lite SDS file's diagnostics and summary (mirrors `speckiwi sds check`).
@@ -755,6 +763,7 @@ export function isReadOnlyTool(name: string): boolean {
     "check_sds",
     "check_test_sufficiency",
     "check_review_round",
+    "check_code_size",
     "check_prd",
     "list_prd_items",
     "get_prd_item",

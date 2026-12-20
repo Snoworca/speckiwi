@@ -46,6 +46,8 @@
 
 **코드 주석 설정(FR-FLOW-234)**: 워커가 부르는 `kiwi-coder` 는 코드를 쓰기 전에 `get_work_mode` 의 `codeComments` 를 직접 읽으므로 dispatch 카드에 따로 싣지 않는다. `off` 이면 워커는 `_shared/kiwi/code-comments.md` 를 따라 설명 주석을 쓰지 않고, `@req`·작업 이름 태그와 시험 줄의 AC 인용, 지시 주석은 그대로 쓴다.
 
+**코드 위치(FR-FLOW-249)**: 워커가 부르는 `kiwi-coder` 가 `_shared/kiwi/code-placement.md` 를 따르므로 dispatch 카드에 따로 싣지 않는다. 워커는 쓰기 전에 새 책임마다 넣을 파일을 정해 보고에 적고, 쓴 뒤에 lane 의 base 를 `--base` 로 주어 `speckiwi code-size check` 를 돌린다.
+
 ---
 
 ## 2. 동시성 — 병렬이 기본이고 `--serial` 은 모든 분기를 하나씩

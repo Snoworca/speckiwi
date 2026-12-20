@@ -419,7 +419,13 @@ export const toolSpecs: readonly ToolSpec[] = [
   // FR-NODE-274 — the `review-round` container (no own handler) and its `check` leaf, the fourth
   // `check` node of the tree, which carries check_review_round.
   readSpec("review-round", undefined, "reviewRoundCommands"),
-  readSpec("check", mcp("check_review_round", "Judges the latest round of a kiwi-review-fix-loop run from the `limits` and `rounds[]` the lead recorded in `.kiwi/sessions/<runId>/state.json`: whether a round of 2 or later listed every code file that changed between the previous round's `tree_sha` and its own, or recorded why it widened to the full scope; whether blocking findings introduced by earlier rounds are more than half of its blocking findings; and whether the run passes, continues, or stops NEEDS_USER on a residual, its round cap or its token budget. It reads each finding's tier, the tokens and the coverage result as recorded and judges none of them; an invalid state is an error with no verdict — the same answer `speckiwi review-round check` prints. Read-only."), "checkReviewRound", {
+  // IR-CLI-130 — the `code-size` container (no own handler) and its `check` leaf, the fifth `check` node
+  // of the tree, which carries check_code_size.
+  readSpec("code-size", undefined, "codeSizeCommands"),
+  readSpec("check", mcp("check_code_size", "Counts the code lines (blank and comment lines left out) of the production source files that changed between a base commit (HEAD unless `base` names one) and the working tree, the index (`staged`) or a commit (`head`), and reports a violation when a new file is over the code line limit, a file crosses it, or a file already over it grows; a file already over it that did not grow is listed in `overLimit` only. Tests, generated files and other files are left out and counted. The limit is the one `get_work_mode` reports as `codeLineLimit`, and the check answers whether the pre-commit size gate is on or off; the same answer `speckiwi code-size check` prints. Read-only."), "checkWorkspaceCodeSize", {
+    options: [opt("--base <rev>", "base"), opt("--staged", "staged"), opt("--head <rev>", "head")]
+  }),
+  readSpec("check", mcp("check_review_round","Judges the latest round of a kiwi-review-fix-loop run from the `limits` and `rounds[]` the lead recorded in `.kiwi/sessions/<runId>/state.json`: whether a round of 2 or later listed every code file that changed between the previous round's `tree_sha` and its own, or recorded why it widened to the full scope; whether blocking findings introduced by earlier rounds are more than half of its blocking findings; and whether the run passes, continues, or stops NEEDS_USER on a residual, its round cap or its token budget. It reads each finding's tier, the tokens and the coverage result as recorded and judges none of them; an invalid state is an error with no verdict — the same answer `speckiwi review-round check` prints. Read-only."), "checkReviewRound", {
     options: [opt("--run-id <id>", "runId")]
   }),
 
@@ -627,6 +633,10 @@ export const toolSpecs: readonly ToolSpec[] = [
   ]),
   // @req IR-CLI-121 AC-5 AC-6 — the user sets the code-comment setting; an agent calls this only on that request.
   mutationSpec("comments", mcp("set_code_comments", "Sets the code-comment setting to `on` or `off`, the preference `get_work_mode` reports as `codeComments`; call it only when the user asks. A value outside the two, or a project without the step state document, is refused, and every other line is kept. Writes `docs/spec/steps/state.md`."), "workspace", "setCodeComments", [DRY_RUN]),
+  // @req IR-CLI-131 AC-5 — the user sets the size gate and the code line limit; set_code_size rides on
+  // `gate` and writes the limit as well, so `limit` is CLI-only.
+  mutationSpec("gate", mcp("set_code_size", "Turns the pre-commit size gate `on` or `off` (`gate`) and sets the code line limit (`limit`, a positive integer), the settings `get_work_mode` reports as `sizeGate` and `codeLineLimit`; call it only when the user asks. A call naming neither, a value outside the set, or a project without the step state document is refused, and every other line is kept. Writes `docs/spec/steps/state.md`."), "workspace", "setCodeSize", [DRY_RUN]),
+  mutationSpec("limit", undefined, "workspace", "setCodeSize", [DRY_RUN]),
   mutationSpec("update-field", undefined, "workspace", "updateField", [
     opt("--field <field>", "field"),
     opt("--value <value>", "value"),

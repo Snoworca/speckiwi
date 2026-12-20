@@ -91,6 +91,6 @@ describe("FR-NODE-071 work-mode model supports the tdd mode", () => {
 
     const workMode = await getWorkMode(root);
     // IR-CLI-121 AC-4 — the code-comment setting is reported beside the mode.
-    expect(workMode).toEqual({ mode: "vibe", activeTask: "T-VIBE-01", codeComments: "on" });
+    expect(workMode).toEqual({ mode: "vibe", activeTask: "T-VIBE-01", codeComments: "on", sizeGate: "off", codeLineLimit: 800 });
   });
 });

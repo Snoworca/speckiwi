@@ -79,7 +79,7 @@ function pathsOf(path: string, newPath: string | undefined): string[] {
 function isParsed(paths: readonly string[]): boolean {
   return paths.every((path) => PARSED_EXTENSION.test(path));
 }
-const EMPTY_SOURCE: JsSource = { tokens: [], comments: [] };
+const EMPTY_SOURCE: JsSource = { tokens: [], comments: [], commentRanges: [] };
 
 function contractRows(path: string, newPath: string | undefined, base: ExportSurface, head: ExportSurface): PreservationRow[] {
   const rows: PreservationRow[] = [];

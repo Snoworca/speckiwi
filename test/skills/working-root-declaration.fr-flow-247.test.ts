@@ -108,8 +108,10 @@ describe("FR-FLOW-247 AC-2 — the etc local-LLM profile names that run in its C
 });
 
 describe("FR-FLOW-247 AC-6 — the root instruction block 1.18 allows the CLI path", () => {
-  it("FR-FLOW-247 AC-6: the block is 1.18 and the banner constant is unchanged", () => {
-    expect(AGENT_INSTRUCTION_VERSION).toBe("1.18");
+  // The block has moved on since 1.18 (FR-FLOW-249 raised it to 1.19); the sentences stay in the current block.
+  it("FR-FLOW-247 AC-6: the block is 1.18 or later and the banner constant is unchanged", () => {
+    const [major, minor] = AGENT_INSTRUCTION_VERSION.split(".").map(Number) as [number, number];
+    expect(major > 1 || (major === 1 && minor >= 18), AGENT_INSTRUCTION_VERSION).toBe(true);
     expect(WORKTREE_CLI_EXCEPTION).toBe("except one worktree case outside orchestrator runs (root instructions, Per-call workspace root item 4)");
   });
 

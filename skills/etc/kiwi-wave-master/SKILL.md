@@ -67,6 +67,7 @@ description: "OpenCode/Hermes local-LLM variant of the multi-wave orchestrator. 
 | §0.14 | **테스트 충분성 SSOT**. 본 스킬은 `../_shared/kiwi/test-sufficiency.md` 를 따른다 — wave 승급 직전(PW-14)과 run 창 종료 리뷰 뒤(§5.55)에 부르고, 절차를 다시 적지 않는다. |
 | §7 참고 | `--mini`/`--loops N` 를 `kiwi-srs` · `kiwi-srs-feasibility` 와 `parallel-waves.md` 가 wave 마다 부르는 호출에 전파 (loop-option.md §6) |
 | §0.CC | **코드 주석 설정 (FR-FLOW-234)**. 워커가 부르는 `kiwi-coder` 가 코드를 쓰기 전에 MCP `get_work_mode` 의 `codeComments` 를 직접 읽으므로(값이 없으면 `on`) dispatch 카드에 따로 싣지 않는다. `off` 이면 워커는 `_shared/kiwi/code-comments.md` 를 따른다: 설명 주석은 쓰지 않고, `@req`·작업 이름 태그와 시험 줄의 AC 인용, 지시 주석은 그대로 쓴다. 설정은 사용자가 요청할 때만 바꾼다 |
+| §0.CP | **코드 위치 (FR-FLOW-249)**. 워커가 부르는 `kiwi-coder` 가 `_shared/kiwi/code-placement.md` 를 따르므로 dispatch 카드에 따로 싣지 않는다. 워커는 쓰기 전에 새 책임마다 넣을 파일을 정해 보고에 적고, 쓴 뒤에 lane 의 base 를 `--base` 로 주어 `speckiwi code-size check` 를 돌린다 |
 
 ---
 

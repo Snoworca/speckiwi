@@ -116,12 +116,12 @@ describe("IR-CLI-121 AC-4 — get_work_mode and speckiwi mode report it, and a m
   // @req IR-CLI-121 AC-4
   it("returns codeComments beside mode from MCP and CLI, and set_work_mode and speckiwi mode keep the line", async () => {
     const root = await workspace();
-    expect((await mcp(root, "get_work_mode")).value).toEqual({ mode: "sdd", codeComments: "on" });
+    expect((await mcp(root, "get_work_mode")).value).toEqual({ mode: "sdd", codeComments: "on", sizeGate: "off", codeLineLimit: 800 });
     await cli(root, ["comments", "off"]);
-    expect((await mcp(root, "get_work_mode")).value).toEqual({ mode: "sdd", codeComments: "off" });
-    expect((await cli(root, ["mode"])).answer.value).toEqual({ mode: "sdd", codeComments: "off" });
+    expect((await mcp(root, "get_work_mode")).value).toEqual({ mode: "sdd", codeComments: "off", sizeGate: "off", codeLineLimit: 800 });
+    expect((await cli(root, ["mode"])).answer.value).toEqual({ mode: "sdd", codeComments: "off", sizeGate: "off", codeLineLimit: 800 });
     expect((await mcp(root, "set_work_mode", { mode: "tdd", activeTask: "t-1" })).ok).toBe(true);
-    expect((await mcp(root, "get_work_mode")).value).toEqual({ mode: "tdd", activeTask: "t-1", codeComments: "off" });
+    expect((await mcp(root, "get_work_mode")).value).toEqual({ mode: "tdd", activeTask: "t-1", codeComments: "off", sizeGate: "off", codeLineLimit: 800 });
     expect((await cli(root, ["mode", "wait"])).code).toBe(0);
     expect((await state(root)).split("\n")).toContain("Code Comments: off");
     expect((await cli(root, ["comments"])).answer.value?.codeComments).toBe("off");

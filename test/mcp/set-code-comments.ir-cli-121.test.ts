@@ -120,7 +120,7 @@ describe("IR-CLI-121 AC-5 — set_code_comments and speckiwi comments write the 
     const root = await workspace(LINES.join("\n"));
     await mcp(root, { value: "off" });
     const read = (await createMcpServer({ root }).callTool("get_work_mode", {})) as { value?: unknown };
-    expect(read.value).toEqual({ mode: "tdd", activeTask: "t-1", codeComments: "off" });
+    expect(read.value).toEqual({ mode: "tdd", activeTask: "t-1", codeComments: "off", sizeGate: "off", codeLineLimit: 800 });
   });
 });
 

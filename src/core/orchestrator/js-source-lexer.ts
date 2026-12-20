@@ -24,6 +24,12 @@ export interface JsSource {
   readonly tokens: readonly JsToken[];
   /** The text of every comment, without its `//` or `/*` delimiters. */
   readonly comments: readonly string[];
+  /**
+   * Where every comment sits, as `[start, end)` offsets that take in its delimiters and run in text order:
+   * unlike `comments`, this takes in comments inside template substitutions, JSX braces and between JSX
+   * attributes.
+   */
+  readonly commentRanges: readonly (readonly [number, number])[];
 }
 
 const OPENERS: Readonly<Record<string, string>> = { "(": ")", "[": "]", "{": "}" };
@@ -62,9 +68,10 @@ interface MutableToken {
 }
 
 /** Whether `token` can end an expression, so that an operator after it is binary. */
-function endsExpression(token: MutableToken | undefined): boolean {
+function endsExpression(token: MutableToken | undefined, before: MutableToken | undefined): boolean {
   if (token === undefined) return false;
-  if (token.type === "identifier") return !KEYWORDS_BEFORE_EXPRESSION.has(token.value);
+  // A name after `.` or `?.` is a property (`o.in`), never the keyword it spells.
+  if (token.type === "identifier") return before?.value === "." || before?.value === "?." || !KEYWORDS_BEFORE_EXPRESSION.has(token.value);
   if (token.type !== "punctuator") return true;
   return CLOSERS.has(token.value) || token.value === "++" || token.value === "--";
 }
@@ -76,8 +83,8 @@ function endsExpression(token: MutableToken | undefined): boolean {
  */
 function expressionExpected(tokens: readonly MutableToken[]): boolean {
   const previous = tokens[tokens.length - 1];
-  if (previous?.value === "!" && endsExpression(tokens[tokens.length - 2])) return false;
-  return !endsExpression(previous);
+  if (previous?.value === "!" && endsExpression(tokens[tokens.length - 2], tokens[tokens.length - 3])) return false;
+  return !endsExpression(previous, tokens[tokens.length - 2]);
 }
 
 /** The index just past a quoted string starting at `start`, or -1 when it does not close on its line. */
@@ -114,8 +121,12 @@ function regexEnd(text: string, start: number): number {
   return -1;
 }
 
-/** Whether the `<` at `start` opens a JSX element rather than a generic arrow function's `<T,>`. */
+/**
+ * Whether the `<` at `start` opens a JSX element rather than a generic arrow function's `<T,>` or the
+ * second half of a left shift (`x<<n`).
+ */
 function opensJsxElement(text: string, start: number): boolean {
+  if (text[start - 1] === "<") return false;
   const next = text[start + 1];
   if (next === ">") return true;
   if (next === undefined || !isIdentifierStart(next)) return false;
@@ -124,15 +135,15 @@ function opensJsxElement(text: string, start: number): boolean {
 }
 
 /** The index just past the JSX element (or fragment, whose tag name is empty) starting at `start`, or -1. */
-function jsxElementEnd(text: string, start: number): number {
+function jsxElementEnd(text: string, start: number, ranges: [number, number][]): number {
   let index = start + 1;
   while (index < text.length && /[\w$.:-]/.test(text[index] as string)) index += 1;
   while (index < text.length) {
     const char = text[index] as string;
     if (char === "/" && text[index + 1] === ">") return index + 2;
-    if (char === ">") return jsxChildrenEnd(text, index + 1);
+    if (char === ">") return jsxChildrenEnd(text, index + 1, ranges);
     if (char === "{") {
-      const nested = scan(text, index + 1, true, true);
+      const nested = scan(text, index + 1, true, true, ranges);
       if (nested === null) return -1;
       index = nested.end;
     } else if (char === "\"" || char === "'") {
@@ -140,8 +151,18 @@ function jsxElementEnd(text: string, start: number): number {
       if (close === -1) return -1;
       index = close + 1;
     } else if (char === "<") {
-      index = jsxElementEnd(text, index);
+      index = jsxElementEnd(text, index, ranges);
       if (index === -1) return -1;
+    } else if (char === "/" && text[index + 1] === "/") {
+      const lineEnd = text.indexOf("\n", index);
+      const end = lineEnd === -1 ? text.length : lineEnd;
+      ranges.push([index, end]);
+      index = end;
+    } else if (char === "/" && text[index + 1] === "*") {
+      const end = text.indexOf("*/", index + 2);
+      if (end === -1) return -1;
+      ranges.push([index, end + 2]);
+      index = end + 2;
     } else if (/[\s\w$:.=-]/.test(char)) index += 1;
     else return -1;
   }
@@ -149,7 +170,7 @@ function jsxElementEnd(text: string, start: number): number {
 }
 
 /** The index just past the closing tag that ends the children starting at `start`, or -1. */
-function jsxChildrenEnd(text: string, start: number): number {
+function jsxChildrenEnd(text: string, start: number, ranges: [number, number][]): number {
   let index = start;
   while (index < text.length) {
     const char = text[index];
@@ -158,10 +179,10 @@ function jsxChildrenEnd(text: string, start: number): number {
       return close === -1 ? -1 : close + 1;
     }
     if (char === "<") {
-      index = jsxElementEnd(text, index);
+      index = jsxElementEnd(text, index, ranges);
       if (index === -1) return -1;
     } else if (char === "{") {
-      const nested = scan(text, index + 1, true, true);
+      const nested = scan(text, index + 1, true, true, ranges);
       if (nested === null) return -1;
       index = nested.end;
     } else index += 1;
@@ -172,19 +193,20 @@ function jsxChildrenEnd(text: string, start: number): number {
 interface ScanResult {
   readonly tokens: MutableToken[];
   readonly comments: string[];
+  readonly commentRanges: [number, number][];
   /** Index just past the scanned text: past the unmatched `}` in nested mode, `text.length` otherwise. */
   readonly end: number;
 }
 
 /** The index just past a template literal starting at `start`, or -1. */
-function templateEnd(text: string, start: number, jsx: boolean): number {
+function templateEnd(text: string, start: number, jsx: boolean, ranges: [number, number][]): number {
   let index = start + 1;
   while (index < text.length) {
     const char = text[index];
     if (char === "\\") index += 2;
     else if (char === "`") return index + 1;
     else if (char === "$" && text[index + 1] === "{") {
-      const nested = scan(text, index + 2, true, jsx);
+      const nested = scan(text, index + 2, true, jsx, ranges);
       if (nested === null) return -1;
       index = nested.end;
     } else index += 1;
@@ -196,7 +218,7 @@ function templateEnd(text: string, start: number, jsx: boolean): number {
  * Tokens from `start`. In nested mode (a template substitution) it stops just past the `}` that closes
  * the substitution; otherwise at the end of the text, with every bracket matched.
  */
-function scan(text: string, start: number, nested: boolean, jsx: boolean): ScanResult | null {
+function scan(text: string, start: number, nested: boolean, jsx: boolean, commentRanges: [number, number][]): ScanResult | null {
   const tokens: MutableToken[] = [];
   const comments: string[] = [];
   const openStack: number[] = [];
@@ -222,6 +244,7 @@ function scan(text: string, start: number, nested: boolean, jsx: boolean): ScanR
       const lineEnd = text.indexOf("\n", index);
       const end = lineEnd === -1 ? text.length : lineEnd;
       comments.push(text.slice(index + 2, end));
+      commentRanges.push([index, end]);
       index = end;
     } else if (char === "/" && next === "*") {
       const end = text.indexOf("*/", index + 2);
@@ -229,6 +252,7 @@ function scan(text: string, start: number, nested: boolean, jsx: boolean): ScanR
       const body = text.slice(index + 2, end);
       if (body.includes("\n")) newline = true;
       comments.push(body);
+      commentRanges.push([index, end + 2]);
       index = end + 2;
     } else if (char === "'" || char === "\"") {
       const end = stringEnd(text, index);
@@ -236,12 +260,12 @@ function scan(text: string, start: number, nested: boolean, jsx: boolean): ScanR
       push("string", text.slice(index, end));
       index = end;
     } else if (char === "`") {
-      const end = templateEnd(text, index, jsx);
+      const end = templateEnd(text, index, jsx, commentRanges);
       if (end === -1) return null;
       push("template", text.slice(index, end));
       index = end;
     } else if (jsx && char === "<" && expressionExpected(tokens) && opensJsxElement(text, index)) {
-      const end = jsxElementEnd(text, index);
+      const end = jsxElementEnd(text, index, commentRanges);
       if (end === -1) return null;
       push("jsx", text.slice(index, end));
       index = end;
@@ -267,7 +291,7 @@ function scan(text: string, start: number, nested: boolean, jsx: boolean): ScanR
     } else if (CLOSERS.has(char)) {
       const opener = openStack.pop();
       if (opener === undefined) {
-        if (nested && char === "}") return { tokens, comments, end: index + 1 };
+        if (nested && char === "}") return { tokens, comments, commentRanges, end: index + 1 };
         return null;
       }
       const openToken = tokens[opener] as MutableToken;
@@ -283,7 +307,7 @@ function scan(text: string, start: number, nested: boolean, jsx: boolean): ScanR
     }
   }
   if (nested || openStack.length > 0) return null;
-  return { tokens, comments, end: index };
+  return { tokens, comments, commentRanges, end: index };
 }
 
 /**
@@ -460,6 +484,6 @@ export function localBindings(tokens: readonly JsToken[]): Set<string> {
 
 /** The tokens and comments of a JavaScript or TypeScript source, or `null` when it does not lex. */
 export function lexJsSource(text: string, options: LexOptions = {}): JsSource | null {
-  const result = scan(text, 0, false, options.jsx === true);
-  return result === null ? null : { tokens: result.tokens, comments: result.comments };
+  const result = scan(text, 0, false, options.jsx === true, []);
+  return result === null ? null : { tokens: result.tokens, comments: result.comments, commentRanges: result.commentRanges };
 }

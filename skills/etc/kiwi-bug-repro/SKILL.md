@@ -32,6 +32,7 @@ The normal path for recording the closing event is MCP `workflow_pipeline_emit`.
 | §0.9 | **`--max` / `--model`.** `--max` adds one independent cause-analysis subagent to §2, and `--auto --max` makes the decision committee five. Stages and attempt caps are unchanged. Subagents inherit the current session model; `--model <name>` overrides it. The etc profile treats `--max` as its default, so that one subagent runs on every etc run, after the main analysis rather than beside it; it stays one pass. |
 | §0.10 | **etc local-LLM profile SSOT.** This skill follows `../_shared/kiwi/local-llm-profile.md`: working `speckiwi mcp` is required, `--max` is always the default (§0.9 says what that runs here), and one delegated worker or evaluator runs at a time. |
 | §0.CC | **Code comments (FR-FLOW-234).** Before writing code, read `codeComments` from MCP `get_work_mode` (CLI `speckiwi mode --json` without MCP; `on` when absent). With `off`, follow `_shared/kiwi/code-comments.md`: write no explanatory comment, and still write the `@req` and task-name tags, the AC citations on test lines and directive comments. Change the setting only when the user asks |
+| §0.CP | **Code placement (FR-FLOW-249).** Follow `_shared/kiwi/code-placement.md` before and after writing code: before writing, decide the file for each new responsibility and report it; after writing, check with `speckiwi code-size check` |
 
 ### §0.G — `--auto` critical_gates[] declaration
 
