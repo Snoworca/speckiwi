@@ -287,7 +287,7 @@ speckiwi init --target v0.1.0 --scope "App:APP"
 2. **Step state.** Creates `docs/spec/steps/state.md`, in the `wait` work mode.
 3. **Authoring rules.** Writes the bundled `docs/rule/SRS-MD-Rules-v2.8.0.md` and `docs/rule/SDS-MD-Rules-v2.6.0.md`.
 4. **Agent instructions.** Adds or updates the *SpecKiwi SRS workflow* block in `AGENTS.md`. A missing `CLAUDE.md` is created as the single line `@AGENTS.md`, which makes Claude Code read `AGENTS.md`. An existing `CLAUDE.md` gets the block too, unless it already has an `@AGENTS.md` line: then the block stays in `AGENTS.md` only, and an old copy is removed from `CLAUDE.md` so Claude Code does not load it twice.
-5. **Hooks.** Installs the runners `docs/.kiwi/hooks/pre-commit.mjs` and `docs/.kiwi/hooks/trace.mjs`, a `.git/hooks/pre-commit` that delegates to the first, a PostToolUse trace hook in `.claude/settings.json` and an apply_patch trace hook in `.codex/hooks.json`.
+5. **Hooks.** Installs the runners `docs/.kiwi/hooks/pre-commit.mjs` and `docs/.kiwi/hooks/trace.mjs`, a `.git/hooks/pre-commit` that delegates to the first, a PostToolUse trace hook in `.claude/settings.json` and an apply_patch trace hook in `.codex/hooks.json`. The pre-commit runner also holds the file size gate, which is off until you turn it on (see [Check file size](#en-code-size)).
 6. **MCP registration.** Registers the MCP server at user scope through each agent's own CLI. See [Connect the MCP server](#en-mcp).
 7. **Skills.** Installs the Kiwi skills into each agent's global skills directory: `~/.claude/skills` for Claude and `~/.agents/skills` for Codex.
 
@@ -299,6 +299,7 @@ speckiwi init --target v0.1.0 --scope "App:APP"
 - The `Rules` row of an existing index is updated to point at the bundled rules document.
 - The workflow block is replaced when it differs from the shipped text. A block that a newer SpecKiwi wrote is kept, with a warning.
 - An existing `.git/hooks/pre-commit` is never overwritten. If it does not delegate to the runner yet, `init` warns and tells you how to connect it.
+- The runner `docs/.kiwi/hooks/pre-commit.mjs` is replaced when, line endings aside, it is what an earlier SpecKiwi release installed. A runner you edited is kept, with a warning.
 - **A Kiwi skill that SpecKiwi installed is replaced with the bundled version whenever it differs, local edits included.** No backup is kept. To change a skill, copy it under another name first.
 - **The shared contract folder `_shared/kiwi/` belongs to SpecKiwi.** Every skill install (`init`, `upgrade`, `skills install`) rewrites each contract file there to the bundled version, local edits included, and deletes every file there that no installed skill cites, whoever wrote it. The report and `--dry-run` do not list these changes. Keep your own files outside `_shared/kiwi/`.
 
@@ -454,7 +455,7 @@ The Kiwi skills use MCP tools for every read and every SRS change. The matching 
 | Steps & TDD First | `claim_step`, `scaffold_step`, `validate_step`, `synthesize_step_srs`, `promote_step_requirement`, `update_step_state`, `set_sds_status`, `list_steps`, `check_vibe_gate` |
 | Duplicate-ID repair | `diagnose_requirement_id_collisions`, `plan_requirement_id_collision_repair`, `apply_requirement_id_collision_repair` |
 | Workspace | `validate_spec`, `sync_index`, `init_project`, `register_scopes`, `scaffold_scope`, `rename_scope`, `mcp_workspace_info`, `declare_working_root` |
-| SDS, test sufficiency & review | `check_sds`, `check_test_sufficiency`, `check_review_round` |
+| SDS, test sufficiency & review | `check_sds`, `check_test_sufficiency`, `check_review_round`, `check_code_size`, `set_code_size` |
 | PRD | `check_prd`, `list_prd_items`, `get_prd_item`, `search_prd_items`, `prd_cursor`, `check_prd_coverage` |
 | Roadmap | `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `add_roadmap_item`, `update_roadmap_item`, `sync_roadmap_actuals` |
 | Compatibility | `add_compatibility_check`, `refresh_compatibility_check`, `revoke_compatibility_check`, `list_compat_edges`, `list_dirty_edges` |
@@ -521,7 +522,7 @@ Each skill's `SKILL.md` lists all of its options.
 
 | Skill | What it does |
 | --- | --- |
-| `kiwi-review-fix-loop` | Reviews local changes or PR comments, fixes the findings that block and reviews again, as [How work flows](#en-pipeline) describes. It reviews code only. From the second round it reviews, by default, what changed since the last round and the files those changes reach (`speckiwi review-round check`, MCP `check_review_round`). With `--close-reqs` (self-review mode only), it also promotes the affected requirements to `verified`. |
+| `kiwi-review-fix-loop` | Reviews local changes or PR comments, fixes the findings that block and reviews again, as [How work flows](#en-pipeline) describes. It reviews code only. From the second round it reviews, by default, what changed since the last round and the files those changes reach (`speckiwi review-round check`, MCP `check_review_round`). That check exits 1 (`VALIDATION`) when a recorded round names a commit that does not exist, and 3 (`IO`) when git cannot answer. When its scope check fails, it adds `scope.mergeGuidance`, which separates the files merges brought in from the lane's own files. With `--close-reqs` (self-review mode only), it also promotes the affected requirements to `verified`. |
 | `kiwi-commit-auto-push` | Commits and pushes, with the matching Requirement IDs in the message. After the push it records the commit as evidence on those requirements. |
 | `kiwi-commit-auto-pr` | Commits and pushes, then creates or updates a GitHub PR and records it as evidence. |
 
@@ -699,6 +700,28 @@ speckiwi vibe-gate check                         # CI check for the Active Task
 
 `vibe-gate check` fails while the Active Task has no step directory under `docs/spec/steps/`. In `tdd`, it also fails while that step has no acceptance lines. It does not check that the synthesis ran, and with no Active Task it never fails.
 
+<a id="en-code-size"></a>
+
+### Check file size
+
+A source file rarely becomes huge in one commit. It grows by a few dozen lines at a time, and no single change looks wrong. SpecKiwi stops that growth at two points: before code is written and before it is committed.
+
+- **Before writing.** The coding skills decide which file each new responsibility goes into before they write it. A file already over the limit is not extended: the new code goes into a new file. The workflow block in `AGENTS.md` asks the same of work done without a skill.
+- **Before committing.** `speckiwi code-size check` judges the changed production source files against the limit.
+
+```sh
+speckiwi code-size check                 # judge the working tree against HEAD; exits 1 on a violation
+speckiwi code-size check --staged        # judge the index (what the pre-commit gate runs)
+speckiwi code-size check --base <rev> --head <rev>   # judge one commit range
+speckiwi code-size gate on               # block a commit that violates the limit (on | off; default off)
+speckiwi code-size limit 600             # change the limit (default 800 code lines)
+```
+
+- **What counts.** Code lines only: blank lines and comments are left out. Vue and Svelte files are the exception: only their blank lines are left out. Test files, generated files and files that are not source code are not judged.
+- **What fails.** A new file over the limit, a file that crosses the limit, and a file already over the limit that grows. A file already over the limit that stayed the same size or shrank is listed but passes, so existing large files stop growing from the day you turn the check on without blocking other work.
+- **What is never guessed.** A file the check cannot read, such as a JavaScript or TypeScript file whose comments it cannot find with certainty, is listed as `unchecked`, and the verdict is `incomplete` rather than `passed`.
+- **The gate.** With `gate on`, the pre-commit runner runs `code-size check --staged` and blocks only a `violated` verdict. If the check cannot run, the commit goes through with a one-line warning. `git commit --no-verify` skips it once. The gate and the limit are stored in `docs/spec/steps/state.md` (`Size Gate`, `Code Line Limit`). `get_work_mode` reports the limit as `codeLineLimit`, and MCP `check_code_size` and `set_code_size` do the same as the commands.
+
 <a id="en-mutations"></a>
 
 ### Mutations
@@ -793,6 +816,21 @@ The two skills share the journal file. `validate`, `wave status` and `resume` ea
 
 **On Windows, a run lock held by a live session cannot be released from outside it.** The session that holds the run lock keeps a named pipe open until it releases the lock or its MCP server exits. Meanwhile `speckiwi orchestrate run unlock` and `run abort` refuse with `run-lock-held-by-live-session`. The session releases the lock itself, through MCP `orchestrate_run_lock` (`action: "unlock"`) or `orchestrate_run_abort`, or by being closed. `run status` names the holder's pid and lease expiry, and says how to release the lock. `orchestrate_run_lock` takes `owner` only with `action: "lock"`, and `dryRun` only with `lock` or `unlock`: `unlock` never matches the holder by name, so an `owner` given with `unlock` or `status` is refused with `USAGE` before the command runs.
 
+**A resume proves which worktree is a lane's.** When a lane is dispatched, the skill pins the lane's repository, the worktree's git directory and a marker unique to that dispatch (`orchestrate lane pin`). A resume asks git only about the lanes of the wave and stage the card points at, and counts only the pinned worktree when it decides whether a lane started, so other worktrees in a shared repository neither slow it down nor stop it. A resume never treats a commit as merged because it equals the base: when it cannot tell which worktree is the lane's, it stops with `lane-attribution-unconfirmed`; when another branch or the reflog holds a commit with the lane's work, it stops with `lane-work-elsewhere`; and when git does not answer (it times out or fails), it stops with `git-unanswered` instead of dispatching the lane again.
+
+**A wave is not complete while one of its intents is open.** `orchestrate journal append` refuses a wave `complete` line while a verb of that wave has an intent without its result. `orchestrate validate` reports such a wave (`wave-complete-with-open-intent`) as an error on the latest line and a warning in history, and `resume` reads it as a warning. Close each open verb with its result line before completing the wave.
+
+**A lane dispatched by 5.12.4 or earlier has no pin.** Pin it with `lane adopt` after checking the evidence yourself:
+
+```sh
+speckiwi orchestrate lane adopt --run-id <id> --wave <n> --stage <n> \
+  --lane <lane> --worktree <path> --dry-run --json          # show what would be checked; writes nothing
+speckiwi orchestrate lane adopt --run-id <id> --wave <n> --stage <n> \
+  --lane <lane> --worktree <path> --json                    # pin the lane, then run resume again
+```
+
+`adopt` pins the lane only when every condition holds: the dispatch finished, nothing integrated or settled the lane, no commit anywhere (reflog included) carries its work past the base, and the worktree sits on the lane branch at the base, clean and unlocked. Otherwise it names each failed condition and writes nothing. A lane that is already pinned is refused with `already-pinned`, so two adopts at once cannot both succeed.
+
 The other `orchestrate` and `workflow` subcommands are driven by the skills, not by hand. `speckiwi orchestrate --help` and `speckiwi workflow --help` list them.
 
 <a id="en-less-common"></a>
@@ -810,7 +848,7 @@ speckiwi commands --json                    # every command, with its arguments 
 
 `diagnose` changes nothing. It lists each requirement, file and line, and the replacement `apply` would write. `apply` has no `--dry-run`, so read `diagnose` and commit before running it. `apply` also adds a Change Notes row to each requirement it repairs. `upgrade` neither repairs nor reports references inside requirement bodies, so this pair is the only tool that finds them.
 
-`repair references` corrects references that went stale because something outside the requirement changed. It works at any Status, `verified` included, and leaves the Status as it is. `diagnose` changes nothing. `apply` has no `--dry-run`, changes only what you name, and adds one Change Notes row to each requirement it repairs. `--drop-traces-to` removes only the rows that `links check` reports as SRS-W081, so `supersedes` rows stay. To keep the relation, add a row to the successor with `add-trace` first.
+`repair references` corrects references that went stale because something outside the requirement changed. It works at any Status, `verified` included, and leaves the Status as it is. `diagnose` changes nothing. `apply` has no `--dry-run`, changes only what you name, and adds one Change Notes row to each requirement it repairs. `--drop-traces-to` removes only the rows that `links check` reports as SRS-W081, so `supersedes` rows stay. To keep the relation, add a row to the successor with `add-trace` first. When git history could not be read in time, `diagnose` marks those paths `timedOut` and counts them in `historyTimedOut`; run it again rather than treating them as unconfirmed moves.
 
 `--moved-files` takes the new path from git, never from you: from a commit that renamed the file, or from a staged rename. Run `git add` on both paths first when the move is not committed. A path is corrected only when the old file is gone, the new file exists, and each rename kept the file name or left the content identical. `diagnose` lists every other stale path under `unconfirmed` with the reason, and `apply` leaves it as it is. Check what `diagnose` pairs, because git judges a move by similarity.
 
@@ -835,13 +873,13 @@ With a project-local install, update it with `npm install speckiwi@latest` and r
 
 **What `upgrade` does.** It runs `init` and then migrates what `init` leaves alone:
 
-- It refreshes everything the tool owns, as [a second `init`](#en-init) does: the rules documents, the workflow block, and the global Claude and Codex skills (local edits to an installed skill are replaced). It registers the MCP server when the registration is missing.
+- It refreshes everything the tool owns, as [a second `init`](#en-init) does: the rules documents, the workflow block, the pre-commit runner an earlier release installed, and the global Claude and Codex skills (local edits to an installed skill are replaced). It registers the MCP server when the registration is missing.
 - It adds a `Rules` row to an index that has none.
 - It rewrites references to rules documents that this release no longer ships, in `AGENTS.md` and `CLAUDE.md`. Each is reported as `file:line`.
 - It reports such references in other files under `docs/`, without rewriting them. It does not look inside `docs/spec/` or `docs/rule/`; for requirement bodies, use [`speckiwi repair rules-references diagnose`](#en-less-common).
 - It moves the project off its own skill copies and `.mcp.json` entry, [as described below](#en-upgrade-move).
 
-**What it never does:** renumber a scope document, edit a requirement under `docs/spec/`, or overwrite an existing hook.
+**What it never does:** renumber a scope document, edit a requirement under `docs/spec/`, overwrite an existing `.git/hooks/pre-commit`, or replace a hook runner you edited.
 
 `upgrade` refreshes only the Claude and Codex skills. For OpenCode or Hermes, run the `speckiwi skills install` command you used again.
 
@@ -906,7 +944,7 @@ What it removes, and what it checks first:
 | `_shared/kiwi/` beside the skills | each shared contract file that matches the bundled copy, line endings aside, and that no remaining skill uses; `--dry-run` does not list these | it differs from the bundled copy |
 | `.mcp.json` | the `speckiwi` key, **whatever it holds**; other servers and keys stay, and the file is never deleted | the file is not a JSON object with an `mcpServers` map |
 | `.claude/settings.json`, `.codex/hooks.json` | the hook entry that runs the trace runner; the file goes only if that leaves it empty | the file is not valid JSON, or the entry has a shape it does not recognize |
-| `.git/hooks/pre-commit`, `docs/.kiwi/hooks/*.mjs` | the file, when it is byte-identical to what the installer writes | you edited it |
+| `.git/hooks/pre-commit`, `docs/.kiwi/hooks/*.mjs` | the file, when it is byte-identical to what the installer writes; `pre-commit.mjs` also when it is what an earlier release installed | you edited it |
 | `AGENTS.md`, `CLAUDE.md` | the workflow block, bounded by its heading and its end marker; the file itself when nothing else is left in it, and a `CLAUDE.md` holding only `@AGENTS.md` once `AGENTS.md` is removed | the block has no end marker |
 
 Unlike `upgrade`, `remove` does not check who wrote the `.mcp.json` key: a value you customized is removed too.
@@ -1315,7 +1353,7 @@ speckiwi init --target v0.1.0 --scope "App:APP"
 2. **Step 상태.** `wait` 작업 모드로 `docs/spec/steps/state.md`를 만듭니다.
 3. **작성 규칙.** 패키지에 포함된 `docs/rule/SRS-MD-Rules-v2.8.0.md`와 `docs/rule/SDS-MD-Rules-v2.6.0.md`를 씁니다.
 4. **에이전트 지침.** `AGENTS.md`에 *SpecKiwi SRS workflow* 블록을 추가하거나 갱신합니다. `CLAUDE.md`가 없으면 `@AGENTS.md` 한 줄로 만들어서 Claude Code가 `AGENTS.md`를 읽게 합니다. 이미 있는 `CLAUDE.md`에도 블록을 넣지만, `@AGENTS.md` 줄이 있으면 블록은 `AGENTS.md`에만 두고 `CLAUDE.md`에 남은 옛 블록은 지웁니다. 그래야 Claude Code가 같은 블록을 두 번 읽지 않습니다.
-5. **훅.** 실행기 `docs/.kiwi/hooks/pre-commit.mjs`와 `docs/.kiwi/hooks/trace.mjs`를 설치합니다. 또한 첫 번째 실행기에 위임하는 `.git/hooks/pre-commit`, `.claude/settings.json`의 PostToolUse 추적 훅, `.codex/hooks.json`의 apply_patch 추적 훅을 설치합니다.
+5. **훅.** 실행기 `docs/.kiwi/hooks/pre-commit.mjs`와 `docs/.kiwi/hooks/trace.mjs`를 설치합니다. 또한 첫 번째 실행기에 위임하는 `.git/hooks/pre-commit`, `.claude/settings.json`의 PostToolUse 추적 훅, `.codex/hooks.json`의 apply_patch 추적 훅을 설치합니다. pre-commit 실행기에는 파일 크기 게이트도 들어 있으며, 직접 켜기 전까지는 꺼져 있습니다([파일 크기 검사](#ko-code-size) 참고).
 6. **MCP 등록.** 각 에이전트의 CLI로 MCP 서버를 사용자 범위에 등록합니다. [MCP 서버 연결](#ko-mcp)을 참조하십시오.
 7. **스킬.** 각 에이전트의 전역 스킬 디렉터리에 Kiwi 스킬을 설치합니다. Claude는 `~/.claude/skills`, Codex는 `~/.agents/skills`입니다.
 
@@ -1327,6 +1365,7 @@ speckiwi init --target v0.1.0 --scope "App:APP"
 - 기존 인덱스의 `Rules` 행은 패키지에 포함된 규칙 문서를 가리키도록 갱신합니다.
 - 워크플로 블록이 배포된 내용과 다르면 교체합니다. 더 새로운 SpecKiwi가 쓴 블록은 경고와 함께 유지합니다.
 - 기존 `.git/hooks/pre-commit`은 덮어쓰지 않습니다. 이 훅이 아직 실행기에 위임하지 않으면 `init`이 경고하고 연결 방법을 알려 줍니다.
+- 실행기 `docs/.kiwi/hooks/pre-commit.mjs`가 줄 끝을 빼면 이전 판의 SpecKiwi가 설치한 내용과 같을 때 새 실행기로 바꿉니다. 사용자가 고친 실행기는 그대로 두고 경고만 합니다.
 - **SpecKiwi가 설치한 Kiwi 스킬은 패키지에 포함된 버전과 다르면, 로컬에서 고친 내용이 있어도 그 버전으로 교체됩니다.** 백업은 남기지 않습니다. 스킬을 고치려면 먼저 다른 이름으로 복사하십시오.
 - **공용 계약 폴더 `_shared/kiwi/`는 SpecKiwi가 관리합니다.** 스킬을 설치할 때마다(`init`, `upgrade`, `skills install`) 그 안의 계약 파일을 로컬 수정 여부와 관계없이 패키지 버전으로 다시 쓰고, 설치된 스킬 중 어느 것도 인용하지 않는 파일은 누가 썼든 삭제합니다. 실행 보고와 `--dry-run`에는 이 변경이 나타나지 않습니다. 직접 만든 파일은 `_shared/kiwi/` 밖에 두십시오.
 
@@ -1482,7 +1521,7 @@ Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. �
 | Step과 TDD First | `claim_step`, `scaffold_step`, `validate_step`, `synthesize_step_srs`, `promote_step_requirement`, `update_step_state`, `set_sds_status`, `list_steps`, `check_vibe_gate` |
 | 중복 ID 복구 | `diagnose_requirement_id_collisions`, `plan_requirement_id_collision_repair`, `apply_requirement_id_collision_repair` |
 | 작업 공간 | `validate_spec`, `sync_index`, `init_project`, `register_scopes`, `scaffold_scope`, `rename_scope`, `mcp_workspace_info`, `declare_working_root` |
-| SDS, 테스트 충분성, 리뷰 | `check_sds`, `check_test_sufficiency`, `check_review_round` |
+| SDS, 테스트 충분성, 리뷰 | `check_sds`, `check_test_sufficiency`, `check_review_round`, `check_code_size`, `set_code_size` |
 | PRD | `check_prd`, `list_prd_items`, `get_prd_item`, `search_prd_items`, `prd_cursor`, `check_prd_coverage` |
 | 로드맵 | `list_roadmap_items`, `get_roadmap_item`, `check_roadmap`, `add_roadmap_item`, `update_roadmap_item`, `sync_roadmap_actuals` |
 | 호환성 | `add_compatibility_check`, `refresh_compatibility_check`, `revoke_compatibility_check`, `list_compat_edges`, `list_dirty_edges` |
@@ -1549,7 +1588,7 @@ Kiwi 스킬은 모든 읽기와 모든 SRS 변경에 MCP 도구를 씁니다. �
 
 | 스킬 | 하는 일 |
 | --- | --- |
-| `kiwi-review-fix-loop` | 로컬 변경이나 PR 코멘트를 리뷰하고, [작업이 진행되는 방식](#ko-pipeline)에 적은 대로 통과를 막는 지적을 고친 뒤 다시 리뷰합니다. 코드만 리뷰합니다. 2회차부터는 기본적으로 직전 회차 뒤에 바뀐 부분과 그 변경이 닿는 파일을 리뷰합니다(`speckiwi review-round check`, MCP `check_review_round`). `--close-reqs`를 주면(셀프 리뷰 모드에서만) 영향을 받은 요구사항을 `verified`로 승격합니다. |
+| `kiwi-review-fix-loop` | 로컬 변경이나 PR 코멘트를 리뷰하고, [작업이 진행되는 방식](#ko-pipeline)에 적은 대로 통과를 막는 지적을 고친 뒤 다시 리뷰합니다. 코드만 리뷰합니다. 2회차부터는 기본적으로 직전 회차 뒤에 바뀐 부분과 그 변경이 닿는 파일을 리뷰합니다(`speckiwi review-round check`, MCP `check_review_round`). 이 검사는 기록된 회차가 존재하지 않는 커밋을 가리키면 종료 코드 1(`VALIDATION`)로, git이 답하지 못하면 3(`IO`)으로 끝납니다. 범위 검사가 실패하면 `scope.mergeGuidance`를 붙여, 병합이 들여온 파일과 레인 자신의 파일을 나눠 보여 줍니다. `--close-reqs`를 주면(셀프 리뷰 모드에서만) 영향을 받은 요구사항을 `verified`로 승격합니다. |
 | `kiwi-commit-auto-push` | 해당 요구사항 ID를 메시지에 넣어 커밋하고 push합니다. push한 뒤에는 그 커밋을 해당 요구사항의 검증 증거로 기록합니다. |
 | `kiwi-commit-auto-pr` | 커밋하고 push한 뒤, GitHub PR을 만들거나 갱신하고 그 PR을 검증 증거로 기록합니다. |
 
@@ -1727,6 +1766,28 @@ speckiwi vibe-gate check                         # Active Task에 대한 CI 검�
 
 `vibe-gate check`는 Active Task의 step 디렉터리가 `docs/spec/steps/` 아래에 없으면 실패합니다. `tdd`에서는 그 step에 수용 기준 줄이 없을 때도 실패합니다. 합성을 실행했는지는 확인하지 않으며, Active Task가 없으면 절대 실패하지 않습니다.
 
+<a id="ko-code-size"></a>
+
+### 파일 크기 검사
+
+소스 파일은 커밋 한 번에 거대해지는 일이 드뭅니다. 보통은 몇십 줄씩 늘어나고, 변경 하나하나는 문제로 보이지 않습니다. SpecKiwi는 이렇게 커지는 것을 두 자리에서 막습니다. 코드를 쓰기 전과 커밋하기 전입니다.
+
+- **쓰기 전.** 코딩 스킬은 새 책임을 어느 파일에 넣을지 쓰기 전에 정합니다. 이미 한도를 넘은 파일에는 덧붙이지 않고, 새 코드를 새 파일에 넣습니다. `AGENTS.md`의 워크플로 블록은 스킬 없이 하는 작업에도 같은 규칙을 요구합니다.
+- **커밋 전.** `speckiwi code-size check`가 바뀐 운영 소스 파일을 한도와 대조합니다.
+
+```sh
+speckiwi code-size check                 # 작업 트리를 HEAD와 대조, 위반이 있으면 종료 코드 1
+speckiwi code-size check --staged        # index를 대조(pre-commit 게이트가 실행하는 형태)
+speckiwi code-size check --base <rev> --head <rev>   # 커밋 범위 하나를 대조
+speckiwi code-size gate on               # 한도를 어긴 커밋을 막음(on | off, 기본값 off)
+speckiwi code-size limit 600             # 한도 변경(기본값 코드 800줄)
+```
+
+- **세는 것.** 코드 줄만 셉니다. 빈 줄과 주석은 빼고 셉니다. 다만 Vue와 Svelte 파일은 빈 줄만 뺍니다. 시험 파일, 생성된 파일, 소스 코드가 아닌 파일은 판정하지 않습니다.
+- **실패하는 것.** 한도를 넘는 새 파일, 한도를 넘어서게 된 파일, 이미 한도를 넘었는데 더 커진 파일입니다. 이미 한도를 넘었지만 크기가 그대로이거나 줄어든 파일은 목록에만 올리고 통과시킵니다. 그래서 기존의 큰 파일은 검사를 켠 날부터 더 커지지 않으며, 다른 작업은 막히지 않습니다.
+- **추측하지 않는 것.** 주석 위치를 확실히 찾지 못한 JavaScript·TypeScript 파일처럼 검사가 읽지 못한 파일은 `unchecked`로 보고하고, 판정은 `passed`가 아니라 `incomplete`가 됩니다.
+- **게이트.** `gate on`이면 pre-commit 실행기가 `code-size check --staged`를 실행하고, 판정이 `violated`일 때만 커밋을 막습니다. 검사를 실행하지 못하면 경고 한 줄을 남기고 커밋을 통과시킵니다. `git commit --no-verify`로 한 번 건너뛸 수 있습니다. 게이트와 한도는 `docs/spec/steps/state.md`에 저장됩니다(`Size Gate`, `Code Line Limit`). `get_work_mode`는 한도를 `codeLineLimit`로 알려 주고, MCP `check_code_size`와 `set_code_size`는 위 명령과 같은 일을 합니다.
+
 <a id="ko-mutations"></a>
 
 ### 변경 명령
@@ -1821,6 +1882,21 @@ speckiwi orchestrate run status --json                      # 실행 잠금을 �
 
 **Windows에서는 살아 있는 세션이 쥔 실행 잠금을 그 세션 밖에서 풀 수 없습니다.** 실행 잠금을 쥔 세션은 잠금을 풀거나 MCP 서버가 종료될 때까지 이름 있는 파이프를 열어 둡니다. 그동안 `speckiwi orchestrate run unlock`과 `run abort`는 `run-lock-held-by-live-session`으로 거부합니다. 잠금은 그 세션이 직접 풀어야 합니다. MCP `orchestrate_run_lock`(`action: "unlock"`)이나 `orchestrate_run_abort`를 쓰거나, 세션을 닫으면 잠금이 풀립니다. `run status`는 잠금을 쥔 프로세스의 pid와 임대 만료 시각을 알려 주고, 잠금을 푸는 방법도 안내합니다. `orchestrate_run_lock`은 `owner`를 `action: "lock"`에서만, `dryRun`을 `lock`과 `unlock`에서만 받습니다. `unlock`은 잠금을 쥔 쪽을 이름으로 대조하지 않기 때문에, `unlock`이나 `status`에 `owner`를 주면 명령을 실행하기 전에 `USAGE`로 거부합니다.
 
+**재개는 어느 worktree가 레인의 것인지 입증합니다.** 레인을 배정할 때 스킬은 레인의 저장소, worktree의 git 디렉터리, 배정마다 붙는 고유 표식을 고정합니다(`orchestrate lane pin`). 재개는 카드가 가리키는 wave와 stage의 레인만 git에 묻고, 레인이 시작됐는지 판단할 때 고정된 worktree만 봅니다. 그래서 공유 저장소의 다른 worktree 때문에 느려지거나 멈추지 않습니다. 또한 재개는 커밋이 기준과 같다는 이유만으로 병합됐다고 보지 않습니다. 어느 worktree가 레인의 것인지 알 수 없으면 `lane-attribution-unconfirmed`로 멈춥니다. 다른 브랜치나 reflog에 레인 작업을 담은 커밋이 있으면 `lane-work-elsewhere`로 멈춥니다. git이 답하지 않으면(시간 초과나 실행 실패) 레인을 다시 배정하지 않고 `git-unanswered`로 멈춥니다.
+
+**열린 intent가 남은 wave는 끝나지 않습니다.** wave의 어떤 verb에 result 없는 intent가 남아 있으면 `orchestrate journal append`는 그 wave의 `complete` 줄을 거부합니다. `orchestrate validate`는 그런 wave(`wave-complete-with-open-intent`)를 최신 줄이면 오류로, 이력이면 경고로 보고하고, `resume`은 경고로 읽습니다. wave를 끝내기 전에 열린 verb마다 result 줄을 남기십시오.
+
+**5.12.4 이하에서 배정한 레인에는 고정 정보가 없습니다.** 증거를 직접 확인한 뒤 `lane adopt`로 고정합니다.
+
+```sh
+speckiwi orchestrate lane adopt --run-id <id> --wave <n> --stage <n> \
+  --lane <lane> --worktree <path> --dry-run --json          # 확인할 내용만 보여 주고 쓰지 않음
+speckiwi orchestrate lane adopt --run-id <id> --wave <n> --stage <n> \
+  --lane <lane> --worktree <path> --json                    # 레인을 고정한 뒤 resume을 다시 실행
+```
+
+`adopt`는 조건이 모두 맞을 때만 레인을 고정합니다. 배정이 끝났어야 하고, 레인을 통합하거나 종결한 기록이 없어야 하며, 기준 뒤에 레인 작업을 담은 커밋이 어디에도(reflog 포함) 없어야 하고, worktree가 기준에 있는 레인 브랜치 위에 깨끗하고 잠기지 않은 상태로 있어야 합니다. 하나라도 어긋나면 어긋난 조건을 모두 알려 주고 아무것도 쓰지 않습니다. 이미 고정된 레인은 `already-pinned`로 거부하므로, adopt 두 개를 동시에 실행해도 둘 다 성공하지는 않습니다.
+
 그 밖의 `orchestrate`와 `workflow` 하위 명령은 사람이 아니라 스킬이 실행합니다. `speckiwi orchestrate --help`와 `speckiwi workflow --help`가 그 목록을 보여 줍니다.
 
 <a id="ko-less-common"></a>
@@ -1838,7 +1914,7 @@ speckiwi commands --json                    # 모든 명령과 그 인수, 옵�
 
 `diagnose`는 아무것도 바꾸지 않습니다. 해당 요구사항, 파일과 줄, `apply`가 쓸 대체 값을 나열합니다. `apply`에는 `--dry-run`이 없으므로 `diagnose` 결과를 읽고 커밋한 뒤에 실행하십시오. `apply`는 고친 요구사항마다 Change Notes 행도 하나씩 추가합니다. `upgrade`는 요구사항 본문 안의 참조를 고치지도 보고하지도 않습니다. 그래서 그런 참조를 찾는 도구는 이 두 명령뿐입니다.
 
-`repair references`는 요구사항 밖의 변화 때문에 낡은 참조를 고칩니다. `verified`를 포함한 모든 Status에서 쓸 수 있고, Status는 바꾸지 않습니다. `diagnose`는 아무것도 바꾸지 않습니다. `apply`에는 `--dry-run`이 없습니다. `apply`는 지정한 것만 고치고, 고친 요구사항마다 Change Notes 행을 하나씩 추가합니다. `--drop-traces-to`는 `links check`가 SRS-W081로 보고하는 행만 지우므로 `supersedes` 행은 남습니다. 관계를 유지하려면 먼저 `add-trace`로 후속 요구사항을 가리키는 행을 추가하십시오.
+`repair references`는 요구사항 밖의 변화 때문에 낡은 참조를 고칩니다. `verified`를 포함한 모든 Status에서 쓸 수 있고, Status는 바꾸지 않습니다. `diagnose`는 아무것도 바꾸지 않습니다. `apply`에는 `--dry-run`이 없습니다. `apply`는 지정한 것만 고치고, 고친 요구사항마다 Change Notes 행을 하나씩 추가합니다. `--drop-traces-to`는 `links check`가 SRS-W081로 보고하는 행만 지우므로 `supersedes` 행은 남습니다. 관계를 유지하려면 먼저 `add-trace`로 후속 요구사항을 가리키는 행을 추가하십시오. git 이력을 제때 읽지 못하면 `diagnose`는 그 경로에 `timedOut`을 표시하고 `historyTimedOut`에 개수를 셉니다. 이런 경로는 확인되지 않은 이동으로 보지 말고 다시 실행하십시오.
 
 `--moved-files`는 새 경로를 사용자에게 받지 않고 git에서 찾습니다. 파일 이름을 바꾼 커밋이나 스테이징한 이름 변경을 봅니다. 이동을 아직 커밋하지 않았으면 먼저 옛 경로와 새 경로를 모두 `git add` 하십시오. 옛 파일이 없고, 새 파일이 있고, 옮길 때마다 파일 이름이 그대로이거나 내용이 같을 때만 경로를 고칩니다. 그 밖의 낡은 경로는 `diagnose`가 이유와 함께 `unconfirmed`에 보여 주고, `apply`는 그대로 둡니다. git은 이동을 유사도로 판단하므로, `diagnose`가 짝지은 경로를 확인하십시오.
 
@@ -1863,13 +1939,13 @@ speckiwi doctor
 
 **`upgrade`가 하는 일.** `init`을 실행한 다음, `init`이 건드리지 않는 부분을 새 버전에 맞게 이전합니다.
 
-- [두 번째 `init`](#ko-init)과 마찬가지로 도구가 소유한 모든 것을 갱신합니다. 규칙 문서, 워크플로 블록, Claude와 Codex의 전역 스킬이 여기에 해당합니다(설치된 스킬에서 로컬로 고친 내용은 교체됩니다). MCP 서버 등록이 없으면 등록합니다.
+- [두 번째 `init`](#ko-init)과 마찬가지로 도구가 소유한 모든 것을 갱신합니다. 규칙 문서, 워크플로 블록, 이전 판이 설치한 pre-commit 실행기, Claude와 Codex의 전역 스킬이 여기에 해당합니다(설치된 스킬에서 로컬로 고친 내용은 교체됩니다). MCP 서버 등록이 없으면 등록합니다.
 - `Rules` 행이 없는 인덱스에 그 행을 추가합니다.
 - 이번 릴리스가 더는 배포하지 않는 규칙 문서를 가리키는 참조를 `AGENTS.md`와 `CLAUDE.md`에서 고쳐 씁니다. 각 참조는 `file:line`으로 보고합니다.
 - `docs/` 아래의 다른 파일에 있는 그런 참조는 고치지 않고 보고만 합니다. `docs/spec/`와 `docs/rule/` 안은 살펴보지 않습니다. 요구사항 본문에 있는 참조는 [`speckiwi repair rules-references diagnose`](#ko-less-common)로 찾으십시오.
 - 프로젝트를 자체 스킬 사본과 `.mcp.json` 항목에서 전역 구성으로 옮깁니다. 자세한 내용은 [아래](#ko-upgrade-move)에 있습니다.
 
-**절대 하지 않는 일.** scope 문서의 번호를 바꾸지 않고, `docs/spec/` 아래의 요구사항을 고치지 않으며, 기존 훅을 덮어쓰지 않습니다.
+**절대 하지 않는 일.** scope 문서의 번호를 바꾸지 않고, `docs/spec/` 아래의 요구사항을 고치지 않으며, 기존 `.git/hooks/pre-commit`을 덮어쓰지 않고, 사용자가 고친 훅 실행기를 바꾸지 않습니다.
 
 `upgrade`는 Claude와 Codex 스킬만 갱신합니다. OpenCode나 Hermes는 썼던 `speckiwi skills install` 명령을 다시 실행하십시오.
 
@@ -1934,7 +2010,7 @@ speckiwi remove --global --apply    # 이 프로젝트 대신 에이전트의 �
 | 스킬 옆의 `_shared/kiwi/` | 줄 끝을 빼면 패키지에 포함된 사본과 같고, 남은 스킬 중 어느 것도 쓰지 않는 공용 계약 파일 각각. `--dry-run`은 이 파일들을 나열하지 않음 | 패키지에 포함된 사본과 다른 경우 |
 | `.mcp.json` | **값과 관계없이** `speckiwi` 키. 다른 서버와 키는 남고, 파일은 절대 삭제하지 않음 | 파일이 `mcpServers` 맵을 가진 JSON 객체가 아닌 경우 |
 | `.claude/settings.json`, `.codex/hooks.json` | 추적 실행기를 실행하는 훅 항목. 그 결과 파일이 비었을 때만 파일도 삭제 | 파일이 올바른 JSON이 아니거나, 항목의 형태를 알아보지 못하는 경우 |
-| `.git/hooks/pre-commit`, `docs/.kiwi/hooks/*.mjs` | 설치기가 쓰는 내용과 바이트 단위로 같은 파일 | 사용자가 고친 경우 |
+| `.git/hooks/pre-commit`, `docs/.kiwi/hooks/*.mjs` | 설치기가 쓰는 내용과 바이트 단위로 같은 파일. `pre-commit.mjs`는 이전 판이 설치한 내용과 같을 때도 포함 | 사용자가 고친 경우 |
 | `AGENTS.md`, `CLAUDE.md` | 제목과 종료 표시로 경계가 정해진 워크플로 블록. 블록 말고 아무것도 남지 않으면 파일 자체. `AGENTS.md`를 지울 때 `@AGENTS.md`만 담은 `CLAUDE.md` | 블록에 종료 표시가 없는 경우 |
 
 `upgrade`와 달리 `remove`는 `.mcp.json` 키를 누가 썼는지 확인하지 않습니다. 사용자가 직접 바꾼 값도 제거됩니다.
