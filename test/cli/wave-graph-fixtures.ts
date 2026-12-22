@@ -19,6 +19,8 @@ export interface RequirementSpec {
   /** `FR-ARCH-<nnn>`. */
   readonly id: string;
   readonly title?: string;
+  /** The Requirement section's text. */
+  readonly statement?: string;
   readonly status?: string;
   readonly stability?: string;
   readonly target?: string;
@@ -51,7 +53,7 @@ function block(spec: RequirementSpec): string {
     "",
     "#### Requirement",
     "",
-    "The system shall do the thing.",
+    spec.statement ?? "The system shall do the thing.",
     "",
     "#### Rationale",
     "",

@@ -40,10 +40,10 @@ SKILL.md 에서 옮긴 절을 문장 그대로 담는다. 언제 읽는지는 SK
 | `out-of-scope-user-consent` | 설계 항목을 `out_of_scope` 로 배제, 또는 그래프 `scope.requirements` 가 제품 target 의 요구 일부만 남김, 또는 그래프 `scope.acs` 가 요구의 AC 일부만 남김 — `--auto` 라도 사용자 확인 | Phase 2.d / 승격 봉인 |
 | `decomposition-input-missing` | 설계도 없고 흡수할 입력도 없음 — 하한에서의 유일한 명시적 거부 | Phase 2.e |
 | `child-srs-needs-user-or-failed` | 직접 호출한 `/kiwi-srs` 또는 `/kiwi-srs-feasibility` 가 `NEEDS_USER` 또는 `FAILED` 반환 | Phase 2.a / 2.a′ / 3.c′ / 3.i′ |
-| `requirement-not-ready` | 파생 readiness 가 네 원인 중 하나를 보고 (요구 자신의 status·stability 가 디스패치 집합 밖 = `lifecycleReady` 거짓, 미충족 hard dependency = `hardDependenciesSatisfied` 거짓, 증거 드리프트 = `evidenceDrift`, 미검증 소유권 = `ownershipVerified` 거짓) | Phase 3.c′ |
+| `requirement-not-ready` | 파생 readiness 가 네 원인 중 하나를 보고 (요구 자신의 status·stability 가 디스패치 집합 밖 = `lifecycleReady` 거짓, 미충족 hard dependency = `hardDependenciesSatisfied` 거짓, 증거 드리프트 = `evidenceDrift`, 미검증 소유권 = `ownershipVerified` 거짓), 또는 `schedule waves` 가 요구 ID 를 두 블록이 가졌거나(`duplicated`) 그래프가 기록한 요구가 아니라고 봄(`identity-changed`) | Phase 3.c′ |
 | `schedule-cycle` | `depends_on` 사이클 때문에 `orchestrate schedule waves` 가 stage 를 계산하지 못함 | Phase 3.e |
 | `files-not-grounded` | wave 선언 항목의 `files[]`(`--sds` 면 SDS 의 Files · Test Plan 경로도)가 기존 경로의 오타로, 또는 `new: true` 로 선언했지만 이미 있는 경로로 판정됨 | Phase 3.e |
-| `lane-plan-drift` | 재계산한 stage 계획이 `lanes.lock.json` 과 불일치 — 선언 항목 digest 가 달라지거나, close-out 이 아직 손대지 않은(Status 가 `closed` 가 아니고 지워지지 않은) wave SDS 의 digest 가 달라짐 | Phase 3.e / resume |
+| `lane-plan-drift` | 재계산한 stage 계획이 `lanes.lock.json` 과 불일치 — 선언 항목 digest 가 달라지거나, close-out 이 아직 손대지 않은(Status 가 `closed` 가 아니고 지워지지 않은) wave SDS 의 digest 가 달라지거나, 끝나지 않은 wave 의 요구 ID 가 그래프가 기록한 요구를 더는 가리키지 않음 | Phase 3.e / resume |
 | `worker-touched-srs` | dispatch 전후 run root 의 `git status --porcelain docs/spec docs/sds` 가 다름 — 워커가 SRS 나 SDS 를 건드림 | Phase 3.g |
 | `serial-unit-failed` | wave 의 `verification_cmd` 가 같은 단위로 1회 재시도한 뒤에도 비-0 으로 끝남, 또는 wave 의 워커가 커밋을 만들지 않고 자기 `/kiwi-pm` 실행의 `docs/analysis/` 번들에 `intentionally_empty` 사유도 선언하지 않음, 또는 워커의 `/kiwi-pm` 이 `NEEDS_USER` 또는 `FAILED` 반환 | Phase 3.g / 3.h |
 | `lane-design-refuted` | 워커가 동결된 설계 항목을 기술대로 구현할 수 없다고 매니페스트로 보고 | Phase 3.g |

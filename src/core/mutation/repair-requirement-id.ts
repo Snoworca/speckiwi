@@ -19,6 +19,8 @@ import { checkRequirementIdAvailable, nextFreeRequirementId } from "./requiremen
 import { isRequirementType } from "../schema.js";
 import { CODE_AND_TEST_FILE_GLOBS, findTestFiles, type IgnoreRulesReason } from "../testing/test-citations.js";
 import { referenceOrigins, type ReferenceOrigin } from "./reference-origin.js";
+import { RELINK_STEPS } from "../orchestrator/requirement-identity.js";
+import { journaledRunArtifacts, type JournaledRunArtifacts, type RunArtifact } from "../orchestrator/run-artifacts.js";
 
 export interface RequirementOccurrenceIdentity {
   filePath: string;
@@ -530,7 +532,11 @@ async function assertFreshPlans(plans: PatchPlan[]): Promise<void> {
 export interface DiagnosedRequirementIdCollisionGroup extends RequirementIdCollisionGroup {
   codeReferences: RequirementReferenceLine[];
   historyReferences: RequirementReferenceLine[];
+  runReferences: RequirementRunReference[];
 }
+
+/** @req FR-NODE-366 AC-8 — a line of a journaled run's artifact that names the id. */
+export interface RequirementRunReference extends RequirementReferenceLine, Pick<RunArtifact, "runId" | "kind" | "open"> {}
 
 /** @req FR-NODE-313 AC-2 AC-3 — how the code and test files were found, and what to do with what they hold. */
 export interface RequirementIdCodeSearch {
@@ -550,6 +556,10 @@ function namingLines(files: ReadonlyArray<{ relativePath: string; lines: readonl
     .sort((left, right) => left.filePath.localeCompare(right.filePath) || left.line - right.line);
 }
 
+function runReferencesOf(artifacts: readonly RunArtifact[], id: string): RequirementRunReference[] {
+  return artifacts.flatMap((artifact) => namingLines([artifact], id).map((line) => ({ runId: artifact.runId, kind: artifact.kind, open: artifact.open, ...line })));
+}
+
 /** The code and test files `diagnose` and the apply follow-up search, each read whole. */
 async function codeAndTestFiles(root: ProjectRoot): Promise<{ search: Awaited<ReturnType<typeof findTestFiles>>; codeFiles: Array<{ relativePath: string; lines: string[] }> }> {
   // @req FR-NODE-313 AC-2 — the one ignore-aware search the test-sufficiency check uses, not a second walker.
@@ -567,7 +577,30 @@ async function codeAndTestFiles(root: ProjectRoot): Promise<{ search: Awaited<Re
 export interface RequirementIdCollisionRepairFollowUp {
   codeReferences: RequirementReferenceLine[];
   historyReferences: RequirementReferenceLine[];
+  /** @req FR-NODE-366 AC-8 */
+  runReferences: RequirementRunReference[];
   rewordedRequirements: Array<{ id: string; filePath: string; lines: number[] }>;
+}
+
+/** The repair never waits on the run journal, and an unread one never passes for one without runs. @req FR-NODE-366 AC-8 */
+function unreadableJournalWarning({ unreadable }: JournaledRunArtifacts, at: { filePath: string; line: number }): Diagnostic[] {
+  if (unreadable === undefined) return [];
+  return [diagnostic("SRS-W087", "warning", `the run journal could not be read (${unreadable}), so runReferences names no orchestrator run; look for the duplicate id in the work graphs of open runs by hand`, at)];
+}
+
+/** @req FR-NODE-366 AC-9 — an open run would go on under the old id, so the repair says how to relink it. */
+function openRunWarning(references: readonly RequirementRunReference[], input: RequirementIdCollisionRepairApplyInput, replacementId: string): Diagnostic[] {
+  const open = references.filter((reference) => reference.open);
+  if (open.length === 0) return [];
+  const runs = [...new Set(open.map((reference) => reference.runId))].join(", ");
+  return [
+    diagnostic(
+      "SRS-W087",
+      "warning",
+      `${open.length} lines of open orchestrator runs (${runs}) still name ${input.duplicateId} after the repair (followUp.runReferences). For each run that meant the renamed requirement, now ${replacementId}: ${RELINK_STEPS}. The tool edits no run artifact.`,
+      { filePath: input.keep.filePath, line: input.keep.headingLine }
+    )
+  ];
 }
 
 /**
@@ -617,7 +650,10 @@ async function repairFollowUp(
             { filePath: input.keep.filePath, line: input.keep.headingLine }
           )
         ];
-  return { followUp: { codeReferences, historyReferences, rewordedRequirements }, diagnostics };
+  const runs = await journaledRunArtifacts(root);
+  const runReferences = runReferencesOf(runs.artifacts, input.duplicateId);
+  const at = { filePath: input.keep.filePath, line: input.keep.headingLine };
+  return { followUp: { codeReferences, historyReferences, runReferences, rewordedRequirements }, diagnostics: [...diagnostics, ...openRunWarning(runReferences, input, plan.replacementId), ...unreadableJournalWarning(runs, at)] };
 }
 
 export async function diagnoseRequirementIdCollisions(root: ProjectRoot): Promise<{
@@ -629,20 +665,23 @@ export async function diagnoseRequirementIdCollisions(root: ProjectRoot): Promis
   const workspace = await parseWorkspace(root);
   const diagnostics = duplicateDiagnostics(workspace);
   const groups = toGroups(workspace, diagnostics);
-  const summary = summarizeDiagnostics(diagnostics);
   // @req FR-NODE-313 AC-5 — no duplicate, no code search: the answer is what it always was.
-  if (groups.length === 0) return { ok: true, value: { groups: [], written: false }, diagnostics, diagnosticsSummary: summary };
+  const [first] = groups;
+  if (first === undefined) return { ok: true, value: { groups: [], written: false }, diagnostics, diagnosticsSummary: summarizeDiagnostics(diagnostics) };
   const { search, codeFiles } = await codeAndTestFiles(root);
   const history = workspace.completedWorkLogFile ? [workspace.completedWorkLogFile] : [];
+  const runs = await journaledRunArtifacts(root);
+  const place = first.occurrences[0];
+  const reported = [...diagnostics, ...unreadableJournalWarning(runs, { filePath: place?.filePath ?? "docs/spec/00.index.md", line: place?.headingLine ?? 1 })];
   return {
     ok: true,
     value: {
-      groups: groups.map((group) => ({ ...group, codeReferences: namingLines(codeFiles, group.duplicateId), historyReferences: namingLines(history, group.duplicateId) })),
+      groups: groups.map((group) => ({ ...group, codeReferences: namingLines(codeFiles, group.duplicateId), historyReferences: namingLines(history, group.duplicateId), runReferences: runReferencesOf(runs.artifacts, group.duplicateId) })),
       codeSearch: { filesSearched: search.files.length, ignoreRules: search.ignoreRules, ignoreRulesReason: search.ignoreRulesReason, note: CODE_REFERENCES_NOTE },
       written: false
     },
-    diagnostics,
-    diagnosticsSummary: summary
+    diagnostics: reported,
+    diagnosticsSummary: summarizeDiagnostics(reported)
   };
 }
 

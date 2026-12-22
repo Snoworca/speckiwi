@@ -5,7 +5,7 @@
 // v1.3.0 plus 05 §4.2's v1.4.0 additions, carrying only the transition table from the deferred
 // multiroot branch (06 audit ruling A2). Line parsing comes from the existing workflow JSONL reader
 // rather than a second implementation.
-import { parseWorkflowJsonl } from "../workflow/jsonl.js";
+import { parseWorkflowJsonl, type WorkflowJsonlParseResult } from "../workflow/jsonl.js";
 import type { Diagnostic, ProjectRoot } from "../types.js";
 import {
   DEFAULT_ENGINE,
@@ -130,14 +130,37 @@ export async function listJournalRunIds(root: ProjectRoot, options: Omit<ParseWa
   return [...lastLine.entries()].sort((left, right) => right[1] - left[1]).map(([runId]) => runId);
 }
 
-export async function parseWavesJournal(root: ProjectRoot, options: ParseWavesJournalOptions): Promise<WavesJournalView> {
-  const relativePath = options.relativePath ?? WAVES_JOURNAL_PATH;
-  const parsed = await parseWorkflowJsonl(root, relativePath, {
+/** The journal's lines, before they are told apart by run and engine. */
+function readJournalLines(root: ProjectRoot, relativePath: string): Promise<WorkflowJsonlParseResult> {
+  return parseWorkflowJsonl(root, relativePath, {
     // @req FR-NODE-125 — append-only keying: many lines per run is the contract here, so a duplicate
     // `${skill}|${run_id}` key is not a defect and a CORRECTION chain is not resolved.
     eventKeying: "none",
     supportedSchemaVersions: [...WAVES_SCHEMA_VERSIONS]
   });
+}
+
+export async function parseWavesJournal(root: ProjectRoot, options: ParseWavesJournalOptions): Promise<WavesJournalView> {
+  return runView(await readJournalLines(root, options.relativePath ?? WAVES_JOURNAL_PATH), options);
+}
+
+/** Every run of the journal under either engine, from one read of the file. @req FR-NODE-366 AC-8 */
+export async function parseAllWavesJournalRuns(root: ProjectRoot): Promise<WavesJournalView[]> {
+  const parsed = await readJournalLines(root, WAVES_JOURNAL_PATH);
+  const runs = new Map<string, Pick<ParseWavesJournalOptions, "runId" | "engine"> & { entries: WorkflowJsonlParseResult["entries"] }>();
+  for (const entry of parsed.entries) {
+    const event = entry.event as WavesEvent | null;
+    if (typeof event?.run_id !== "string") continue;
+    const engine = engineOf(event);
+    const key = `${engine} ${event.run_id}`;
+    const run = runs.get(key) ?? { runId: event.run_id, engine, entries: [] };
+    run.entries.push(entry);
+    runs.set(key, run);
+  }
+  return [...runs.values()].map((run) => runView({ ...parsed, entries: run.entries }, run));
+}
+
+function runView(parsed: WorkflowJsonlParseResult, options: Pick<ParseWavesJournalOptions, "runId" | "engine">): WavesJournalView {
 
   const lines: WavesEvent[] = [];
   const includedLineNumbers = new Set<number>();

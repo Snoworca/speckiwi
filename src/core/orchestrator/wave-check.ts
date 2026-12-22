@@ -11,10 +11,11 @@ import { boundDiagnostics, type DiagnosticsTruncation } from "../query/summary.j
 import { requirementDependencyIds } from "../requirement-dependency.js";
 import { redactSecrets } from "../secret-patterns.js";
 import { compareStrings } from "./conflict.js";
-import { sameWave, waveNumber, type WavesEvent } from "./journal-schema.js";
+import { COMPLETION_STATUS, sameWave, waveNumber, type WavesEvent } from "./journal-schema.js";
 import { computeLanePlan, DEFAULT_LANE_CAP } from "./lane-plan.js";
+import { RELINK_STEPS, requirementNaming, type IdentityRecord } from "./requirement-identity.js";
 import { parseWorkGraph, type CompletionAction, type WorkGraph } from "./wave-declaration.js";
-import { ancestorsOf, recordsById, splitRef } from "./work-graph-state.js";
+import { ancestorsOf, linesByWave, recordsById, splitRef } from "./work-graph-state.js";
 
 /** Diagnostics returned without `allDiagnostics`. @req FR-NODE-246 AC-12 */
 export const WAVE_CHECK_DIAGNOSTICS_LIMIT = 50;
@@ -23,7 +24,7 @@ export const WAVE_CHECK_DIAGNOSTICS_LIMIT = 50;
 export const MESSAGE_PLACEHOLDERS = ["{run_id}", "{wave}", "{title}", "{purpose}", "{acs_done}", "{acs_total}", "{github_issues}", "{completed_at}"] as const;
 
 /** What the check reads of a requirement record. */
-export type CheckRecord = Pick<RequirementRecord, "id" | "target" | "status" | "stability"> & {
+export type CheckRecord = Pick<RequirementRecord, "id" | "target" | "status" | "stability"> & IdentityRecord & {
   readonly acceptanceCriteria: readonly AcceptanceCriterion[];
   readonly expiredAcceptanceCriteria?: readonly ExpiredAcceptanceCriterion[];
   readonly traceLinks: readonly TraceLink[];
@@ -214,6 +215,33 @@ function requirementDiagnostics(graph: WorkGraph, byId: ReadonlyMap<string, Chec
   return found;
 }
 
+/**
+ * Every ID a node still to be completed names: held by two blocks, naming another requirement than the
+ * graph recorded, or left out of the record. @req FR-NODE-366 AC-3 AC-4 AC-5
+ */
+function identityDiagnostics(graph: WorkGraph, records: readonly CheckRecord[], journal: readonly WavesEvent[] | null): Diagnostic[] {
+  const lines = linesByWave(journal ?? []);
+  const pending = graph.nodes.filter((node) => lines.get(node.order)?.latest.status !== COMPLETION_STATUS);
+  return [...holdersOf({ ...graph, nodes: pending }, (node) => node.requirements)].flatMap(([requirement, nodes]): Diagnostic[] => {
+    const naming = requirementNaming(requirement, graph.requirementIdentities, records);
+    if (naming.state === "duplicated") {
+      const message = `${requirement} in ${nodes.join(", ")} is held by ${naming.places.length} requirement blocks (${naming.places.join(", ")}), so the reference is ambiguous; repair the collision with speckiwi repair requirement-id-collisions, then ${RELINK_STEPS}`;
+      return [finding("requirement-duplicated", "error", message, { nodes, places: naming.places }, requirement)];
+    }
+    if (naming.state === "changed") {
+      const { recorded, current, nowNamed } = naming;
+      const now = nowNamed.length === 0 ? "no requirement holds the recorded title and statement now" : `that requirement is now ${nowNamed.join(", ")}`;
+      const message = `${requirement} in ${nodes.join(", ")} was "${recorded.title}" when the graph was written and is "${current.title}" now; ${now}. To go on, ${RELINK_STEPS}`;
+      return [finding("requirement-identity-changed", "error", message, { nodes, recordedTitle: recorded.title, currentTitle: current.title, nowNamed }, requirement)];
+    }
+    if (naming.state === "unrecorded") {
+      const message = `requirement_identities has no entry for ${requirement}, so a later ID repair would go unseen; add the entry in details`;
+      return [finding("requirement-identity-missing", "warning", message, { nodes, entry: naming.entry }, requirement)];
+    }
+    return [];
+  });
+}
+
 const PLACEHOLDER = /\{[^{}]*\}/g;
 
 /** Placeholders of one declared action list that the closed list does not hold. */
@@ -293,7 +321,7 @@ export function checkWorkGraph(input: WaveCheckInput): WaveCheckReport {
   if (parsed.ok) {
     const graph = parsed.graph;
     const byId = recordsById(input.records);
-    found.push(...partitionDiagnostics(graph, byId), ...requirementDiagnostics(graph, byId), ...actionDiagnostics(graph));
+    found.push(...partitionDiagnostics(graph, byId), ...requirementDiagnostics(graph, byId), ...identityDiagnostics(graph, input.records, input.journal), ...actionDiagnostics(graph));
     if (input.journal !== null) found.push(...journalDiagnostics(graph, input.journal));
     stages = stagePreview(graph, input.sdsWriteSets, input.laneCap ?? DEFAULT_LANE_CAP);
   }

@@ -35,6 +35,7 @@ import {
 import { appendUtf8LineAndSync } from "../../core/workflow/mutation.js";
 import { RequirementNotReadyError, assertRequirementsReady, parseRequirementSnapshot } from "../../core/orchestrator/readiness.js";
 import { computeInvariantDigest, readCard, stampCard, validateCard, writeCard, resumeCardPath, type ResumeCard } from "../../core/orchestrator/resume-card.js";
+import { requirementsNotReady } from "../../core/orchestrator/requirements-not-ready.js";
 import { computeResumeState, reconciliationLanes, retiredRunMarkers, type DriftInputs, type GitFacts } from "../../core/orchestrator/resume.js";
 import { computeRoute } from "../../core/orchestrator/route.js";
 import {
@@ -1259,30 +1260,6 @@ function declaredWaveId(runId: string, entry: WaveDeclarationEntry): string {
   return `${runId}-${entry.wave}`;
 }
 
-/**
- * The planned entries' requirements that are not ready: absent from the SRS, `draft` or `deprecated`,
- * or `discarded`. @req FR-NODE-216 AC-10
- */
-function requirementsNotReady(workspace: ParsedWorkspace, entries: readonly WaveDeclarationEntry[]): Array<Record<string, string>> {
-  const byId = new Map(workspace.records.map((record) => [record.id, record]));
-  const notReady: Array<Record<string, string>> = [];
-  for (const entry of entries) {
-    for (const requirement of entry.requirements) {
-      const record = byId.get(requirement);
-      const reason =
-        record === undefined
-          ? "missing"
-          : record.status === "discarded"
-            ? "status-discarded"
-            : record.stability === "draft" || record.stability === "deprecated"
-              ? `stability-${record.stability}`
-              : null;
-      if (reason !== null) notReady.push({ wave: entry.wave, requirement, reason });
-    }
-  }
-  return notReady;
-}
-
 /** The SDS files a declaration entry names, checked as `--sds` checks them. @req FR-NODE-216 AC-5 */
 async function declaredSdsFiles(root: string, workspace: ParsedWorkspace, entry: WaveDeclarationEntry): Promise<CheckedSds[]> {
   const files: CheckedSds[] = [];
@@ -1308,7 +1285,7 @@ async function declaredSchedule(command: Command, root: string, options: Record<
   if (unallocated !== undefined) throw new OperationalError(`${unallocated.wave} is ready to plan but declares no requirements`);
 
   const workspace = await parseWorkspace({ root });
-  const notReady = requirementsNotReady(workspace, readiness.ready);
+  const notReady = requirementsNotReady(workspace.records, readiness.ready, declaration.requirementIdentities);
   if (notReady.length > 0) return refuse("requirement-not-ready", notReady);
 
   const waves: ScheduledWave[] = [];

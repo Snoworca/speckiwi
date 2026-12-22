@@ -11,6 +11,7 @@ import type { RequirementRecord } from "../types.js";
 import { compareStrings } from "./conflict.js";
 import { groundFiles, groundingHint, isGroundingRefusal, readDeclaredFile, type GroundingVerdict } from "./grounding.js";
 import { findDependencyCycle } from "./lane-plan.js";
+import { requirementIdentityOf, type RequirementIdentities, type RequirementIdentity } from "./requirement-identity.js";
 import { WORK_GRAPH_SCHEMA_VERSION, type WorkGraphScope } from "./wave-declaration.js";
 
 /** One requirement as the proposal reads it. Lists may hold IDs outside the set; they are ignored. */
@@ -23,6 +24,8 @@ export interface ProposalRequirement {
   readonly dependsOn: readonly string[];
   /** Every requirement ID its text names; those a `depends_on` row carries are not soft citations. */
   readonly cites: readonly string[];
+  /** What the ID names, which the draft records. @req FR-NODE-366 AC-2 */
+  readonly identity?: RequirementIdentity;
 }
 
 /** The draft's scope is the graph's scope. @req FR-NODE-247 AC-14 */
@@ -84,6 +87,7 @@ export interface DraftWorkGraph {
   readonly run_id: string;
   readonly title: string;
   readonly scope: ProposalScope;
+  readonly requirement_identities?: RequirementIdentities;
   readonly nodes: readonly DraftNode[];
   readonly edges: readonly DraftEdge[];
 }
@@ -249,7 +253,8 @@ export function proposalRequirementsOf(records: readonly ProposalRecord[], scope
       // @req FR-NODE-247 AC-14 — a listed scope keeps only its criteria, so nodes and caps see no others.
       acs: record.acceptanceCriteria.map((criterion) => criterion.id).filter((acId) => listed === null || listed.has(`${record.id} ${acId}`)),
       dependsOn: sortedDistinct(requirementDependencyIds(record)),
-      cites: citedIds(record)
+      cites: citedIds(record),
+      identity: requirementIdentityOf(record)
     }))
     .sort((left, right) => compareStrings(left.id, right.id));
   return { ok: true, requirements };
@@ -615,6 +620,8 @@ export function proposeWaves(input: WaveProposalInput): WaveProposal {
   const ordered = layeredOrder([...unitByKey.keys()], unitGraph(units, byId)).map((key) => unitByKey.get(key) as Unit);
   const waveOf = new Map(ordered.map((unit, index) => [unit.key, index + 1]));
   const scope = canonicalScope(input.scope);
+  // @req FR-NODE-366 AC-2
+  const identities = [...input.requirements].sort((left, right) => compareStrings(left.id, right.id)).flatMap((entry) => (entry.identity === undefined ? [] : [[entry.id, entry.identity] as const]));
   return {
     ok: true,
     graph: {
@@ -622,6 +629,7 @@ export function proposeWaves(input: WaveProposalInput): WaveProposal {
       run_id: input.runId,
       title: graphTitle(scope),
       scope,
+      ...(identities.length === 0 ? {} : { requirement_identities: Object.fromEntries(identities) }),
       nodes: ordered.map((unit, index) => draftNode(`wave-${index + 1}`, requirementOrder(unit, components, byId), unit, byId, newFilesOf)),
       edges: draftEdges(ordered, waveOf, byId)
     },

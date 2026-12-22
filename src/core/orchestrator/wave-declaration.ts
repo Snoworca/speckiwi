@@ -10,6 +10,7 @@ import { canonicalJson } from "./canonical-json.js";
 import { compareStrings } from "./conflict.js";
 import { COMPLETION_STATUS, DONE_WHEN_ID, ENGINES, waveNumber, type EventStatus } from "./journal-schema.js";
 import { findDependencyCycle } from "./lane-plan.js";
+import type { RequirementIdentities } from "./requirement-identity.js";
 import { readDeclaredFile } from "./grounding.js";
 import { normalisedPath } from "../sds/lite-sds.js";
 import { REQUIREMENT_ID_SOURCE } from "../testing/test-citations.js";
@@ -41,6 +42,8 @@ export interface WaveDeclarationEntry {
 /** The entries in ascending `n`. */
 export interface WaveDeclaration {
   readonly waves: readonly WaveDeclarationEntry[];
+  /** What each requirement ID named when a 2.0.0 graph was written; absent when it records none. @req FR-NODE-366 AC-1 */
+  readonly requirementIdentities?: RequirementIdentities;
 }
 
 /** The gates a parse refusal names; `null` for a shape error that belongs to no gate. */
@@ -295,6 +298,8 @@ export interface WorkGraph {
   readonly engine?: string;
   readonly prd?: string;
   readonly defaultOnComplete?: readonly CompletionAction[];
+  /** @req FR-NODE-366 AC-1 */
+  readonly requirementIdentities?: RequirementIdentities;
   /** In ascending `n`. */
   readonly nodes: readonly WorkGraphNode[];
   /** In declared order. */
@@ -306,7 +311,7 @@ export interface WorkGraph {
 export type WorkGraphParse = { readonly ok: true; readonly graph: WorkGraph } | WaveDeclarationRefusal;
 
 const GRAPH_REQUIRED_KEYS = ["schema_version", "run_id", "title", "scope", "nodes", "edges"] as const;
-const GRAPH_KEYS = [...GRAPH_REQUIRED_KEYS, "engine", "prd", "defaults"] as const;
+const GRAPH_KEYS = [...GRAPH_REQUIRED_KEYS, "engine", "prd", "defaults", "requirement_identities"] as const;
 const NODE_REQUIRED_KEYS = ["wave", "title", "purpose", "acs", "done_when", "files"] as const;
 const NODE_KEYS = [...NODE_REQUIRED_KEYS, "description", "github_issues", "cautions", "on_complete", "sds", "verification_cmd", "test_kind"] as const;
 const EDGE_KEYS = ["from", "to", "reason"] as const;
@@ -519,6 +524,21 @@ function dependenciesOfEdges(
   return { dependsOn, edges };
 }
 
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/** `requirement_identities`, or the message naming what is wrong. @req FR-NODE-366 AC-1 */
+function readIdentities(value: unknown): RequirementIdentities | string {
+  if (!isRecord(value)) return "requirement_identities must be an object of {title, statement} by requirement ID";
+  for (const [id, identity] of Object.entries(value)) {
+    const at = `requirement_identities.${id}`;
+    if (!REQUIREMENT_ID.test(id)) return `${at} is not named by a requirement ID`;
+    if (!isRecord(identity) || unknownKey(identity, ["title", "statement"]) !== undefined) return `${at} must be {title, statement}`;
+    if (!nonEmptyText(identity.title)) return `${at}.title must be a non-empty string`;
+    if (typeof identity.statement !== "string" || !SHA256.test(identity.statement)) return `${at}.statement must be the sha256 of the requirement statement, 64 lowercase hexadecimal digits`;
+  }
+  return value as RequirementIdentities;
+}
+
 /** The top level of a 2.0.0 document, or the message naming what is wrong. @req FR-NODE-244 AC-1, AC-5 */
 function graphTopLevelProblem(value: Record<string, unknown>): string | null {
   const missing = missingKey(value, GRAPH_REQUIRED_KEYS);
@@ -549,6 +569,9 @@ export function parseWorkGraph(value: unknown): WorkGraphParse {
   const defaults = value.defaults as Record<string, unknown> | undefined;
   const defaultOnComplete = defaults?.on_complete === undefined ? undefined : readActions(defaults.on_complete, "defaults.on_complete");
   if (typeof defaultOnComplete === "string") return refused(defaultOnComplete);
+  const identities = value.requirement_identities === undefined ? undefined : readIdentities(value.requirement_identities);
+  if (typeof identities === "string") return refused(identities);
+  const recorded = identities === undefined ? {} : { requirementIdentities: identities };
   if (!Array.isArray(value.nodes)) return refused("the work graph needs a nodes list");
 
   const raw: RawEntry[] = [];
@@ -581,9 +604,10 @@ export function parseWorkGraph(value: unknown): WorkGraphParse {
       ...(value.engine === undefined ? {} : { engine: value.engine as string }),
       ...(value.prd === undefined ? {} : { prd: value.prd as string }),
       ...(defaultOnComplete === undefined ? {} : { defaultOnComplete }),
+      ...recorded,
       nodes,
       edges: edges.edges,
-      declaration: declared.declaration
+      declaration: { ...declared.declaration, ...recorded }
     }
   };
 }

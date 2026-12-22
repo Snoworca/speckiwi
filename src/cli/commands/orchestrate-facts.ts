@@ -22,10 +22,12 @@ import {
   type LanePin
 } from "../../core/orchestrator/resume.js";
 import { routeLockDigest, routeProbeDigest, type RouteLock } from "../../core/orchestrator/route-lock.js";
-import { declarationEntryDigest, parseWaveDeclaration } from "../../core/orchestrator/wave-declaration.js";
+import { RELINK_STEPS, requirementNaming } from "../../core/orchestrator/requirement-identity.js";
+import { declarationEntryDigest, parseWaveDeclaration, type WaveDeclaration } from "../../core/orchestrator/wave-declaration.js";
 import type { WavesJournalView } from "../../core/orchestrator/waves-journal.js";
 import { sameWave, waveNumber, type WavesEvent } from "../../core/orchestrator/journal-schema.js";
 import { computeRunProgress } from "../../core/orchestrator/waves-validate.js";
+import { parseWorkspace } from "../../core/parser/workspace-parser.js";
 import { git } from "../../core/root-facts.js";
 
 // @req FR-NODE-216 AC-6, FR-NODE-217 AC-2 — the git facts the orchestrate verbs collect themselves.
@@ -102,6 +104,27 @@ function trailingWaveNumber(waveId: string): number | null {
 }
 
 /**
+ * The planned, not yet complete waves whose requirement ID is held by two blocks or no longer names what
+ * the graph recorded, one phrase per ID. @req FR-NODE-366 AC-7
+ */
+async function repointedRequirements(root: string, runId: string, declaration: WaveDeclaration, planned: ReadonlySet<string>, completeWaves: ReadonlySet<number>): Promise<string[]> {
+  const entries = declaration.waves.filter((entry) => planned.has(`${runId}-${entry.wave}`) && !completeWaves.has(entry.order));
+  if (entries.length === 0) return [];
+  const { records } = await parseWorkspace({ root });
+  return entries.flatMap((entry) =>
+    entry.requirements.flatMap((requirement) => {
+      const naming = requirementNaming(requirement, declaration.requirementIdentities, records);
+      const at = `${runId}-${entry.wave} `;
+      if (naming.state === "duplicated") return [`${at}names ${requirement}, which ${naming.places.join(" and ")} both hold: repair the collision with speckiwi repair requirement-id-collisions; if the run meant the renamed requirement, ${RELINK_STEPS}`];
+      if (naming.state === "missing" && declaration.requirementIdentities !== undefined) return [`${at}names ${requirement}, which no requirement holds now: ${RELINK_STEPS}`];
+      if (naming.state !== "changed") return [];
+      const now = naming.nowNamed.length === 0 ? "" : ` (now ${naming.nowNamed.join(", ")})`;
+      return [`${at}names ${requirement}, planned as "${naming.recorded.title}"${now}, which is "${naming.current.title}" now: ${RELINK_STEPS}`];
+    })
+  );
+}
+
+/**
  * Digest 3's two sides, read from the stage lock the card names and from the files that lock was
  * computed from. @req FR-NODE-217 AC-2, FR-NODE-216 AC-7
  */
@@ -136,12 +159,14 @@ async function laneInputs(
   }
 
   let nowDeclaration: Record<string, string> | undefined;
+  let repointed: string[] = [];
   if (recordedDeclaration !== undefined) {
     nowDeclaration = {};
     const parsed = typeof body.declaration === "string" ? parseWaveDeclaration(await readJsonOrNull(root, body.declaration)) : null;
     for (const entry of parsed?.ok === true ? parsed.declaration.waves : []) {
       nowDeclaration[`${runId}-${entry.wave}`] = declarationEntryDigest(entry);
     }
+    if (parsed?.ok === true) repointed = await repointedRequirements(root, runId, parsed.declaration, new Set(Object.keys(recordedDeclaration)), completeWaves);
   }
 
   return {
@@ -151,7 +176,7 @@ async function laneInputs(
       depends: (isRecord(body.depends) ? body.depends : {}) as Record<string, string[]>,
       laneCap: typeof body.lane_cap === "number" ? body.lane_cap : 0
     },
-    recomputedLaneInputDigests: { sdsDigests: nowSds, closedOutWaves, ...(nowDeclaration === undefined ? {} : { declarationDigests: nowDeclaration }) }
+    recomputedLaneInputDigests: { sdsDigests: nowSds, closedOutWaves, repointedRequirements: repointed, ...(nowDeclaration === undefined ? {} : { declarationDigests: nowDeclaration }) }
   };
 }
 

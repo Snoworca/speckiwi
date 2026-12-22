@@ -171,6 +171,8 @@ export interface RecomputedLaneInputDigests {
    * is drift; the declaration file outlives the run, so no wave is skipped as closed out.
    */
   declarationDigests?: Record<string, string>;
+  /** The planned waves' requirement IDs that name another requirement now, one phrase each with its way out. @req FR-NODE-366 AC-7 */
+  repointedRequirements?: string[];
 }
 
 export interface LockDigests {
@@ -601,13 +603,18 @@ function computeDrift(view: WavesJournalView, card: ResumeCard, driftInputs: Dri
         .map(([wave]) => `${wave} (declaration entry)`)
     )
     .sort();
-  const planDrift = driftedWaves.length > 0;
+  // @req FR-NODE-366 AC-7
+  const planProblems = [
+    ...(driftedWaves.length > 0 ? [`the declared inputs of ${driftedWaves.join(", ")} no longer digest as the lanes lock recorded`] : []),
+    ...(now.repointedRequirements ?? [])
+  ];
+  const planDrift = planProblems.length > 0;
   digests.push({
     index: 3,
     outcome: planDrift ? "drift" : "match",
     gate: planDrift ? "lane-plan-drift" : null,
     detail: planDrift
-      ? `the declared inputs of ${driftedWaves.join(", ")} no longer digest as the lanes lock recorded`
+      ? planProblems.join("; ")
       : "every recorded SDS of a wave not yet closed out still digests the same"
   });
 

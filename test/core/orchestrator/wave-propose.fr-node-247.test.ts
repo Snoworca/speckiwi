@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseWaveDeclaration } from "../../../src/core/orchestrator/wave-declaration.js";
 import { NEW_FILE_HINT } from "../../../src/core/orchestrator/grounding.js";
+import { requirementIdentityOf } from "../../../src/core/orchestrator/requirement-identity.js";
 import {
   proposalRequirementsOf,
   proposeWaves,
@@ -134,7 +135,8 @@ describe("FR-NODE-247 orchestrate wave propose", () => {
       title: "one",
       acs: ["AC-1", "AC-3"],
       dependsOn: ["FR-OUT-9", "FR-X-2"],
-      cites: ["FR-OUT-9", "FR-X-1", "FR-X-2", "FR-X-3", "FR-X-4"]
+      cites: ["FR-OUT-9", "FR-X-1", "FR-X-2", "FR-X-3", "FR-X-4"],
+      identity: requirementIdentityOf(records[0] as ProposalRecord)
     });
 
     const named = selected(proposalRequirementsOf(records, { requirements: ["FR-X-5", "FR-X-2"] }));

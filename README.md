@@ -213,6 +213,7 @@ In the `tdd` work mode, `kiwi-tdd` takes one step through the TDD First cycle in
 - Each wave gets one worker in its own git worktree. The worker runs `kiwi-pm --req-filter` over the wave's requirements and reviews its own commits.
 - A wave is ready when it is not complete and every wave it depends on is complete. `speckiwi orchestrate wave status --waves <file>` lists the ready waves.
 - `speckiwi orchestrate schedule waves --waves <file> --run-id <id>` plans the ready waves into stages. The waves of a stage whose `files` do not overlap run in parallel, up to `--lanes N` at a time (default 4). A wave that declares no `files` runs alone in its stage.
+- The draft from `speckiwi orchestrate wave propose` records in `requirement_identities` which requirement each ID named. If an ID in an unfinished wave is held by two requirements, or names another requirement after an ID collision repair, `wave check`, `schedule waves` and `resume` refuse to go on and list the steps that relink the run. A declaration file without the record is still checked for duplicated IDs.
 - Only the host checkout writes the SRS. After the workers finish, the host merges, verifies and promotes each wave in turn, then moves to the next stage.
 - `--serial`, or asking for "one at a time", runs every parallel step one after another instead: workers, SDS authors, investigators and verifiers. The code path is the same.
 - `speckiwi orchestrate resume` reports where an interrupted `kiwi-orchestrator` run picks up. It reads the git state itself and, without `--run-id`, chooses the latest run that is neither complete nor aborted. `kiwi-wave-master` keeps no resume card; it resumes from `speckiwi orchestrate wave status --engine kiwi-wave-master`.
@@ -644,7 +645,7 @@ speckiwi repair requirement-id-collisions plan --duplicate-id <id> \
 speckiwi repair requirement-id-collisions apply --plan .kiwi/id-repair.json --json
 ```
 
-`diagnose` also lists the code and test lines and the lines of the split completed-work history file that cite the duplicate ID (`codeReferences`, `historyReferences`). They are reported only and never edited, because such a line can mean either requirement. The kept block's own lines stay as they are and the renamed block's lines follow the rename; any other line naming the ID is yours to map in the plan: rewrite it with `--reference-edit` (MCP `referenceEdits`), adding `occurrence` (`"all"` or a match number) when its `from` text matches more than once on the line, or confirm it names the kept requirement with `--keep-reference` (MCP `keepReferences`).
+`diagnose` also lists the code and test lines and the lines of the split completed-work history file that cite the duplicate ID (`codeReferences`, `historyReferences`), and the work graphs, SDS files and resume cards of orchestrator runs that name it (`runReferences`). They are reported only and never edited, because such a line can mean either requirement. The kept block's own lines stay as they are and the renamed block's lines follow the rename; any other line naming the ID is yours to map in the plan: rewrite it with `--reference-edit` (MCP `referenceEdits`), adding `occurrence` (`"all"` or a match number) when its `from` text matches more than once on the line, or confirm it names the kept requirement with `--keep-reference` (MCP `keepReferences`).
 
 Parallel worktrees can avoid the collision: when they agree their numbers beforehand, pass the agreed free number to `add_requirement` as `requirementId` (CLI `--requirement-id`). It is checked against the current checkout only. A number that another requirement's text already mentions counts as used and is refused, so create the requirement first and add the reference to it afterwards. When the reference is already written inside another requirement block, check each such line and name it with `acceptMentions` (CLI `--accept-mention <file:line>`, repeatable); only those lines are accepted, and a heading or a mention outside every requirement block still refuses the number.
 
@@ -1279,6 +1280,7 @@ flowchart TD
 - 각 wave는 자기 git worktree에서 워커 하나를 받습니다. 워커는 wave의 요구사항에 대해 `kiwi-pm --req-filter`를 실행하고, 자기 커밋을 스스로 리뷰합니다.
 - 완료되지 않았고 의존하는 wave가 모두 완료된 wave는 준비된 상태입니다. `speckiwi orchestrate wave status --waves <file>`가 준비된 wave를 나열합니다.
 - `speckiwi orchestrate schedule waves --waves <file> --run-id <id>`가 준비된 wave를 stage로 계획합니다. 한 stage 안에서 `files`가 겹치지 않는 wave들은 한 번에 `--lanes N`개까지(기본 4) 병렬로 실행됩니다. `files`를 선언하지 않은 wave는 자기 stage에서 혼자 실행됩니다.
+- `speckiwi orchestrate wave propose`가 만드는 초안은 각 ID가 어느 요구사항을 가리켰는지 `requirement_identities`에 기록합니다. 끝나지 않은 wave의 ID를 두 요구사항이 함께 쓰고 있거나, ID 충돌을 복구한 뒤 그 ID가 다른 요구사항을 가리키게 되면 `wave check`, `schedule waves`, `resume`이 진행을 거부하고 실행을 다시 연결하는 순서를 알려 줍니다. 이 기록이 없는 선언 파일도 중복 ID는 검사합니다.
 - SRS는 호스트 체크아웃만 씁니다. 워커가 끝나면 호스트가 wave를 하나씩 병합하고, 검증하고, 승격한 뒤 다음 stage로 넘어갑니다.
 - `--serial`을 주거나 "하나씩 해줘"라고 요청하면, 병렬로 돌던 모든 단계를 차례로 하나씩 실행합니다. 워커, SDS 작성자, 조사자, 검증자가 모두 여기에 해당합니다. 코드 경로는 같습니다.
 - `speckiwi orchestrate resume`은 중단된 `kiwi-orchestrator` 실행이 어디서부터 이어지는지 보고합니다. git 상태는 스스로 읽습니다. `--run-id`가 없으면 완료되지도 중단되지도 않은 가장 최근 실행을 고릅니다. `kiwi-wave-master`는 재개 카드를 두지 않으며, `speckiwi orchestrate wave status --engine kiwi-wave-master`를 보고 재개합니다.
@@ -1710,7 +1712,7 @@ speckiwi repair requirement-id-collisions plan --duplicate-id <id> \
 speckiwi repair requirement-id-collisions apply --plan .kiwi/id-repair.json --json
 ```
 
-`diagnose`는 중복 ID를 인용한 코드·테스트 줄과 분리된 완료 이력 파일의 줄도 함께 보여 줍니다(`codeReferences`, `historyReferences`). 이런 줄은 어느 요구사항을 뜻하는지 알 수 없으므로 보고만 하고 고치지 않습니다. 유지하는 블록 안의 줄은 그대로 두고, 이름을 바꾸는 블록 안의 줄은 새 ID를 따라갑니다. 그 밖에 ID를 적은 줄은 계획에서 직접 정합니다. `--reference-edit`(MCP `referenceEdits`)로 고치되, 그 줄에서 `from` 문자열이 여러 번 맞으면 `occurrence`(`"all"` 또는 몇 번째인지)를 줍니다. 유지하는 요구사항을 가리키는 줄이면 `--keep-reference`(MCP `keepReferences`)로 확인합니다.
+`diagnose`는 중복 ID를 인용한 코드·테스트 줄과 분리된 완료 이력 파일의 줄도 함께 보여 줍니다(`codeReferences`, `historyReferences`). 오케스트레이터 실행의 작업 그래프, SDS 파일, 재개 카드에서 그 ID를 적은 줄은 `runReferences`로 보여 줍니다. 이런 줄은 어느 요구사항을 뜻하는지 알 수 없으므로 보고만 하고 고치지 않습니다. 유지하는 블록 안의 줄은 그대로 두고, 이름을 바꾸는 블록 안의 줄은 새 ID를 따라갑니다. 그 밖에 ID를 적은 줄은 계획에서 직접 정합니다. `--reference-edit`(MCP `referenceEdits`)로 고치되, 그 줄에서 `from` 문자열이 여러 번 맞으면 `occurrence`(`"all"` 또는 몇 번째인지)를 줍니다. 유지하는 요구사항을 가리키는 줄이면 `--keep-reference`(MCP `keepReferences`)로 확인합니다.
 
 병렬 워크트리는 충돌을 미리 피할 수 있습니다. 번호를 미리 합의했다면 합의한 빈 번호를 `add_requirement`의 `requirementId`(CLI `--requirement-id`)로 넘깁니다. 이 번호는 현재 체크아웃 안에서만 확인합니다. 다른 요구사항의 본문이 이미 언급한 번호도 쓴 번호로 보아 거부하므로, 요구사항을 먼저 만들고 그 번호를 가리키는 참조는 나중에 넣으십시오. 이미 다른 요구사항 블록 안에 참조를 써 두었다면, 그 줄을 하나씩 확인한 뒤 `acceptMentions`(CLI `--accept-mention <file:line>`, 여러 번 지정)로 위치를 넘기십시오. 넘긴 줄만 받아들이고, 머리 줄이나 요구사항 블록 밖의 언급이 있으면 여전히 그 번호를 거부합니다.
 

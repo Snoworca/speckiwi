@@ -228,7 +228,7 @@ verb 마다 세 번 쓴다. **동작 앞에 의도(intent) 1줄, 동작 뒤에 �
 1. `invariant_digest` 대 lock 파일 재계산 → `run-invariant-drift`.
 2. 각 intent 줄의 `inputs_digest` 대 그 입력들의 현재 다이제스트. intent 와 result 사이에 입력이 바뀌었으면 그 result 는 더 이상 존재하지 않는 것에서 파생된 것이므로 그 verb 는 **신뢰하지 않고 다시 수행한다**.
 3. lane plan lock 대 지금 재계산한 계획 → `lane-plan-drift`. 재계산은 **lock 이 스스로 기록한 입력**을 쓰고 오늘 구할 수 있는 입력을 쓰지 않는다 — 이것이 이 검사를 잡음이 아니라 의미 있게 만든다. lock 이 기록한 입력은 wave 의존 · stage 상한 · 선언 항목 digest(`declaration_digests`)와, SDS 파일이 있는 wave 면 그 SDS 의 digest 다. close-out 이 SDS 를 지운 wave 는 **낡았을 뿐 틀린 것이 아니므로** 드리프트로 읽지 않는다.
-4. 선언 항목과 (있으면) wave SDS 파일 대 stage lock 이 기록한 선언 항목 digest · SDS digest → `lane-plan-drift`. 동결 뒤 손으로 고친 선언이나 SDS 는 워커가 무엇을 하라고 들었는지를 조용히 바꾼다. close-out 이 이미 손댄 SDS — Status 가 `closed` 이거나 지워진 것 — 는 비교하지 않는다.
+4. 선언 항목과 (있으면) wave SDS 파일 대 stage lock 이 기록한 선언 항목 digest · SDS digest → `lane-plan-drift`. 동결 뒤 손으로 고친 선언이나 SDS 는 워커가 무엇을 하라고 들었는지를 조용히 바꾼다. close-out 이 이미 손댄 SDS — Status 가 `closed` 이거나 지워진 것 — 는 비교하지 않는다. 그래프에 `requirement_identities` 가 있으면 끝나지 않은 wave 의 요구 ID 가 지금도 기록한 요구를 가리키는지도 보고, 다른 요구를 가리키거나 두 블록이 가진 ID 면 같은 게이트로 거절한다. 두 블록이 가진 ID 면 먼저 `speckiwi repair requirement-id-collisions` 로 충돌을 고친다. 그다음 그래프와 그 노드의 SDS 파일에 적힌 ID 를 고치고, `redecompose` 저널 줄을 덧붙이고, `wave check` · `schedule waves` · `card write` 를 차례로 다시 돌린다.
 
 **정당한 수정(amendment)은 append-new-artifact 규칙으로 드리프트와 구분한다** — 후발 제약, remediation 뒤의 SDS 재저작, 접어 넣은 이슈, wave 도중의 설계 수정은 **새 아티팩트 + 새 저널 줄**로 쓰고 **제자리에서 고치지 않으며**, 해소는 언제나 최신 포인터를 읽는다. 그래서 `freeze-lane-plan` 은 **새로 저널된** lock 을 현재 것으로 받아들이고, `lane-plan-drift` 는 디스크의 lock 이 그 lock 이 스스로 호명한 입력 위의 재계산과 어긋날 때에만 발동한다.
 
