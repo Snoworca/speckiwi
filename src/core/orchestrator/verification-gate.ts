@@ -5,6 +5,7 @@
 // file, a clock or a process: every fact the verdict rests on arrives on the `Round` argument.
 import {
   EXECUTION_PROFILES,
+  LOOP_MODES,
   REQUIRED_VERIFIER_COUNT,
   requiredCleanStreak,
   type ExecutionProfile,
@@ -49,7 +50,8 @@ export interface Round {
   verifiers: string[];
   rows: RoundRow[];
   fixAppliedThisRound: boolean;
-  regression: { failingTests: string[]; baselineFailingTests: string[] | null; exitCode: number };
+  /** Left out by a loop that runs no regression suite (outside `REGRESSION_LOOPS`). @req FR-NODE-367 AC-2 */
+  regression?: { failingTests: string[]; baselineFailingTests: string[] | null; exitCode: number };
   residual: Array<{ id: string; reasonClass: ReasonClass | string }>;
 }
 
@@ -84,42 +86,103 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * What keeps a `--payload` out of the keep/drop shape, one sentence per problem; empty when the round
- * may be evaluated. Only the verifier list and the rows are checked: the fields the keep/drop model
- * added. @req FR-NODE-254 AC-1
- */
-export function roundPayloadProblems(payload: Record<string, unknown>): string[] {
-  const verifiers = payload.verifiers;
-  // An empty list, or a blank name, names no verifier, so it is a round without verifiers too.
-  if (!Array.isArray(verifiers) || verifiers.length === 0 || !verifiers.every((name) => typeof name === "string" && name.trim() !== "")) {
-    return ["--payload.verifiers must list the names of the verifiers that reviewed the round"];
-  }
-  if (!Array.isArray(payload.rows)) return ["--payload.rows must be an array"];
-  // @req FR-NODE-264 AC-1 — an unknown profile would silently fall back to the mode's streak.
-  if (payload.profile !== undefined && !(EXECUTION_PROFILES as readonly unknown[]).includes(payload.profile)) {
-    return [`--payload.profile must be one of: ${EXECUTION_PROFILES.join(", ")}`];
-  }
+/** The loops that review code and so run a regression suite; D and W verify a design. @req FR-NODE-367 AC-2 */
+const REGRESSION_LOOPS: readonly unknown[] = ["L", "P", "F"];
 
-  const named = new Set<string>(verifiers);
+function isIntegerFrom(minimum: number, value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= minimum;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isBlank(value: unknown): boolean {
+  return typeof value !== "string" || value.trim() === "";
+}
+
+/**
+ * The scalar fields of the payload, each with the sentence that states its shape. A loop or a scope
+ * outside its vocabulary is left to `projectRound`, whose gate refuses it. @req FR-NODE-367 AC-1
+ */
+const SCALAR_FIELDS: Array<{ field: keyof Round; accepts: (value: unknown) => boolean; rule: string }> = [
+  { field: "loop", accepts: (value) => typeof value === "string", rule: "must be one of: D, W, L, P, F" },
+  { field: "scope", accepts: (value) => typeof value === "string", rule: "must be a scope string such as design, wave-1-post or run" },
+  { field: "roundIndex", accepts: (value) => isIntegerFrom(1, value), rule: "must be an integer of 1 or more" },
+  { field: "mode", accepts: (value) => (LOOP_MODES as readonly unknown[]).includes(value), rule: `must be one of: ${LOOP_MODES.join(", ")}` },
+  { field: "cap", accepts: (value) => isIntegerFrom(1, value), rule: "must be an integer of 1 or more" },
+  { field: "streakBefore", accepts: (value) => isIntegerFrom(0, value), rule: "must be an integer of 0 or more" },
+  { field: "frozenDenominator", accepts: (value) => isIntegerFrom(0, value), rule: "must be an integer of 0 or more" },
+  { field: "fixAppliedThisRound", accepts: (value) => typeof value === "boolean", rule: "must be a boolean" }
+];
+
+function regressionProblems(payload: Record<string, unknown>): string[] {
+  const { regression } = payload;
+  if (regression === undefined && !REGRESSION_LOOPS.includes(payload.loop)) return [];
+  const at = "--payload.regression";
+  if (!isRecord(regression)) return [`${at} must be {failingTests, baselineFailingTests, exitCode}; only loops D and W may leave it out`];
   const problems: string[] = [];
-  payload.rows.forEach((entry: unknown, index) => {
+  if (!isStringArray(regression.failingTests)) problems.push(`${at}.failingTests must be an array of strings`);
+  if (regression.baselineFailingTests !== null && !isStringArray(regression.baselineFailingTests)) {
+    problems.push(`${at}.baselineFailingTests must be an array of strings, or null when no baseline was captured`);
+  }
+  if (!Number.isInteger(regression.exitCode)) problems.push(`${at}.exitCode must be an integer`);
+  return problems;
+}
+
+function residualProblems(residual: unknown): string[] {
+  if (!Array.isArray(residual)) return ["--payload.residual must be an array of {id, reasonClass}, empty when nothing is left"];
+  return residual.flatMap((entry: unknown, index) => {
+    const at = `--payload.residual[${index}]`;
+    if (!isRecord(entry)) return [`${at} must be an object`];
+    return ["id", "reasonClass"].filter((field) => isBlank(entry[field])).map((field) => `${at}.${field} must be a non-empty string`);
+  });
+}
+
+/** `named` is null when the round names no usable verifier list, which is already its own problem. */
+function rowProblems(rows: unknown, named: ReadonlySet<string> | null): string[] {
+  if (!Array.isArray(rows)) return ["--payload.rows must be an array"];
+  const problems: string[] = [];
+  rows.forEach((entry: unknown, index) => {
     const at = `--payload.rows[${index}]`;
     if (!isRecord(entry)) {
       problems.push(`${at} must be an object`);
       return;
     }
+    for (const field of ["id", "verdict"]) {
+      if (isBlank(entry[field])) problems.push(`${at}.${field} must be a non-empty string`);
+    }
     if ("severity" in entry) problems.push(`${at} carries severity; a finding is kept by evidence, not by severity`);
     if (typeof entry.kept !== "boolean") problems.push(`${at}.kept must be a boolean`);
-    if (entry.kept === true && (typeof entry.evidence !== "string" || entry.evidence.trim().length === 0)) {
+    if (entry.kept === true && isBlank(entry.evidence)) {
       problems.push(`${at} is kept without evidence naming a red test or a command output`);
     }
     if (typeof entry.verifier !== "string") problems.push(`${at}.verifier is required`);
-    else if (!named.has(entry.verifier)) problems.push(`${at}.verifier '${entry.verifier}' is not one of --payload.verifiers`);
+    else if (named !== null && !named.has(entry.verifier)) problems.push(`${at}.verifier '${entry.verifier}' is not one of --payload.verifiers`);
   });
   return problems;
 }
 
+/**
+ * What keeps a `--payload` from being judged, one sentence per problem; empty when the round may be
+ * evaluated. Every field `evaluateRound` reads is checked: a missing one would otherwise reach the
+ * verdict as `undefined` and pass. @req FR-NODE-254 AC-1, @req FR-NODE-367 AC-1
+ */
+export function roundPayloadProblems(payload: Record<string, unknown>): string[] {
+  const problems = SCALAR_FIELDS.filter(({ field, accepts }) => !accepts(payload[field])).map(({ field, rule }) => `--payload.${field} ${rule}`);
+
+  // An empty list, or a blank name, names no verifier, so it is a round without verifiers too.
+  const { verifiers } = payload;
+  const named = isStringArray(verifiers) && verifiers.length > 0 && !verifiers.some(isBlank) ? new Set(verifiers) : null;
+  if (named === null) problems.push("--payload.verifiers must list the names of the verifiers that reviewed the round");
+
+  // @req FR-NODE-264 AC-1 — an unknown profile would silently fall back to the mode's streak.
+  if (payload.profile !== undefined && !(EXECUTION_PROFILES as readonly unknown[]).includes(payload.profile)) {
+    problems.push(`--payload.profile must be one of: ${EXECUTION_PROFILES.join(", ")}`);
+  }
+
+  return [...problems, ...rowProblems(payload.rows, named), ...regressionProblems(payload), ...residualProblems(payload.residual)];
+}
 /**
  * PASS is arithmetically impossible when fewer rounds remain than the clean rounds the required streak
  * still needs after this round, so the loop stops rather than recommending a round that cannot close
@@ -155,11 +218,13 @@ export function evaluateRound(round: Round): RoundOutcome {
 
   if (round.rows.some((row) => row.verdict === "unapproved-damage")) violations.push("unapproved-damage");
 
-  const { failingTests, baselineFailingTests, exitCode } = round.regression;
-  if (baselineFailingTests === null) {
-    if (exitCode !== 0) violations.push("no-baseline-nonzero-exit");
-  } else if (!isSubset(failingTests, baselineFailingTests)) {
-    violations.push("new-regression");
+  if (round.regression !== undefined) {
+    const { failingTests, baselineFailingTests, exitCode } = round.regression;
+    if (baselineFailingTests === null) {
+      if (exitCode !== 0) violations.push("no-baseline-nonzero-exit");
+    } else if (!isSubset(failingTests, baselineFailingTests)) {
+      violations.push("new-regression");
+    }
   }
 
   // A round that applied a fix cannot be the passing round: it would stamp PASS on a state neither

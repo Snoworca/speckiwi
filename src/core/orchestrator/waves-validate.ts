@@ -664,7 +664,7 @@ function checkJournalOnlyProofs(view: WavesJournalView, diagnostics: WavesDiagno
     if (proofs.some((proof) => (EXTERNAL_PROOF_KINDS as readonly string[]).includes(String(proof.kind)))) continue;
 
     diagnostics.push(
-      diagnosticFor("journal-only-verdict", "error", "a verdict-bearing line carries no externally recomputable proof", event, {
+      diagnosticFor("journal-only-verdict", "error", `a verdict-bearing line carries no externally recomputable proof; one proof must be of kind ${EXTERNAL_PROOF_KINDS.join(", ")}`, event, {
         kinds: proofs.map((proof) => proof.kind)
       })
     );
