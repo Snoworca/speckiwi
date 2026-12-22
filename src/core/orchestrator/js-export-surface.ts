@@ -63,6 +63,26 @@ const NON_PUBLIC_MODIFIERS = new Set(["private", "protected"]);
 /** Tokens after which a line break does not end a class member written without a semicolon. */
 const CONTINUES_NEXT_LINE = new Set(["=", ":", "|", "&", ",", "=>", "?", ".", "?.", "<", "extends", "keyof", "typeof", "new", "as", "satisfies", "+", "-", "*", "/", "&&", "||", "??"]);
 
+/** Words that join two operands, so a line break on either side of one ends nothing. */
+const INFIX_WORDS = new Set(["extends", "implements", "as", "satisfies", "is", "from", "in", "instanceof", "of"]);
+/** Words a type follows inside a value. */
+const ASSERTION_WORDS = new Set(["as", "satisfies"]);
+/** Words an operand still has to follow. `const` and `void` can also be a whole type, see {@link SurfaceReader.isWholeType}. */
+const PREFIX_WORDS = new Set([
+  "void",
+  ...["asserts", "keyof", "readonly", "infer", "unique", "abstract", "out", "typeof", "new", "delete", "await", "yield", "return", "throw", "async"],
+  ...["function", "class", "const", "let", "var", "import", "export", "default", "type", "interface", "enum", "declare", "namespace"]
+]);
+/** Operators that take one operand on their right, so after a complete operand and a line break they start a statement. */
+const PREFIX_OPERATORS = new Set(["!", "~", "++", "--"]);
+/** Operators that, on the line of the operand before them, belong to it: `!` is the non-null assertion. */
+const POSTFIX_OPERATORS = new Set(["!", "++", "--"]);
+/** Operators no type holds, so a `<` before one on its level is a comparison. `-` is not one: `-1` is a type. */
+const VALUE_OPERATORS = new Set(["&&", "||", "??", "+", "*", "/", "%", "**", "^", "~", "!", "==", "!=", "===", "!==", "<=", "++", "--"]);
+
+/** Whether a stretch of tokens is a type or a value: on a new line, `(` and `[` continue a value and never a type. */
+type Position = "type" | "value";
+
 interface Declared {
   readonly name: string;
   readonly signature: string;
@@ -76,6 +96,8 @@ interface Parsed {
 class SurfaceReader {
   /** What {@link typeListEnd} found for each `<` it met, so a statement full of them is read once. */
   private readonly typeListEnds = new Map<number, number>();
+  /** The `<` of each list {@link typeListEnd} closed, by the index of its `>`. */
+  private readonly typeListStarts = new Map<number, number>();
 
   constructor(readonly tokens: readonly JsToken[]) {}
 
@@ -121,30 +143,39 @@ class SurfaceReader {
   /**
    * Index just past the type argument or type parameter list the `<` at `index` opens, or -1 when it
    * is a comparison or half of a shift. A list closes within its statement and every `<` in it opens a
-   * list too. It holds no `:` without its `?`, and a `=` only as a type parameter's
-   * default, which {@link followsTypeParameters} confirms: elsewhere those two start the next declarator, key or member.
+   * list too. It holds no value operator, no `?` without its `extends`, no `:` without its `?`, and a `=` only as a type parameter's
+   * default, which {@link followsTypeParameters} confirms: elsewhere the last two start the next declarator, key or member.
    */
   typeListEnd(index: number): number {
     const known = this.typeListEnds.get(index);
     if (known !== undefined) return known;
-    const open: { readonly start: number; conditionals: number; defaults: boolean }[] = [];
+    const open: { readonly start: number; bounds: number; conditionals: number; defaults: boolean }[] = [];
     let cursor = index;
     do {
       const value = this.value(cursor);
-      if (value === "<") open.push({ start: cursor, conditionals: 0, defaults: false });
+      if (value === "<") open.push({ start: cursor, bounds: 0, conditionals: 0, defaults: false });
       const list = open[open.length - 1] as (typeof open)[number];
-      if (value === "?") list.conditionals += 1;
+      let comparison = this.tokens[cursor]?.type === "punctuator" && VALUE_OPERATORS.has(value ?? "");
+      if (value === "extends") list.bounds += 1;
+      else if (value === "?") {
+        comparison = list.bounds === 0;
+        list.bounds -= 1;
+        list.conditionals += 1;
+      }
       else if (value === ":") list.conditionals -= 1;
       else if (value === "=") list.defaults = true;
       const closes = value === ">";
       const unbalanced = closes ? list.conditionals !== 0 : list.conditionals < 0;
-      if (unbalanced || this.endsStatement(cursor, index) || (closes && list.defaults && !this.followsTypeParameters(cursor + 1))) {
+      // `<<` opens two lists only for a generic function type, `Set<<T>(a: T) => void>`; any other is a shift.
+      if (closes && this.value(list.start - 1) === "<" && this.value(cursor + 1) !== "(") comparison = true;
+      if (comparison || unbalanced || this.endsStatement(cursor, index, "type") || (closes && list.defaults && !this.followsTypeParameters(cursor + 1, list.start))) {
         for (const { start } of open) this.typeListEnds.set(start, -1);
         return -1;
       }
       cursor = this.step(cursor);
       if (closes) {
         this.typeListEnds.set(list.start, cursor);
+        this.typeListStarts.set(cursor - 1, list.start);
         open.pop();
       }
     } while (open.length > 0);
@@ -152,11 +183,13 @@ class SurfaceReader {
   }
 
   /**
-   * Whether what starts at `index` follows a type parameter list: a function's parameters, a group
-   * before `=>`, a body or a return type, or a class's heritage or body.
+   * Whether what starts at `index` follows the type parameter list the `<` at `open` opens: a function's
+   * parameters, a group before `=>`, a body or a return type, or the heritage or body of a class or interface.
    */
-  followsTypeParameters(index: number): boolean {
-    if (["{", "extends", "implements"].includes(this.value(index) ?? "")) return true;
+  followsTypeParameters(index: number, open: number): boolean {
+    if (["{", "extends", "implements"].includes(this.value(index) ?? "")) {
+      return [open - 1, open - 2].some((head) => ["class", "interface"].includes(this.value(head) ?? ""));
+    }
     return this.value(index) === "(" && ["=>", "{", ":"].includes(this.value(this.step(index)) ?? "");
   }
 
@@ -167,19 +200,68 @@ class SurfaceReader {
   }
 
   /** Whether the token at `index` ends the statement that started before it. */
-  endsStatement(index: number, start: number): boolean {
+  endsStatement(index: number, start: number, position: Position = "value"): boolean {
     const token = this.tokens[index];
     if (token === undefined) return true;
     if (token.value === ";" || (token.type === "punctuator" && [")", "]", "}"].includes(token.value))) return true;
     const previous = this.tokens[index - 1];
     if (previous?.type === "punctuator" && CONTINUES_NEXT_LINE.has(previous.value)) return false;
-    return index > start && token.newlineBefore && STATEMENT_STARTS.has(token.value);
+    return index > start && token.newlineBefore && (STATEMENT_STARTS.has(token.value) || (this.endsOperand(index - 1, position) && this.startsOperand(index, position)));
+  }
+
+  /** Whether the token at `index` is one of `words` rather than a property of that name. */
+  isWord(index: number, words: ReadonlySet<string>): boolean {
+    return words.has(this.value(index) ?? "") && ![".", "?."].includes(this.value(index - 1) ?? "");
+  }
+
+  /** Whether the `const` or `void` at `index` is a whole type: `void` where a type stands, either one in an asserted type. */
+  isWholeType(index: number, position: Position): boolean {
+    const value = this.value(index);
+    if (value === "void") return position === "type" || this.isAsserted(index);
+    return value === "const" && this.isWord(index - 1, ASSERTION_WORDS);
+  }
+
+  /** Whether an `as` or `satisfies` stands before `index` in the same declarator, entry or group. */
+  isAsserted(index: number): boolean {
+    let depth = 0;
+    for (let cursor = index - 1; cursor >= 0 && depth >= 0; cursor -= 1) {
+      cursor = this.typeListStarts.get(cursor) ?? cursor;
+      const token = this.tokens[cursor] as JsToken;
+      if (token.type === "punctuator" && [")", "]", "}"].includes(token.value)) depth += 1;
+      else if (token.type === "punctuator" && ["(", "[", "{"].includes(token.value)) depth -= 1;
+      else if (depth === 0 && [",", "=", ";"].includes(token.value)) return false;
+      else if (depth === 0 && this.isWord(cursor, ASSERTION_WORDS)) return true;
+    }
+    return false;
+  }
+
+  /** Whether an operand ends at `index`: type arguments end the one they follow, a type assertion ends none. */
+  endsOperand(index: number, position: Position): boolean {
+    const token = this.tokens[index];
+    const listStart = this.typeListStarts.get(index);
+    if (listStart !== undefined) return this.endsOperand(listStart - 1, position);
+    if (token?.type === "punctuator") {
+      const postfix = POSTFIX_OPERATORS.has(token.value) && !token.newlineBefore;
+      return [")", "]", "}"].includes(token.value) || (postfix && this.endsOperand(index - 1, position));
+    }
+    if (this.isWholeType(index, position)) return true;
+    return token !== undefined && !this.isWord(index, INFIX_WORDS) && !this.isWord(index, PREFIX_WORDS);
+  }
+
+  /**
+   * Whether the token at `index`, after a complete operand and a line break, can only start a new
+   * statement. A template continues the line before it as a tagged one, and so do most punctuators.
+   */
+  startsOperand(index: number, position: Position): boolean {
+    const token = this.tokens[index] as JsToken;
+    if (token.type === "punctuator") return PREFIX_OPERATORS.has(token.value) || (position === "type" && ["(", "["].includes(token.value));
+    return token.type !== "template" && !INFIX_WORDS.has(token.value);
   }
 
   /** Index of the token that ends a statement begun at `start`. */
-  statementEnd(start: number): number {
+  statementEnd(start: number, position: Position = "value"): number {
     let cursor = start;
-    while (!this.endsStatement(cursor, start)) cursor = this.step(cursor);
+    while (!this.endsStatement(cursor, start, position)) cursor = this.stepType(cursor);
     return cursor;
   }
 
@@ -190,7 +272,7 @@ class SurfaceReader {
    */
   declaratorEnd(start: number, stopAtEquals = false): number {
     let cursor = start;
-    while (!this.endsStatement(cursor, start)) {
+    while (!this.endsStatement(cursor, start, stopAtEquals ? "type" : "value")) {
       const value = this.value(cursor);
       if (value === "," || (stopAtEquals && value === "=")) return cursor;
       cursor = this.stepType(cursor);
@@ -198,15 +280,18 @@ class SurfaceReader {
     return cursor;
   }
 
-  /** Index of the `{` opening the body of a declaration whose head starts at `start`, or -1. */
-  bodyStart(start: number, limit = this.tokens.length): number {
+  /**
+   * Index of the `{` opening the body of a declaration whose head starts at `start`, or -1. The rest of
+   * a function's head is its return type, a class head names a base value.
+   */
+  bodyStart(start: number, position: Position, limit = this.tokens.length): number {
     let cursor = start;
     while (cursor < limit) {
       const value = this.value(cursor);
       if (value === "{") {
         if (!TYPE_POSITION_BEFORE_BRACE.has(this.value(cursor - 1) ?? "")) return cursor;
-      } else if (this.endsStatement(cursor, start)) return -1;
-      cursor = this.step(cursor);
+      } else if (this.endsStatement(cursor, start, position)) return -1;
+      cursor = this.stepType(cursor);
     }
     return -1;
   }
@@ -225,8 +310,8 @@ class SurfaceReader {
     if (this.value(cursor) === "<") cursor = this.skipAngles(cursor);
     if (this.value(cursor) !== "(") return null;
     cursor = this.step(cursor);
-    const body = this.bodyStart(cursor);
-    const end = body >= 0 ? body : this.statementEnd(cursor);
+    const body = this.bodyStart(cursor, "type");
+    const end = body >= 0 ? body : this.statementEnd(cursor, "type");
     return { declared: [{ name: name as string, signature: this.text(signatureStart, end) }], next: body >= 0 ? this.step(body) : end };
   }
 
@@ -239,7 +324,7 @@ class SurfaceReader {
       cursor += 1;
     }
     if (name === undefined) return null;
-    const body = this.bodyStart(cursor);
+    const body = this.bodyStart(cursor, "value");
     if (body < 0) return null;
     const members = this.publicMembers(body, this.step(body) - 1);
     if (members === null) return null;
@@ -317,7 +402,7 @@ class SurfaceReader {
         let parameters = cursor;
         if (this.value(parameters) === "<") parameters = this.skipAngles(parameters);
         if (this.value(parameters) !== "(") return null;
-        const body = this.bodyStart(this.step(parameters), close);
+        const body = this.bodyStart(this.step(parameters), "type", close);
         signatureEnd = body >= 0 ? body : this.memberEnd(this.step(parameters), close, false);
         cursor = body >= 0 ? this.step(body) : signatureEnd;
       } else {
@@ -340,7 +425,7 @@ class SurfaceReader {
   bracedTypeDeclaration(index: number): Parsed | null {
     const nameIndex = index + 1;
     if (!this.isIdentifier(nameIndex)) return null;
-    const body = this.bodyStart(nameIndex + 1);
+    const body = this.bodyStart(nameIndex + 1, "type");
     if (body < 0) return null;
     const next = this.step(body);
     return { declared: [{ name: this.value(nameIndex) as string, signature: this.text(nameIndex + 1, next) }], next };
@@ -350,7 +435,7 @@ class SurfaceReader {
   typeAlias(index: number): Parsed | null {
     const nameIndex = index + 1;
     if (!this.isIdentifier(nameIndex) || !["=", "<"].includes(this.value(nameIndex + 1) ?? "")) return null;
-    const end = this.statementEnd(nameIndex + 1);
+    const end = this.statementEnd(nameIndex + 1, "type");
     return { declared: [{ name: this.value(nameIndex) as string, signature: this.text(nameIndex + 1, end) }], next: end };
   }
 
@@ -373,7 +458,7 @@ class SurfaceReader {
       const from = cursor;
       if (this.value(cursor) === "<") cursor = this.skipAngles(cursor);
       if (this.value(cursor) !== "(") return "";
-      const body = this.bodyStart(this.step(cursor), end);
+      const body = this.bodyStart(this.step(cursor), "type", end);
       return this.text(from, body >= 0 ? body : end);
     }
     if (this.isIdentifier(cursor) && this.value(cursor + 1) === "=>") return this.text(cursor, cursor + 1);
@@ -624,14 +709,21 @@ function objectLiteralExports(reader: SurfaceReader, open: number, end: number):
   const declared: Declared[] = [];
   let cursor = open + 1;
   while (cursor < close) {
+    // `async` and `*` are left out of the signature, as they are for an exported function.
+    let accessor = "";
+    if (["async", "get", "set"].includes(reader.value(cursor) ?? "") && reader.isMemberName(cursor + 1)) {
+      if (reader.value(cursor) !== "async") accessor = `${reader.value(cursor)} `;
+      cursor += 1;
+    }
+    if (reader.value(cursor) === "*") cursor += 1;
     const key = reader.value(cursor) ?? "";
     if (!reader.isIdentifier(cursor) && !reader.isString(cursor)) return null;
     if (reader.value(cursor + 1) === ":" && reader.isClassExpression(cursor + 2)) return null;
     const entryEnd = reader.declaratorEnd(cursor);
     const after = reader.value(cursor + 1);
     const signature =
-      after === ":" ? reader.functionValueSignature(cursor + 2, entryEnd) : after === "(" || after === "<" ? reader.text(cursor + 1, reader.bodyStart(cursor + 1, entryEnd)) : "";
-    declared.push({ name: key.replace(/^["']|["']$/g, ""), signature });
+      after === ":" ? reader.functionValueSignature(cursor + 2, entryEnd) : after === "(" || after === "<" ? reader.text(cursor + 1, reader.bodyStart(cursor + 1, "type", entryEnd)) : "";
+    declared.push({ name: key.replace(/^["']|["']$/g, ""), signature: `${accessor}${signature}` });
     cursor = reader.value(entryEnd) === "," ? entryEnd + 1 : close;
   }
   return { declared, next: end };

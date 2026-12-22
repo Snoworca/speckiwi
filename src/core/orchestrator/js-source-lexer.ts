@@ -34,7 +34,8 @@ export interface JsSource {
 
 const OPENERS: Readonly<Record<string, string>> = { "(": ")", "[": "]", "{": "}" };
 const CLOSERS = new Set([")", "]", "}"]);
-const MULTI_CHAR_PUNCTUATORS = ["...", "===", "!==", "=>", "==", "!=", "<=", ">=", "?.", "??", "&&", "||", "++", "--", "**"];
+// `>=` is left out, as `>>` is: `let a: Set<T>= b` closes a type list there, which only the reader can tell.
+const MULTI_CHAR_PUNCTUATORS = ["...", "===", "!==", "=>", "==", "!=", "<=", "?.", "??", "&&", "||", "++", "--", "**"];
 const KEYWORDS_BEFORE_EXPRESSION = new Set([
   "return",
   "typeof",
