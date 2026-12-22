@@ -98,7 +98,12 @@ const PINNED: ReadonlyArray<readonly [string, string]> = [
   // AC-4 (5.5.2) — comparison 3 says what "the same string" means. Unstated, nine copies of one line
   // with different indentation, or with and without the diff prefix, clear it.
   ["comparison 3 compares anchors after trimming and dropping the diff prefix", "두 앵커가 같은지는 각 앵커의 앞뒤 공백을 다듬고 맨 앞의 `+` 또는 `-` 하나를 뗀 뒤 다시 다듬어 비교한다"],
-  ["the within-row ban is argued not to stop an honest reviewer once bodies are grouped", "내용이 같은 hunk 는 이미 하나로 세었으므로 이 금지가 정직한 리뷰어를 막지 않는다"],
+  // GitHub issue 89: "never stops an honest reviewer" was false for a file where every
+  // one-to-one pairing of groups and anchors leaves a group out. None occurred in 3,316 measured file
+  // changes, so the limit is stated and the denominator stays.
+  ["the one kind of file where the within-row ban stops an honest reviewer", "이 금지가 정직한 리뷰어를 막는 파일은 앵커를 어떻게 짝지어도 앵커를 받지 못하는 묶음이 남는 파일뿐이다"],
+  ["the measured absence of such files is why the denominator is not reduced", "그런 파일은 0건이었으므로 분모를 줄이는 규칙을 두지 않는다"],
+  ["a group whose lines all occur in other groups is not accepted as covered", "**줄이 모두 다른 묶음에도 있는 묶음이라는 것은 앵커 없이 덮은 것으로 인정하는 사유가 아니다**"],
   ["the row carries the anchors themselves, not a number", "각 행은 그 파일의 앵커 목록과 finding 이 붙었는지를 밝힌다"],
   ["every included file gets a row", "finding 0건인 파일도 행으로 남는다."],
   ["a sample is not a denominator", "표본·발췌·상위 N 은 분모가 아니다."],
@@ -237,7 +242,7 @@ describe("FR-FLOW-171 — the corpora these checks iterate are not empty", () =>
   // name; these four are the same hole one layer up, and the floors are set at the current sizes so
   // that deleting one entry is a failure rather than a smaller silent pass.
   it("PINNED still carries every pinned rule", () => {
-    expect(PINNED.length).toBeGreaterThanOrEqual(38);
+    expect(PINNED.length).toBeGreaterThanOrEqual(40);
   });
 
   it("INVERSIONS still carries every loosening spelling", () => {
