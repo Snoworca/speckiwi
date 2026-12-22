@@ -61,7 +61,7 @@ const MEMBER_MODIFIERS = new Set(["public", "private", "protected", "static", "r
 /** Modifiers that keep a member out of the public contract (kiwi-coder §0.20.2). */
 const NON_PUBLIC_MODIFIERS = new Set(["private", "protected"]);
 /** Tokens after which a line break does not end a class member written without a semicolon. */
-const CONTINUES_MEMBER = new Set(["=", ":", "|", "&", ",", "=>", "?", ".", "?.", "<", "extends", "keyof", "typeof", "new", "as", "satisfies", "+", "-", "*", "/", "&&", "||", "??"]);
+const CONTINUES_NEXT_LINE = new Set(["=", ":", "|", "&", ",", "=>", "?", ".", "?.", "<", "extends", "keyof", "typeof", "new", "as", "satisfies", "+", "-", "*", "/", "&&", "||", "??"]);
 
 interface Declared {
   readonly name: string;
@@ -74,6 +74,9 @@ interface Parsed {
 }
 
 class SurfaceReader {
+  /** What {@link typeListEnd} found for each `<` it met, so a statement full of them is read once. */
+  private readonly typeListEnds = new Map<number, number>();
+
   constructor(readonly tokens: readonly JsToken[]) {}
 
   value(index: number): string | undefined {
@@ -115,11 +118,61 @@ class SurfaceReader {
     return cursor;
   }
 
+  /**
+   * Index just past the type argument or type parameter list the `<` at `index` opens, or -1 when it
+   * is a comparison or half of a shift. A list closes within its statement and every `<` in it opens a
+   * list too. It holds no `:` without its `?`, and a `=` only as a type parameter's
+   * default, which {@link followsTypeParameters} confirms: elsewhere those two start the next declarator, key or member.
+   */
+  typeListEnd(index: number): number {
+    const known = this.typeListEnds.get(index);
+    if (known !== undefined) return known;
+    const open: { readonly start: number; conditionals: number; defaults: boolean }[] = [];
+    let cursor = index;
+    do {
+      const value = this.value(cursor);
+      if (value === "<") open.push({ start: cursor, conditionals: 0, defaults: false });
+      const list = open[open.length - 1] as (typeof open)[number];
+      if (value === "?") list.conditionals += 1;
+      else if (value === ":") list.conditionals -= 1;
+      else if (value === "=") list.defaults = true;
+      const closes = value === ">";
+      const unbalanced = closes ? list.conditionals !== 0 : list.conditionals < 0;
+      if (unbalanced || this.endsStatement(cursor, index) || (closes && list.defaults && !this.followsTypeParameters(cursor + 1))) {
+        for (const { start } of open) this.typeListEnds.set(start, -1);
+        return -1;
+      }
+      cursor = this.step(cursor);
+      if (closes) {
+        this.typeListEnds.set(list.start, cursor);
+        open.pop();
+      }
+    } while (open.length > 0);
+    return cursor;
+  }
+
+  /**
+   * Whether what starts at `index` follows a type parameter list: a function's parameters, a group
+   * before `=>`, a body or a return type, or a class's heritage or body.
+   */
+  followsTypeParameters(index: number): boolean {
+    if (["{", "extends", "implements"].includes(this.value(index) ?? "")) return true;
+    return this.value(index) === "(" && ["=>", "{", ":"].includes(this.value(this.step(index)) ?? "");
+  }
+
+  /** Like {@link step}, jumping over a type argument or type parameter list as well. */
+  stepType(index: number): number {
+    const listEnd = this.value(index) === "<" ? this.typeListEnd(index) : -1;
+    return listEnd >= 0 ? listEnd : this.step(index);
+  }
+
   /** Whether the token at `index` ends the statement that started before it. */
   endsStatement(index: number, start: number): boolean {
     const token = this.tokens[index];
     if (token === undefined) return true;
     if (token.value === ";" || (token.type === "punctuator" && [")", "]", "}"].includes(token.value))) return true;
+    const previous = this.tokens[index - 1];
+    if (previous?.type === "punctuator" && CONTINUES_NEXT_LINE.has(previous.value)) return false;
     return index > start && token.newlineBefore && STATEMENT_STARTS.has(token.value);
   }
 
@@ -133,18 +186,14 @@ class SurfaceReader {
   /**
    * Index of the token that ends one declarator (or object entry) begun at `start`: the statement
    * end, a `,` outside type arguments, or — with `stopAtEquals` — the `=` ending an annotation.
-   * Angle brackets are not lexed as brackets, so their depth is counted here: the comma in
-   * `Map<string, number>` belongs to the type, not to the declarator list.
+   * The comma in `Map<string, number>` belongs to the type, not to the declarator list.
    */
   declaratorEnd(start: number, stopAtEquals = false): number {
-    let angles = 0;
     let cursor = start;
     while (!this.endsStatement(cursor, start)) {
       const value = this.value(cursor);
-      if (angles === 0 && (value === "," || (stopAtEquals && value === "="))) return cursor;
-      if (value === "<") angles += 1;
-      else if (value === ">" && angles > 0) angles -= 1;
-      cursor = this.step(cursor);
+      if (value === "," || (stopAtEquals && value === "=")) return cursor;
+      cursor = this.stepType(cursor);
     }
     return cursor;
   }
@@ -207,22 +256,19 @@ class SurfaceReader {
   /**
    * Index of the token that ends a class member's type or initializer begun at `start`: a `;`, the
    * class body's `}`, a line break that cannot continue the member, or — with `stopAtEquals` — the
-   * `=` that starts an initializer. Angle brackets are counted as in {@link declaratorEnd}.
+   * `=` that starts an initializer. A type list is stepped over as in {@link declaratorEnd}.
    */
   memberEnd(start: number, close: number, stopAtEquals: boolean): number {
-    let angles = 0;
     let cursor = start;
     while (cursor < close) {
       const value = this.value(cursor) as string;
       if (value === ";") return cursor;
-      if (angles === 0 && stopAtEquals && value === "=") return cursor;
+      if (stopAtEquals && value === "=") return cursor;
       const token = this.tokens[cursor] as JsToken;
-      if (cursor > start && token.newlineBefore && angles === 0 && !CONTINUES_MEMBER.has(this.value(cursor - 1) ?? "") && this.isMemberName(cursor) && value !== "*") {
+      if (cursor > start && token.newlineBefore && !CONTINUES_NEXT_LINE.has(this.value(cursor - 1) ?? "") && this.isMemberName(cursor) && value !== "*") {
         return cursor;
       }
-      if (value === "<") angles += 1;
-      else if (value === ">" && angles > 0) angles -= 1;
-      cursor = this.step(cursor);
+      cursor = this.stepType(cursor);
     }
     return close;
   }
@@ -584,7 +630,7 @@ function objectLiteralExports(reader: SurfaceReader, open: number, end: number):
     const entryEnd = reader.declaratorEnd(cursor);
     const after = reader.value(cursor + 1);
     const signature =
-      after === ":" ? reader.functionValueSignature(cursor + 2, entryEnd) : after === "(" ? reader.text(cursor + 1, reader.bodyStart(cursor + 1, entryEnd)) : "";
+      after === ":" ? reader.functionValueSignature(cursor + 2, entryEnd) : after === "(" || after === "<" ? reader.text(cursor + 1, reader.bodyStart(cursor + 1, entryEnd)) : "";
     declared.push({ name: key.replace(/^["']|["']$/g, ""), signature });
     cursor = reader.value(entryEnd) === "," ? entryEnd + 1 : close;
   }
