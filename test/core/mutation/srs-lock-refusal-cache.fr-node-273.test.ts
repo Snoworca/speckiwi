@@ -40,4 +40,20 @@ describe("FR-NODE-273 a mutation refused inside the SRS lock leaves the status c
     expect(next.ok).toBe(true);
     expect(seen).toEqual({ active: false, metadata: null });
   }, 30_000);
+
+  // Issue 1: a call that succeeds and writes nothing left the lock recorded as held.
+  it("@req FR-NODE-273 AC-1: a mutation that succeeds without writing leaves no held lock either", async () => {
+    const root = await resolveProjectRoot(await copyFixtureWorkspace("valid-basic"));
+
+    const unchanged = await withSrsMutationLock(root, { operation: "fr-node-273-no-op" }, async () => ({
+      ok: true as const,
+      value: { written: false },
+      diagnostics: [],
+      diagnosticsSummary: { errors: 0, warnings: 0, byCode: {} }
+    }));
+
+    expect(unchanged.ok).toBe(true);
+    const cache = await readSrsStatusCache(root);
+    expect(cache.ok && cache.value.lock).toEqual({ active: false, metadata: null });
+  }, 30_000);
 });
