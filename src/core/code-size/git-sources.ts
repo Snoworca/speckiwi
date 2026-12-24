@@ -39,7 +39,21 @@ export async function checkWorkspaceCodeSize(root: ProjectRoot, options: Workspa
   // A checkout of the repository that holds no SRS has no code line limit set, so the default applies.
   const codeLineLimit = existsSync(path.join(root.root, "docs", "spec", "00.index.md")) ? (await getWorkMode(root)).codeLineLimit : DEFAULT_CODE_LINE_LIMIT;
   const label = target.kind === "commit" ? target.rev : target.kind;
-  return checkCodeSize({ limit: codeLineLimit, base, target: label }, gitCodeSizeSources(root.root, base, target));
+  const top = await topLevelOf(root.root, target);
+  if (!top.ok) return top;
+  return checkCodeSize({ limit: codeLineLimit, base, target: label }, gitCodeSizeSources(top.value, base, target));
+}
+
+/**
+ * @req IR-CLI-130 AC-7 — the directory every read runs in. A diff names paths from the git top level while
+ * `ls-files`, `hash-object` and `check-attr` take them from the current directory; only at the top level are
+ * the two the same path. Two commits compare without a work tree, as in a bare repository, where git names
+ * paths alike from anywhere, so there the root serves; the other targets need the top level and stop without it.
+ */
+async function topLevelOf(root: string, target: Target): Promise<Result<string>> {
+  const answer = await git(root, ["--no-optional-locks", "rev-parse", "--show-toplevel"], environmentWithoutRepositoryLocation());
+  if (answer.code === 0) return ok(answer.stdout.replace(/\r?\n$/, ""));
+  return target.kind === "commit" && answer.failure === undefined ? ok(root) : unanswered("find the top level of the repository", answer);
 }
 
 function unanswered(what: string, answer: GitAnswer): Result<never> {
@@ -66,10 +80,12 @@ function toChange(entry: RawDiffEntry): CodeSizeChange {
   return { status: entry.status, path: entry.dstPath, basePath: entry.srcPath };
 }
 
+/** `root` is a git top level, so a path git answers with joins onto it as it is. */
 function gitCodeSizeSources(root: string, base: string, target: Target): CodeSizeSources {
   const env = environmentWithoutRepositoryLocation();
   const hookIndex = process.env.GIT_INDEX_FILE;
-  const readEnv = target.kind === "index" && hookIndex !== undefined && hookIndex !== "" ? { ...env, GIT_INDEX_FILE: path.resolve(process.cwd(), hookIndex) } : env;
+  // git gives a hook this path from the top level, wherever the hook has moved to since.
+  const readEnv = target.kind === "index" && hookIndex !== undefined && hookIndex !== "" ? { ...env, GIT_INDEX_FILE: path.resolve(root, hookIndex) } : env;
   let baseCommit = base;
   let targetCommit = target.kind === "commit" ? target.rev : "";
 

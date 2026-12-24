@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
@@ -261,6 +261,140 @@ describe("IR-CLI-130 AC-1 AC-5 — the index and a commit as targets", () => {
     expect(answer.ok, JSON.stringify(answer.error)).toBe(true);
     expect(answer.value?.limit).toBe(800);
     expect(answer.value && rules(answer.value)).toEqual(["crossed-limit src/a.ts"]);
+  }, 120_000);
+});
+describe("IR-CLI-130 AC-7 — an SRS root below the git top level", () => {
+  /** A repository whose SRS root is `mod`, beside a directory no SRS covers; returns both roots. */
+  async function nested(files: Record<string, string>): Promise<{ top: string; mod: string }> {
+    const top = await repository(files);
+    const mod = path.join(top, "mod");
+    await cp(path.join(top, "docs"), path.join(mod, "docs"), { recursive: true });
+    git(top, ["add", "-A"]);
+    git(top, ["commit", "-q", "-m", "module"]);
+    return { top, mod };
+  }
+
+  // @req IR-CLI-130 AC-7
+  it("names tracked and untracked files from the git top level, inside and outside the SRS root", async () => {
+    const { top, mod } = await nested({ "mod/src/huge.ts": code(20), "other/huge.ts": code(20) });
+    await put(top, "mod/src/huge.ts", code(21));
+    await put(top, "mod/src/fresh.ts", code(LIMIT + 2));
+    await put(top, "other/huge.ts", code(21));
+    await put(top, "other/fresh.ts", code(LIMIT + 2));
+    const result = await check(mod);
+    expect(result.stderr).toBe("");
+    expect(rules(result.report)).toEqual([
+      "new-file-over-limit mod/src/fresh.ts",
+      "new-file-over-limit other/fresh.ts",
+      "over-limit-file-grew mod/src/huge.ts",
+      "over-limit-file-grew other/huge.ts"
+    ]);
+    expect(result.code).toBe(1);
+    expect(result.report).toEqual((await check(top)).report);
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-7
+  it("compares an unstaged move with its source, and lists no file whose time alone changed", async () => {
+    const { top, mod } = await nested({ "mod/src/old.ts": code(20), "mod/src/same.ts": code(20, "w") });
+    await put(top, "mod/src/new.ts", code(20));
+    await rm(path.join(top, "mod/src/old.ts"));
+    const later = new Date(Date.now() + 120_000);
+    await utimes(path.join(top, "mod/src/same.ts"), later, later);
+    const result = await check(mod);
+    expect(result.report.violations).toEqual([]);
+    expect(result.report.overLimit).toEqual([{ path: "mod/src/new.ts", codeLines: 20 }]);
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-7
+  it("leaves out a generated file for the working tree, the index and a commit", async () => {
+    const { top, mod } = await nested({ ".gitattributes": "mod/src/gen/** linguist-generated\n", "mod/src/gen/api.ts": code(3) });
+    const base = git(top, ["rev-parse", "HEAD"]);
+    await put(top, "mod/src/gen/api.ts", code(50));
+    const passed = { verdict: "passed", violations: [], leftOut: 1 };
+    expect((await check(mod)).report).toMatchObject(passed);
+    git(top, ["add", "-A"]);
+    expect((await check(mod, ["--staged"])).report).toMatchObject(passed);
+    git(top, ["commit", "-q", "-m", "generated"]);
+    expect((await check(mod, ["--base", base, "--head", "HEAD"])).report).toMatchObject(passed);
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-7
+  it("judges against the limit of the SRS root it runs in", async () => {
+    const { top, mod } = await nested({ "mod/src/a.ts": code(3) });
+    const state = await readFile(path.join(mod, STATE), "utf8");
+    await put(mod, STATE, state.replace(`Code Line Limit: ${LIMIT}`, "Code Line Limit: 30"));
+    await put(top, "mod/src/a.ts", code(20));
+    expect((await check(mod)).report).toMatchObject({ limit: 30, verdict: "passed" });
+    expect((await check(top)).report).toMatchObject({ limit: LIMIT, verdict: "violated" });
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-7
+  it("finds the top level from the root alone when a hook exports GIT_DIR", async () => {
+    const { top, mod } = await nested({ "mod/src/huge.ts": code(20) });
+    await put(top, "mod/src/huge.ts", code(21));
+    const result = await check(mod, [], { GIT_DIR: path.join(top, ".git") });
+    expect(rules(result.report)).toEqual(["over-limit-file-grew mod/src/huge.ts"]);
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-4 AC-7
+  it("exits 3 naming the read when the root is in no repository", async () => {
+    const root = await copyFixtureWorkspace("valid-basic");
+    const result = await check(root);
+    expect(result.code).toBe(3);
+    expect(result.stdout + result.stderr).toContain("not a git repository");
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-5 AC-7
+  it("reads a relative GIT_INDEX_FILE from the git top level, as git gives it to a hook that then enters the module", async () => {
+    const { top, mod } = await nested({ "mod/src/huge.ts": code(20) });
+    await put(top, "mod/src/huge.ts", code(21));
+    git(top, ["add", "-A"]);
+    const result = await check(mod, ["--staged"], { GIT_INDEX_FILE: ".git/index" });
+    expect(rules(result.report)).toEqual(["over-limit-file-grew mod/src/huge.ts"]);
+    expect(result.code).toBe(1);
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-7
+  it("reports a violation in the index and in a commit as a run at the top level does, through MCP too", async () => {
+    const { top, mod } = await nested({ "mod/src/huge.ts": code(20), "mod/.gitattributes": "src/gen/** linguist-generated\n" });
+    const base = git(top, ["rev-parse", "HEAD"]);
+    await put(top, "mod/src/huge.ts", code(21));
+    await put(top, "mod/src/gen/api.ts", code(50));
+    git(top, ["add", "-A"]);
+    const staged = await check(mod, ["--staged"]);
+    expect(rules(staged.report)).toEqual(["over-limit-file-grew mod/src/huge.ts"]);
+    expect(staged.report).toEqual((await check(top, ["--staged"])).report);
+    const answer = (await createMcpServer({ root: mod }).callTool("check_code_size", { staged: true })) as { ok: boolean; value?: Report; error?: unknown };
+    expect(answer.value, JSON.stringify(answer.error)).toEqual(staged.report);
+    git(top, ["commit", "-q", "-m", "grow"]);
+    const range = ["--base", base, "--head", "HEAD"];
+    const committed = await check(mod, range);
+    expect(rules(committed.report)).toEqual(["over-limit-file-grew mod/src/huge.ts"]);
+    expect(committed.report).toEqual((await check(top, range)).report);
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-1
+  it("compares two commits of a bare repository, which has no top level", async () => {
+    const top = await repository({ "src/a.ts": code(3) });
+    await put(top, "src/a.ts", code(801));
+    git(top, ["commit", "-q", "-am", "grow"]);
+    const bare = path.join(path.dirname(top), `${path.basename(top)}-bare.git`);
+    git(top, ["clone", "-q", "--bare", top, bare]);
+    const result = await check(bare, ["--base", "HEAD~1", "--head", "HEAD"]);
+    expect(rules(result.report)).toEqual(["crossed-limit src/a.ts"]);
+    expect(result.code).toBe(1);
+  }, 120_000);
+
+  // @req IR-CLI-130 AC-4 AC-7
+  it("exits 3 for the index and the working tree where git has no work tree, and never reads an absent index as passed", async () => {
+    const top = await repository({ "src/a.ts": code(20) });
+    await put(top, "src/a.ts", code(21));
+    git(top, ["add", "-A"]);
+    const bare = path.join(path.dirname(top), `${path.basename(top)}-bare.git`);
+    git(top, ["clone", "-q", "--bare", top, bare]);
+    const answers = [await check(bare, ["--staged"]), await check(bare), await check(path.join(top, ".git"), ["--staged"], { GIT_INDEX_FILE: ".git/index" })];
+    expect(answers.map((answer) => answer.code)).toEqual([3, 3, 3]);
+    for (const answer of answers) expect(answer.stdout + answer.stderr).toContain("find the top level of the repository");
   }, 120_000);
 });
 describe("IR-CLI-130 AC-4 AC-6 — exit codes, no writes, and the MCP tool", () => {
