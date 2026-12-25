@@ -93,8 +93,18 @@ describe("FR-FLOW-239 AC-3 — kiwi-pm and the dispatch card carry the kind", ()
   // The codex and etc renderings of parallel-waves, and the .agents mirror of codex, are English;
   // kiwi-coder and kiwi-pm are Korean in every tree.
   const WAVES: Record<string, readonly string[]> = {
-    ko: ["**노드의 `test_kind`**", "`verification_cmd` · 노드의 `test_kind`", "`--test-kind characterization` 은 카드의 `test_kind` 가 `characterization` 일 때만 싣는다"],
-    en: ["**A node's `test_kind`**", "`verification_cmd` · the node's `test_kind`", "`--test-kind characterization` is carried only when the card's `test_kind` is `characterization`"]
+    ko: [
+      "**노드의 `test_kind`**",
+      "**노드의 `requirement_test_kinds`**",
+      "`verification_cmd` · 노드의 `test_kind` · `wave show` 가 보고한 `requirement_test_kinds`",
+      "`--test-kind characterization` 은 카드의 `requirement_test_kinds` 에서 그 요구의 값이 `characterization` 일 때만 싣는다"
+    ],
+    en: [
+      "**A node's `test_kind`**",
+      "**A node's `requirement_test_kinds`**",
+      "`verification_cmd` · the node's `test_kind` · the `requirement_test_kinds` that `wave show` reports",
+      "`--test-kind characterization` is carried only when the card's `requirement_test_kinds` gives that requirement `characterization`"
+    ]
   };
 
   it.each(TREES)("FR-FLOW-239 AC-3: %s parallel-waves puts test_kind on the card, the kiwi-pm call and the manifest", (tree) => {
@@ -103,6 +113,46 @@ describe("FR-FLOW-239 AC-3 — kiwi-pm and the dispatch card carry the kind", ()
     // Before the user pass-throughs, so "the last four" still names them.
     expect(text).toMatch(/\[--sds <[^>]+>\] \[--test-kind characterization\] \[--resume\]/);
     expect(text).not.toContain("[--drive] [--test-kind characterization]");
-    expect(text).toContain("`{test_id, failure, kind: \"mutation\", mutation}`");
+    expect(text).toContain("`{requirement, test_id, failure}`");
+    expect(text).toContain("`{requirement, test_id, failure, kind: \"mutation\", mutation}`");
+    expect(text).not.toContain("`{test_id, failure");
+  });
+});
+
+// The draft puts a guard and the behaviour it depends on in one node, and test_kind was not among the
+// fields the agent fills, so nothing before dispatch said which requirement was the guard (issue 95).
+describe("FR-FLOW-239 AC-4 — the decomposition fills the kinds before the graph is confirmed", () => {
+  it.each(TREES)("FR-FLOW-239 AC-4: %s step 7 sets a guard in a mixed node and orders it after the source", (tree) => {
+    const lines = read(tree, "_shared/kiwi/wave-decomposition.md").split("\n");
+    const step = lines[lines.findIndex((line) => line.startsWith("7. **메타데이터**")) + 1] ?? "";
+    expect(step).toMatch(/^ {3}\*\*시험 종류\*\*/);
+    for (const pinned of [
+      "동작을 바꾸지 않는 노드에는 `test_kind` 를 `characterization` 으로 적는다",
+      "다른 요구가 더하는 소스를 검사하기만 하고 제품 코드를 바꾸지 않는 요구",
+      "가드만 `requirement_test_kinds` 에 `characterization` 으로 적는다",
+      "가드에 그 요구를 가리키는 `depends_on` Trace Link 행이 없으면 더하고, 그 요구에 가드를 가리키는 `depends_on` 행이 있으면 지운 뒤 6단계부터 다시 한다",
+      "동작을 바꾸는 요구는 `characterization` 으로 적지 않는다",
+      "`requirement_test_kinds` 의 키도 함께 고친다"
+    ]) expect(step).toContain(pinned);
+  });
+
+  // PW-8 reads the kind from the graph, so a kind changed after dispatch would judge work by a rule its worker never had.
+  it.each(TREES)("FR-FLOW-239 AC-4: %s keeps the kinds of a dispatched node", (tree) => {
+    const rule = read(tree, "_shared/kiwi/wave-decomposition.md").split("\n").find((line) => line.startsWith("**남은 노드**")) ?? "";
+    expect(rule).toContain("그 노드의 `test_kind` 와 `requirement_test_kinds` 도 바꾸지 않는다");
+    expect(rule).toContain("요구 ID 충돌 복구를 따라 키를 고치는 것만 예외다");
+  });
+});
+
+describe("FR-FLOW-239 AC-3 — every description of the call goes by the requirement's kind", () => {
+  it.each(TREES)("FR-FLOW-239 AC-3: %s the test_kind paragraph passes the argument per requirement, not per node", (tree) => {
+    const rule = read(tree, "_shared/kiwi/parallel-waves.md").split("\n").find((line) => /^\*\*(노드의 `test_kind`|A node's `test_kind`)/.test(line)) ?? "";
+    expect(rule).toMatch(/시험 종류가 `characterization` 인 요구마다 워커는|For each requirement whose kind is `characterization`, the worker/);
+  });
+
+  it.each(TREES)("FR-FLOW-239 AC-3: %s kiwi-orchestrator's copy of the kiwi-pm call carries --test-kind", (tree) => {
+    const text = read(tree, "kiwi-orchestrator/references/waves.md");
+    expect(text).toContain("[--sds <그 조각>] [--test-kind characterization] [--resume]");
+    expect(text).toContain("`--test-kind characterization` 은 카드의 `requirement_test_kinds` 에서 그 요구의 값이 `characterization` 일 때만 싣는다");
   });
 });

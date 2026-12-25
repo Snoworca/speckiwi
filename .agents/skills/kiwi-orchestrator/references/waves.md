@@ -14,11 +14,11 @@ SKILL.md 에서 옮긴 절을 문장 그대로 담는다. 언제 읽는지는 SK
 ```
 $kiwi-pm --req-filter <요구 하나> --run-id {run_id}-wave-{n}[-r{m}]-<요구 ID 소문자>
          --session-suffix w{n}s{s}l{k} --no-final --no-pipeline-emit --commit-lane-work --defer-srs-mutation <queue>
-         [--sds <그 조각>] [--resume] [--auto] [--max] [--model <name>] [--mini|--loops N]
+         [--sds <그 조각>] [--test-kind characterization] [--resume] [--auto] [--max] [--model <name>] [--mini|--loops N]
          [--regression-baseline <the P.4 pin>]
 ```
 
-`--sds` 면 그 요구를 `@req` 로 담은 SDS 조각을 `--sds` 로 함께 준다. 그 SDS 가 조각으로 나뉜 wave 도 워커 하나다(`parallel-waves.md §3` · PW-6). 앞 요구가 `TASK_DONE` 으로 끝나야 다음 요구로 가고, 요구 하나가 실패하면 노드를 멈춘다. 마지막 요구 뒤에 워커는 자기 창을 `--close-reqs` 없이 한 번 리뷰하고(`parallel-waves.md` PW-6 의 호출, `[--auto] [--max] [--mini|--loops N]` 을 싣는다), wave 범위의 테스트 충분성 확인을 돈다.
+`--test-kind characterization` 은 카드의 `requirement_test_kinds` 에서 그 요구의 값이 `characterization` 일 때만 싣는다(`parallel-waves.md` PW-6). `--sds` 면 그 요구를 `@req` 로 담은 SDS 조각을 `--sds` 로 함께 준다. 그 SDS 가 조각으로 나뉜 wave 도 워커 하나다(`parallel-waves.md §3` · PW-6). 앞 요구가 `TASK_DONE` 으로 끝나야 다음 요구로 가고, 요구 하나가 실패하면 노드를 멈춘다. 마지막 요구 뒤에 워커는 자기 창을 `--close-reqs` 없이 한 번 리뷰하고(`parallel-waves.md` PW-6 의 호출, `[--auto] [--max] [--mini|--loops N]` 을 싣는다), wave 범위의 테스트 충분성 확인을 돈다.
 
 노드의 `verification_cmd` 가 있으면 워커는 그 명령을 그 wave 안의 빠른 선행 검사로 먼저 돌릴 수 있다. 판정 · 재시도 · 착지는 여전히 run 이 pin 한 `verification_cmd` 로 한다(`parallel-waves.md`).
 

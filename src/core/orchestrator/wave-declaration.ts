@@ -275,11 +275,17 @@ export interface WorkGraphNode {
   readonly verificationCmd?: string;
   /** How the node's tests show red: failing first, or pinning present behaviour and failing under a recorded mutation. @req FR-NODE-342 */
   readonly testKind: TestKind;
+  /** The kind that applies to each of `requirements`, in that order. @req FR-NODE-342 AC-4 */
+  readonly requirementTestKinds: ReadonlyMap<string, TestKind>;
 }
 
 /** @req FR-NODE-342 AC-1 — `red-first` unless the node declares otherwise. */
 export const TEST_KINDS = ["red-first", "characterization"] as const;
 export type TestKind = (typeof TEST_KINDS)[number];
+
+function isTestKind(value: unknown): value is TestKind {
+  return (TEST_KINDS as readonly unknown[]).includes(value);
+}
 
 export interface WorkGraphEdge {
   readonly from: string;
@@ -313,7 +319,7 @@ export type WorkGraphParse = { readonly ok: true; readonly graph: WorkGraph } | 
 const GRAPH_REQUIRED_KEYS = ["schema_version", "run_id", "title", "scope", "nodes", "edges"] as const;
 const GRAPH_KEYS = [...GRAPH_REQUIRED_KEYS, "engine", "prd", "defaults", "requirement_identities"] as const;
 const NODE_REQUIRED_KEYS = ["wave", "title", "purpose", "acs", "done_when", "files"] as const;
-const NODE_KEYS = [...NODE_REQUIRED_KEYS, "description", "github_issues", "cautions", "on_complete", "sds", "verification_cmd", "test_kind"] as const;
+const NODE_KEYS = [...NODE_REQUIRED_KEYS, "description", "github_issues", "cautions", "on_complete", "sds", "verification_cmd", "test_kind", "requirement_test_kinds"] as const;
 const EDGE_KEYS = ["from", "to", "reason"] as const;
 const NOTIFY_KEYS = ["id", "kind", "channel", "message", "blocking"] as const;
 const INSTRUCTION_KEYS = ["id", "kind", "text", "blocking"] as const;
@@ -430,6 +436,20 @@ function readDoneWhen(value: unknown, wave: string): DoneWhen[] | string {
   return doneWhen;
 }
 
+/** Each requirement's kind: the one `requirement_test_kinds` gives it, else the node's. @req FR-NODE-342 AC-4 */
+function readRequirementTestKinds(value: unknown, wave: string, requirements: readonly string[], nodeKind: TestKind): Map<string, TestKind> | string {
+  const at = `${wave}.requirement_test_kinds`;
+  const kinds = new Map(requirements.map((id) => [id, nodeKind]));
+  if (value === undefined) return kinds;
+  if (!isRecord(value)) return `${at} must be an object of ${TEST_KINDS.join(" or ")} by requirement ID`;
+  for (const [id, kind] of Object.entries(value)) {
+    if (!kinds.has(id)) return `${at} names ${id}, which is not a requirement of ${wave}.acs`;
+    if (!isTestKind(kind)) return `${at}.${id} must be ${TEST_KINDS.join(" or ")}, not ${JSON.stringify(kind)}`;
+    kinds.set(id, kind);
+  }
+  return kinds;
+}
+
 function isGithubIssue(item: unknown): boolean {
   return (typeof item === "number" && Number.isInteger(item) && item >= 1) || (typeof item === "string" && GITHUB_ISSUE_REFERENCE.test(item));
 }
@@ -458,9 +478,11 @@ function readNode(value: unknown, index: number): { readonly node: WorkGraphNode
     return `${wave}.verification_cmd must be one line of 1 to 500 characters`;
   }
   const testKind = value.test_kind === undefined ? "red-first" : value.test_kind;
-  if (!(TEST_KINDS as readonly unknown[]).includes(testKind)) return `${wave}.test_kind must be ${TEST_KINDS.join(" or ")}, not ${JSON.stringify(value.test_kind)}`;
+  if (!isTestKind(testKind)) return `${wave}.test_kind must be ${TEST_KINDS.join(" or ")}, not ${JSON.stringify(value.test_kind)}`;
   const requirements = requirementsOfAcs(value.acs, wave);
   if (typeof requirements === "string") return requirements;
+  const requirementTestKinds = readRequirementTestKinds(value.requirement_test_kinds, wave, requirements, testKind);
+  if (typeof requirementTestKinds === "string") return requirementTestKinds;
   const doneWhen = readDoneWhen(value.done_when, wave);
   if (typeof doneWhen === "string") return doneWhen;
   const onComplete = value.on_complete === undefined ? undefined : readActions(value.on_complete, `${wave}.on_complete`);
@@ -488,7 +510,8 @@ function readNode(value: unknown, index: number): { readonly node: WorkGraphNode
     ...(newFiles.length === 0 ? {} : { newFiles }),
     ...(sds === undefined ? {} : { sds }),
     ...(value.verification_cmd === undefined ? {} : { verificationCmd: value.verification_cmd as string }),
-    testKind: testKind as TestKind
+    testKind,
+    requirementTestKinds
   };
   return { node, entry: { wave, order, dependsOn: undefined, files, newFiles, requirements, sds } };
 }
